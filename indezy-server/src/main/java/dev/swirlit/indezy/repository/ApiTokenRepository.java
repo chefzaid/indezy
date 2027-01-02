@@ -17,7 +17,7 @@ public interface ApiTokenRepository extends JpaRepository<ApiToken, Long> {
         "AND (t.expiresAt IS NULL OR t.expiresAt > :now) AND u.deletedAt IS NULL AND u.disabledAt IS NULL")
     Optional<ApiToken> findUsable(@Param("hash") String hash, @Param("now") LocalDateTime now);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE ApiToken t SET t.lastUsedAt = :now WHERE t.id = :id")
     void touch(@Param("id") Long id, @Param("now") LocalDateTime now);
 

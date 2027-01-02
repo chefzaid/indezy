@@ -94,6 +94,10 @@ public class FitAiService {
     }
 
     private record ExternalCompanyRef(String label, String name, String siren) {
+        @Override
+        public String toString() {
+            return "ExternalCompanyRef[label=" + label + "]";
+        }
     }
 
     private record FitRead(String context, Long projectId, List<ExternalCompanyRef> companies) {

@@ -193,7 +193,7 @@ class ControllerAndRealtimeBranchTest {
         ProfileCvController cvController = new ProfileCvController(mock(dev.swirlit.indezy.service.ProfileCvService.class), accessGuard);
         org.springframework.web.multipart.MultipartFile bigFile = mock(org.springframework.web.multipart.MultipartFile.class);
         when(bigFile.getSize()).thenReturn((long) dev.swirlit.indezy.model.ProfileCv.MAX_BYTES + 1);
-        assertThatThrownBy(() -> cvController.keep(bigFile)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> cvController.keep(bigFile, null)).isInstanceOf(IllegalArgumentException.class);
 
         // PublicCalendarController.feed rate limit exceeded
         dev.swirlit.indezy.service.CalendarIcsService calSvc = mock(dev.swirlit.indezy.service.CalendarIcsService.class);

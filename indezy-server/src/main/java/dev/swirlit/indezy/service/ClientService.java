@@ -265,6 +265,7 @@ public class ClientService {
     }
 
     private void remove(Client client) {
+        Long clientId = client.getId();
         // Its contacts go with it: clean their auxiliary references and detach anyone reporting to them.
         List<Long> contactIds = client.getContacts().stream().map(Contact::getId).toList();
         if (!contactIds.isEmpty()) {
@@ -275,14 +276,14 @@ public class ClientService {
             contactRepository.clearManager(contactIds);
         }
         if (externalSnapshots != null) {
-            externalSnapshots.deleteByClientId(client.getId());
+            externalSnapshots.deleteByClientId(clientId);
         }
         if (networkReviews != null) {
-            networkReviews.clearClient(client.getId());
+            networkReviews.clearClient(clientId);
         }
-        pipelineTemplateRepository.detachClient(client.getId());
-        clientRepository.delete(client);
-        log.debug("Deleted client with id: {}", client.getId());
+        pipelineTemplateRepository.detachClient(clientId);
+        clientRepository.findById(clientId).ifPresentOrElse(clientRepository::delete, () -> clientRepository.delete(client));
+        log.debug("Deleted client with id: {}", clientId);
     }
 
     @Transactional(readOnly = true)

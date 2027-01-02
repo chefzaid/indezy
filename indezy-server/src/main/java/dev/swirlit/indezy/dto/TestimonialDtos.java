@@ -84,14 +84,26 @@ public final class TestimonialDtos {
     /** The author's testimonial; they agree to be named with it on the freelancer's public profile. */
     public record Answer(@NotBlank @Size(max = 120) String authorName, @Size(max = 160) String authorTitle,
                          @NotBlank @Size(min = 20, max = 1500) String text, @AssertTrue boolean consent) {
+        @Override
+        public String toString() {
+            return "Answer[consent=" + consent + "]";
+        }
     }
 
     /** An approved testimonial on the public profile. */
     public record Shown(String authorName, String authorTitle, String text) {
+        @Override
+        public String toString() {
+            return "Shown[redacted]";
+        }
     }
 
     /** A recommendation imported from LinkedIn or a workspace export into a pending (hidden) testimonial. */
     public record ImportRequest(@NotBlank @Size(max = 120) String authorName, @Size(max = 160) String authorTitle,
                                 @NotBlank @Size(min = 20, max = 1500) String text) {
+        @Override
+        public String toString() {
+            return "ImportRequest[redacted]";
+        }
     }
 }

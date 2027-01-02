@@ -92,6 +92,10 @@ public class NegotiationAiService {
     }
 
     private record ExternalCompanyRef(String label, String name, String siren) {
+        @Override
+        public String toString() {
+            return "ExternalCompanyRef[label=" + label + "]";
+        }
     }
 
     private record Asked(String context, Integer marginEuros, Integer marginPercent, int median,

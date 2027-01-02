@@ -54,7 +54,7 @@ public class NetworkFeedController {
     @Operation(summary = "A tag's page: whether the viewer follows it, its posts (20 a page, the newest or, sort=liked, the most liked first) " +
         "and members whose cards show the skill")
     @GetMapping("/tags/{tag}")
-    public NetworkDtos.TagPage tag(@PathVariable @Size(max = 100) String tag, @RequestParam(defaultValue = "0") int page,
+    public NetworkDtos.TagPage tag(@PathVariable @Size(max = 100) String tag, @RequestParam(defaultValue = "0") @Min(0) int page,
                                    @RequestParam(defaultValue = "recent") @Size(max = 40) String sort) {
         return tags.page(SecurityUtils.getCurrentUserId(), tag, page, "liked".equals(sort));
     }
@@ -79,13 +79,13 @@ public class NetworkFeedController {
 
     @Operation(summary = "For you: the recent posts of every member the reader can read, ranked by what they share with the reader")
     @GetMapping("/feed/for-you")
-    public NetworkDtos.Posts forYou(@RequestParam(defaultValue = "0") int page) {
+    public NetworkDtos.Posts forYou(@RequestParam(defaultValue = "0") @Min(0) int page) {
         return forYou.forYou(SecurityUtils.getCurrentUserId(), page);
     }
 
     @Operation(summary = "The missions members pass on, from every member the viewer can read but themselves, the newest first, 20 a page")
     @GetMapping("/feed/missions")
-    public NetworkDtos.Posts missions(@RequestParam(defaultValue = "0") int page,
+    public NetworkDtos.Posts missions(@RequestParam(defaultValue = "0") @Min(0) int page,
                                       @Valid @ModelAttribute MissionQuery query) {
         return feed.missions(SecurityUtils.getCurrentUserId(), page, new NetworkFeedService.MissionFilters(
             query.skill(), query.city(), query.remote(), query.rate(), query.before(),
@@ -93,7 +93,8 @@ public class NetworkFeedController {
     }
 
     /** The Missions tab's filters as the query string gives them; the best match first when {@code bestMatch}. */
-    public record MissionQuery(@Size(max = 100) String skill, @Size(max = 100) String city, Integer remote, Integer rate,
+    public record MissionQuery(@Size(max = 100) String skill, @Size(max = 100) String city,
+                               @Min(0) @Max(7) Integer remote, @Min(0) @Max(10000) Integer rate,
                                @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate before,
                                Boolean hideTaken, Boolean bestMatch) {
     }
@@ -117,7 +118,7 @@ public class NetworkFeedController {
 
     @Operation(summary = "The home feed: the viewer's posts, those of the members and tags they follow, the newest first, 20 a page")
     @GetMapping("/feed")
-    public NetworkDtos.Posts feed(@RequestParam(defaultValue = "0") int page) {
+    public NetworkDtos.Posts feed(@RequestParam(defaultValue = "0") @Min(0) int page) {
         return feed.feed(SecurityUtils.getCurrentUserId(), page);
     }
 
@@ -183,7 +184,7 @@ public class NetworkFeedController {
     @Operation(summary = "The network's search for posts", description = "The posts the reader can read holding what was typed, case aside, " +
         "the newest first, 20 a page; nothing under two characters")
     @GetMapping("/search/posts")
-    public NetworkDtos.Posts searchPosts(@RequestParam(defaultValue = "") @Size(max = 100) String q, @RequestParam(defaultValue = "0") int page,
+    public NetworkDtos.Posts searchPosts(@RequestParam(defaultValue = "") @Size(max = 100) String q, @RequestParam(defaultValue = "0") @Min(0) int page,
                                          @RequestParam(required = false) @Size(max = 20) List<@NotNull NetworkPostKind> kind,
                                          @RequestParam(required = false) @Min(1) @Max(3650) Integer days,
                                          @RequestParam(defaultValue = "false") boolean followed) {

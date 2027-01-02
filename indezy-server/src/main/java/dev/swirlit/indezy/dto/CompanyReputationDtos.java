@@ -42,6 +42,11 @@ public final class CompanyReputationDtos {
         public CompanySummary {
             topRedFlags = topRedFlags == null ? List.of() : List.copyOf(topRedFlags);
         }
+
+        @Override
+        public String toString() {
+            return "CompanySummary[companyKey=" + companyKey + ", reviewCount=" + reviewCount + "]";
+        }
     }
 
     /** Full 360° reputation profile for /network/companies/:companyKey (strictly dual-lens). */
@@ -85,6 +90,10 @@ public final class CompanyReputationDtos {
         NetworkReviewKind kind,
         @Size(max = 120) String city,
         @Size(max = 255) String address) {
+        @Override
+        public String toString() {
+            return "AddToCrmRequest[kind=" + kind + "]";
+        }
     }
 
     /** Result of adding (or locating an existing) company in the user's private CRM. */
@@ -114,6 +123,10 @@ public final class CompanyReputationDtos {
         @NotBlank @Size(max = 255) String companyName,
         @Size(max = 9) String siren,
         NetworkReviewKind kind) {
+        @Override
+        public String toString() {
+            return "WatchRequest[companyKey=" + companyKey + ", kind=" + kind + "]";
+        }
     }
 
     /** A watched company enriched with live reputation signals. */
@@ -124,5 +137,9 @@ public final class CompanyReputationDtos {
         NetworkReviewKind kind,
         LocalDateTime watchedAt,
         CompanySummary summary) {
+        @Override
+        public String toString() {
+            return "WatchedCompany[companyKey=" + companyKey + ", kind=" + kind + "]";
+        }
     }
 }

@@ -232,6 +232,10 @@ public class BookingService {
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public String icsByCancelToken(String token) {
         record PublicBookingIcsData(Booking booking, String freelancerName, String location) {
+            @Override
+            public String toString() {
+                return "PublicBookingIcsData[bookingId=" + (booking == null ? null : booking.getId()) + "]";
+            }
         }
         PublicBookingIcsData data = tx.read(() -> {
             Booking booking = byCancelToken(token);

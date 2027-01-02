@@ -26,7 +26,7 @@ public interface InterviewStepRepository extends JpaRepository<InterviewStep, Lo
     List<InterviewStep> findRemindersDue(@Param("status") StepStatus status, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     /** Claims a step's reminder, for one replica only: 1 when this one claimed it. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE InterviewStep s SET s.reminderPushedAt = :now WHERE s.id = :id AND s.reminderPushedAt IS NULL")
     int claimReminder(@Param("id") Long id, @Param("now") Instant now);
 

@@ -23,7 +23,7 @@ public interface MissionPortalLinkRepository extends JpaRepository<MissionPortal
 
     Optional<MissionPortalLink> findByTokenHash(String tokenHash);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update MissionPortalLink l set l.openCount = l.openCount + 1, l.lastOpenedAt = :now where l.id = :id")
     int recordOpen(@Param("id") Long id, @Param("now") Instant now);
 

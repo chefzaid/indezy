@@ -21,7 +21,7 @@ public interface NetworkPageViewRepository extends JpaRepository<NetworkPageView
     /** The pages this account viewed, the latest first, for GDPR data export. */
     List<NetworkPageView> findByViewerIdOrderByViewedAtDesc(Long viewerId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkPageView v where v.viewedAt < :before")
     int deleteViewedBefore(@Param("before") LocalDateTime before);
 }

@@ -30,7 +30,7 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
     void deleteByWebhookId(@Param("webhookId") Long webhookId);
 
     /** Forgets the deliveries made before the given time; the pending ones stay. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM WebhookDelivery d WHERE d.createdAt < :before AND d.status <> dev.swirlit.indezy.model.enums.WebhookDeliveryStatus.PENDING")
     int deleteSettledBefore(@Param("before") LocalDateTime before);
 }

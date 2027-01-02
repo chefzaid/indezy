@@ -16,11 +16,11 @@ public interface OfferRateHistoryRepository extends JpaRepository<OfferRateHisto
     /** A skill's nights in a region (or in all of France) from {@code since}, oldest first. */
     List<OfferRateHistory> findBySkillKeyAndRegionCodeAndDayGreaterThanEqualOrderByDay(String skillKey, String regionCode, LocalDate since);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from OfferRateHistory h where h.day = :day")
     int forgetDay(@Param("day") LocalDate day);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from OfferRateHistory h where h.day < :day")
     int forgetBefore(@Param("day") LocalDate day);
 }

@@ -71,7 +71,7 @@ public class OfferSiteRuns {
         status.setLastNew(created);
         status.setConsecutiveFailures(0);
         status.setNextRunAt(now.plus(site.getRefreshInterval()));
-        statuses.save(status);
+        statuses.saveAndFlush(status);
     }
 
     @RetriedOnRace
@@ -86,7 +86,7 @@ public class OfferSiteRuns {
         status.setLastError(error == null ? null : error.substring(0, Math.min(error.length(), MAX_ERROR_LENGTH)));
         status.setConsecutiveFailures(failures);
         status.setNextRunAt(now.plus(wait.compareTo(MAX_BACKOFF) > 0 ? MAX_BACKOFF : wait));
-        statuses.save(status);
+        statuses.saveAndFlush(status);
     }
 
     /** How long the run that ends now took, from when it claimed the site. */

@@ -17,7 +17,7 @@ public interface AccountSessionRepository extends JpaRepository<AccountSession, 
         "AND s.revokedAt IS NULL AND s.expiresAt > :now AND u.deletedAt IS NULL AND u.disabledAt IS NULL")
     Optional<AccountSession> findOpen(@Param("key") String key, @Param("userId") Long userId, @Param("now") LocalDateTime now);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE AccountSession s SET s.lastSeenAt = :now WHERE s.id = :id")
     void touch(@Param("id") Long id, @Param("now") LocalDateTime now);
 
@@ -33,7 +33,7 @@ public interface AccountSessionRepository extends JpaRepository<AccountSession, 
         "AND s.expiresAt > :now AND s.id <> :keepId")
     int revokeAll(@Param("userId") Long userId, @Param("keepId") Long keepId, @Param("now") LocalDateTime now);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM AccountSession s WHERE s.expiresAt < :before OR s.revokedAt < :before")
     int deleteEndedBefore(@Param("before") LocalDateTime before);
 

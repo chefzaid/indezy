@@ -14,7 +14,7 @@ public interface HelpFeedbackDayRepository extends JpaRepository<HelpFeedbackDay
     long countByDay(LocalDate day);
 
     /** Adds answers to the article's row of the day in the database itself, so that readers answering at once all count. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update HelpFeedbackDay f set f.helpful = f.helpful + :helpful, f.unhelpful = f.unhelpful + :unhelpful " +
         "where f.slug = :slug and f.day = :day")
     int add(@Param("slug") String slug, @Param("day") LocalDate day, @Param("helpful") int helpful, @Param("unhelpful") int unhelpful);

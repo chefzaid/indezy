@@ -33,7 +33,7 @@ public interface ScheduledContactEmailRepository extends JpaRepository<Scheduled
     List<Long> findDue(@Param("now") Instant now, @Param("stale") Instant stale, Pageable page);
 
     /** Takes an email to send; 1 for the replica that gets it, 0 for the others. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update ScheduledContactEmail e set e.claimedAt = :now where e.id = :id and e.failedAt is null and (e.claimedAt is null or e.claimedAt < :stale)")
     int claim(@Param("id") Long id, @Param("now") Instant now, @Param("stale") Instant stale);
 

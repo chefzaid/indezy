@@ -39,12 +39,12 @@ public interface CvShareRepository extends JpaRepository<CvShare, Long> {
     int deleteByVersionsOfProject(@Param("projectId") Long projectId);
 
     /** Counts an opening in the database itself, so that two at once both count and neither fails on the row's version. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE CvShare s SET s.openCount = s.openCount + 1, s.lastOpenedAt = :now WHERE s.id = :id")
     int opened(@Param("id") Long id, @Param("now") Instant now);
 
     /** Counts a download the same way. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE CvShare s SET s.downloadCount = s.downloadCount + 1 WHERE s.id = :id")
     int downloaded(@Param("id") Long id);
 }

@@ -142,7 +142,7 @@ the [Architecture Overview](./architecture.md).
 
 1. Start from the domain model and its relationships.
 2. Expose DTOs, never entities. Mark passwords, tokens, two-factor secrets/codes, API keys, Web Push keys (`p256dh`/`auth`), and PII fields
-   (`*Email`, `*Phone`, `*Iban`, `*Bic`, `*Siret`, `*VatNumber`, `*RecipientName`, `*ConsultantName`, `*emails*`, and names in auth/contact/public/service/pdf records) with
+   (`*Email`, `*Phone`, `*Iban`, `*Bic`, `*Siret`, `*Siren`, `*VatNumber`, `*RecipientName`, `*ConsultantName`, `*AuthorName`, `*FreelancerName`, `*emails*`, and names in auth/contact/public/service/pdf records) with
    `@ToString.Exclude` or a redacted `toString()`, since Spring MVC logs bodies through `toString` at `DEBUG`;
    `SensitiveToStringTest` scans `dto`, `model`, `admin`, `ai`, `config`, `controller`, `mail`, `pdf`, `push`, `realtime`, `scraping`, `security`, and `service` (including
    non-public records) and fails otherwise. Read such a body into a DTO, not a `Map`, whose `toString` prints every

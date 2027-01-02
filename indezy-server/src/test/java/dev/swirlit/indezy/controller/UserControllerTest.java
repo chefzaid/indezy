@@ -117,14 +117,14 @@ class UserControllerTest {
 
         // Optional email dependencies unset -> safe no-ops; wired -> delegated
         controller.sendTestDigest();
-        assertThat(controller.unsubscribeAllEmails()).isSameAs(notifs);
+        assertThat(controller.unsubscribeAllEmails(null)).isSameAs(notifs);
         WeeklyDigestService digest = mock(WeeklyDigestService.class);
         EmailUnsubscribeService unsub = mock(EmailUnsubscribeService.class);
         controller.setEmailDependencies(digest, unsub);
         controller.sendTestDigest();
-        controller.unsubscribeAllEmails();
+        controller.unsubscribeAllEmails(null);
         verify(digest).sendTest(7L);
-        verify(unsub).unsubscribeAll(7L);
+        verify(unsub).unsubscribeAll(7L, null);
 
         when(accessGuard.currentFreelanceId()).thenReturn(Optional.of(10L));
         when(exportService.exportUserData(7L, 10L)).thenReturn("{}".getBytes(StandardCharsets.UTF_8));

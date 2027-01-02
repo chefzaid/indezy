@@ -18,7 +18,7 @@ public interface OfferSkipRepository extends JpaRepository<OfferSkip, Long> {
     @Query("select s.externalId from OfferSkip s where s.site = :site and s.externalId in :externalIds")
     List<String> findSkippedIds(@Param("site") OfferSite site, @Param("externalIds") Collection<String> externalIds);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from OfferSkip s where s.skippedAt < :before")
     int deleteSkippedBefore(@Param("before") Instant before);
 }

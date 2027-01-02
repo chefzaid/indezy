@@ -491,6 +491,10 @@ public class DashboardStatsDto {
 
     /** A received client/colleague testimonial waiting for approval. */
     public record PendingTestimonial(Long testimonialId, String authorName, String authorTitle, java.time.Instant receivedAt) {
+        @Override
+        public String toString() {
+            return "PendingTestimonial[testimonialId=" + testimonialId + "]";
+        }
     }
 
     /** Year-to-date actual invoiced revenue (net of credit notes), unpaid receivables, and expenses. */

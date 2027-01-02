@@ -10,7 +10,12 @@ import java.util.List;
  * mentions it lacks, which the filled documents add at their end.
  */
 public record DocumentTemplateDto(DocumentTemplateKind kind, String fileName, LocalDateTime uploadedAt, List<String> found, List<String> unknown,
-                                  List<String> missing) {
+                                  List<String> missing, Long version) {
+
+    public DocumentTemplateDto(DocumentTemplateKind kind, String fileName, LocalDateTime uploadedAt, List<String> found, List<String> unknown,
+                               List<String> missing) {
+        this(kind, fileName, uploadedAt, found, unknown, missing, null);
+    }
 
     public DocumentTemplateDto {
         found = List.copyOf(found);

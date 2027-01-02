@@ -20,7 +20,7 @@ public interface NetworkMeetupAttendeeRepository extends JpaRepository<NetworkMe
     List<NetworkMeetupAttendee> findByUserId(Long userId);
 
     /** Claims an event reminder atomically so concurrent HA replicas never send duplicate reminders: 1 when claimed. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update NetworkMeetupAttendee a set a.reminded = true where a.id = :id and (a.reminded is null or a.reminded = false)")
     int claimReminder(@Param("id") Long id);
 

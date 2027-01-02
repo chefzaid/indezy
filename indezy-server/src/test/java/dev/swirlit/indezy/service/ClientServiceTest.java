@@ -198,7 +198,7 @@ class ClientServiceTest {
         clientService.delete(1L);
 
         // Then
-        verify(clientRepository).findById(1L);
+        verify(clientRepository, org.mockito.Mockito.times(2)).findById(1L);
         verify(clientRepository).delete(testClient);
         // Its pipeline templates are kept, for anyone.
         verify(pipelineTemplateRepository).detachClient(1L);

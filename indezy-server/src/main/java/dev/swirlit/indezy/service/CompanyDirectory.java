@@ -161,6 +161,11 @@ public class CompanyDirectory {
         public Registration {
             people = List.copyOf(people);
         }
+
+        @Override
+        public String toString() {
+            return "Registration[active=" + active + ", establishmentActive=" + establishmentActive + "]";
+        }
     }
 
     /** The registry is down or answered an error: nothing can be said of the SIRET. */

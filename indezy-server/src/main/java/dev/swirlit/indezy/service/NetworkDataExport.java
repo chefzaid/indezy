@@ -167,6 +167,10 @@ public class NetworkDataExport {
     }
 
     public record WatchedCompany(String companyKey, String companyName, String siren, NetworkReviewKind kind, LocalDateTime createdAt) {
+        @Override
+        public String toString() {
+            return "WatchedCompany[companyKey=" + companyKey + ", kind=" + kind + "]";
+        }
     }
 
     public record AuthoredIdea(Long id, String title, String body, String status, LocalDateTime createdAt) {

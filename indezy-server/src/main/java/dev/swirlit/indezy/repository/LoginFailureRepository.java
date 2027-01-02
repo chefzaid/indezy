@@ -25,13 +25,13 @@ public interface LoginFailureRepository extends JpaRepository<LoginFailure, Long
     boolean existsByAccountKeyAndFailuresGreaterThanEqualAndWindowEndsAtAfter(String accountKey, int max, Instant now);
 
     @Transactional
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM LoginFailure f WHERE f.accountKey = :key")
     int forget(@Param("key") String key);
 
     /** Drops the failures whose window ended before {@code before}; how many. */
     @Transactional
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM LoginFailure f WHERE f.windowEndsAt < :before")
     int forgetEndedBefore(@Param("before") Instant before);
 }

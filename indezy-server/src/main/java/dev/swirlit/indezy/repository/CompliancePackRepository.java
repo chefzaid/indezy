@@ -34,7 +34,7 @@ public interface CompliancePackRepository extends JpaRepository<CompliancePack, 
     List<CompliancePack> findSharing(@Param("documentId") Long documentId);
 
     /** Counts an opening in the database itself, so that two at once both count and neither fails on the row's version. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE CompliancePack p SET p.openCount = p.openCount + 1, p.lastOpenedAt = :now WHERE p.id = :id")
     int opened(@Param("id") Long id, @Param("now") Instant now);
 }

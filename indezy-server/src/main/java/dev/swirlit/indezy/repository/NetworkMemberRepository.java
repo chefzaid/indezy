@@ -14,7 +14,7 @@ import java.util.Optional;
 public interface NetworkMemberRepository extends JpaRepository<NetworkMember, Long> {
 
     /** Marks these members seen now: they have the app open. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update NetworkMember m set m.lastSeenAt = :now where m.userId in :userIds")
     int markSeen(@Param("userIds") Collection<Long> userIds, @Param("now") Instant now);
 

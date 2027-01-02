@@ -7,6 +7,7 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -80,7 +81,7 @@ public class NetworkCommunityController {
 
     @Operation(summary = "A community's posts, the newest first, 20 a page; q searches within the community")
     @GetMapping("/{slug}/posts")
-    public NetworkDtos.Posts posts(@PathVariable @Size(max = 80) String slug, @RequestParam(defaultValue = "0") int page,
+    public NetworkDtos.Posts posts(@PathVariable @Size(max = 80) String slug, @RequestParam(defaultValue = "0") @Min(0) int page,
                                    @RequestParam(defaultValue = "") @Size(max = 100) String q) {
         return communities.posts(SecurityUtils.getCurrentUserId(), slug, page, q);
     }

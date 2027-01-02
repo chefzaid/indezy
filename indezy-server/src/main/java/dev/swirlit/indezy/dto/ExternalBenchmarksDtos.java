@@ -50,6 +50,11 @@ public final class ExternalBenchmarksDtos {
         public OpenDataProfile {
             idccCodes = idccCodes == null ? List.of() : List.copyOf(idccCodes);
         }
+
+        @Override
+        public String toString() {
+            return "OpenDataProfile[nafCode=" + nafCode + ", egaproScore=" + egaproScore + "]";
+        }
     }
 
     /** Private user-captured external snapshot (e.g. Glassdoor summary saved from the browser extension). */
@@ -112,6 +117,11 @@ public final class ExternalBenchmarksDtos {
 
         public Benchmarks {
             links = links == null ? List.of() : List.copyOf(links);
+        }
+
+        @Override
+        public String toString() {
+            return "Benchmarks[clientId=" + clientId + "]";
         }
     }
 }

@@ -60,7 +60,7 @@ public interface ExpenseReceiptRepository extends JpaRepository<ExpenseReceipt, 
     int attachIfOwnedAndFree(@Param("id") Long id, @Param("freelanceId") Long freelanceId,
                              @Param("expenseId") Long expenseId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM ExpenseReceipt r WHERE r.expenseId IS NULL AND r.createdAt < :before " +
         "AND NOT EXISTS (SELECT 1 FROM ForwardedExpenseDraft d WHERE d.receiptId = r.id " +
         "AND d.status = dev.swirlit.indezy.model.ForwardedExpenseDraft$Status.PENDING_REVIEW)")

@@ -121,7 +121,7 @@ class BillingControllerTest {
         MultipartFile huge = mock(MultipartFile.class);
         when(huge.getSize()).thenReturn(10L * 1024 * 1024);
         assertThatThrownBy(() -> controller.uploadLogo(huge, null)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> controller.uploadTemplate(DocumentTemplateKind.INVOICE, huge)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> controller.uploadTemplate(DocumentTemplateKind.INVOICE, huge, null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> controller.uploadLetterhead(huge, null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> controller.uploadTermsFile(huge, null)).isInstanceOf(IllegalArgumentException.class);
 
@@ -129,10 +129,10 @@ class BillingControllerTest {
         when(logos.upload(eq(7L), any(), eq(null))).thenReturn(dto);
         assertThat(controller.uploadLogo(ok, null)).isSameAs(dto);
         DocumentTemplateDto tplDto = mock(DocumentTemplateDto.class);
-        when(templates.upload(eq(7L), eq(DocumentTemplateKind.INVOICE), eq("doc.pdf"), any())).thenReturn(tplDto);
-        assertThat(controller.uploadTemplate(DocumentTemplateKind.INVOICE, ok)).isSameAs(tplDto);
-        controller.removeTemplate(DocumentTemplateKind.INVOICE);
-        verify(templates).remove(7L, DocumentTemplateKind.INVOICE);
+        when(templates.upload(eq(7L), eq(DocumentTemplateKind.INVOICE), eq("doc.pdf"), any(), eq(null))).thenReturn(tplDto);
+        assertThat(controller.uploadTemplate(DocumentTemplateKind.INVOICE, ok, null)).isSameAs(tplDto);
+        controller.removeTemplate(DocumentTemplateKind.INVOICE, null);
+        verify(templates).remove(7L, DocumentTemplateKind.INVOICE, null);
 
         when(letterheads.upload(eq(7L), eq("doc.pdf"), any(), eq(null))).thenReturn(dto);
         assertThat(controller.uploadLetterhead(ok, null)).isSameAs(dto);

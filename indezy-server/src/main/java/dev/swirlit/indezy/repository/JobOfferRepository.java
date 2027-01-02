@@ -62,7 +62,7 @@ public interface JobOfferRepository extends JpaRepository<JobOffer, Long>, JpaSp
     @Query("select o.id, s from JobOffer o join o.skills s where index(s) = 0 and (o.expiresAt is null or o.expiresAt > :now)")
     List<Object[]> findMainSkills(@Param("now") Instant now);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update JobOffer o set o.suspicion = :suspicion where o.id in :ids")
     int setSuspicion(@Param("suspicion") Integer suspicion, @Param("ids") Collection<Long> ids);
 
@@ -75,15 +75,15 @@ public interface JobOfferRepository extends JpaRepository<JobOffer, Long>, JpaSp
 
     List<JobOffer> findByClusterKeyIn(Collection<String> clusterKeys);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update JobOffer o set o.clusterKey = :clusterKey where o.id in :ids")
     int setClusterKey(@Param("clusterKey") String clusterKey, @Param("ids") Collection<Long> ids);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update JobOffer o set o.clusterKey = null where o.clusterKey is not null and o.id not in :clusteredIds")
     int clearStaleClusterKeys(@Param("clusteredIds") Collection<Long> clusteredIds);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update JobOffer o set o.clusterKey = null where o.clusterKey is not null")
     int clearAllClusterKeys();
 

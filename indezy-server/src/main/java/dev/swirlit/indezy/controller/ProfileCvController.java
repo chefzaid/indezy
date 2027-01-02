@@ -31,11 +31,12 @@ public class ProfileCvController {
 
     @Operation(summary = "Keep a CV in the profile, replacing the one kept", description = "A PDF, docx or odt of 10 MB at most")
     @PostMapping(value = "/users/cv", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ProfileCvDto keep(@RequestParam("file") MultipartFile file) throws IOException {
+    public ProfileCvDto keep(@RequestParam("file") MultipartFile file,
+                             @RequestParam(required = false) Long version) throws IOException {
         if (file.getSize() > ProfileCv.MAX_BYTES) {
             throw new IllegalArgumentException("A CV of 10 MB at most");
         }
-        return cvs.keep(workspace(), file.getOriginalFilename(), file.getBytes());
+        return cvs.keep(workspace(), file.getOriginalFilename(), file.getBytes(), version);
     }
 
     @Operation(summary = "The CV kept, without its content; 204 when none is")
@@ -54,8 +55,8 @@ public class ProfileCvController {
     @Operation(summary = "Remove the CV kept")
     @DeleteMapping("/users/cv")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void remove() {
-        cvs.remove(workspace());
+    public void remove(@RequestParam(required = false) Long version) {
+        cvs.remove(workspace(), version);
     }
 
     private Long workspace() {

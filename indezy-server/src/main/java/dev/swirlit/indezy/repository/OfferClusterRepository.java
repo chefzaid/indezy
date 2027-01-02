@@ -12,7 +12,7 @@ import java.time.Instant;
 @Repository
 public interface OfferClusterRepository extends JpaRepository<OfferCluster, String> {
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from OfferCluster c where c.updatedAt < :cutoff")
     int deleteOlderThan(@Param("cutoff") Instant cutoff);
 }

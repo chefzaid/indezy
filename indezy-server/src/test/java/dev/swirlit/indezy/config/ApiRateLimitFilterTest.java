@@ -307,6 +307,37 @@ class ApiRateLimitFilterTest {
     }
 
     @Test
+    void classifiesPass23PromotedTiers() {
+        for (String heavyPost : List.of("/network/companies/watchlist", "/push/subscriptions/remove",
+                "/projects/42/cv-versions", "/users/onboarding/complete", "/network/conversations/3/typing")) {
+            assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyPost, "1.2.3.4"), heavyPost))
+                .as("POST %s", heavyPost)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyPut : List.of("/network/posts/9/comments-closed", "/network/posts/9/pinned-comment",
+                "/network/posts/9/reposts-off", "/network/posts/9/vote", "/network/ideas/5/vote",
+                "/network/messages/8/reaction")) {
+            assertThat(ApiRateLimitFilter.classify(request("PUT", "/api" + heavyPut, "1.2.3.4"), heavyPut))
+                .as("PUT %s", heavyPut)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyDelete : List.of("/network/communities/java/banned/bob", "/network/followers/bob",
+                "/network/companies/watchlist/acme", "/network/posts/9/vote", "/network/ideas/5/vote",
+                "/network/messages/8/reaction", "/users/billing/logo", "/users/billing/font",
+                "/users/billing/letterhead", "/users/billing/quote-terms-file", "/users/billing/templates/INVOICE")) {
+            assertThat(ApiRateLimitFilter.classify(request("DELETE", "/api" + heavyDelete, "1.2.3.4"), heavyDelete))
+                .as("DELETE %s", heavyDelete)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyGet : List.of("/network/communities/java/banned", "/projects/referrals/1",
+                "/network/members/alice/followers", "/network/members/alice/following")) {
+            assertThat(ApiRateLimitFilter.classify(request("GET", "/api" + heavyGet, "1.2.3.4"), heavyGet))
+                .as("GET %s", heavyGet)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+    }
+
+    @Test
     void classifiesAllTiersAndKeysAuthenticatedUsersSeparately() throws Exception {
         MutableClock clock = new MutableClock(Instant.parse("2026-06-01T10:00:00Z"));
         ApiRateLimitFilter filter = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(5, 2, 5, 2, 2, 1));

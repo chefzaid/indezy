@@ -14,7 +14,7 @@ public interface AccountEventRepository extends JpaRepository<AccountEvent, Long
 
     Page<AccountEvent> findByUserIdOrderByCreatedAtDescIdDesc(Long userId, Pageable pageable);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM AccountEvent e WHERE e.createdAt < :before")
     int deleteOlderThan(@Param("before") LocalDateTime before);
 }

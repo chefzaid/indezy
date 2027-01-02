@@ -104,11 +104,13 @@ public class BillingController {
     @Operation(summary = "Set the Word template or fillable PDF form of the invoices or of the quotes",
         description = "A .docx of 5 MB at most without macros, or a PDF form whose fields are named after the placeholders")
     @PostMapping(value = "/templates/{kind}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public DocumentTemplateDto uploadTemplate(@PathVariable DocumentTemplateKind kind, @RequestParam("file") MultipartFile file) throws IOException {
+    public DocumentTemplateDto uploadTemplate(@PathVariable DocumentTemplateKind kind,
+                                              @RequestParam("file") MultipartFile file,
+                                              @RequestParam(required = false) Long version) throws IOException {
         if (file.getSize() > DocumentTemplate.MAX_BYTES) {
             throw new IllegalArgumentException("A template holds 5 MB at most");
         }
-        return templates.upload(workspace(), kind, file.getOriginalFilename(), file.getBytes());
+        return templates.upload(workspace(), kind, file.getOriginalFilename(), file.getBytes(), version);
     }
 
     @Operation(summary = "A Word template to start from: a built-in layout with every placeholder in place",
@@ -137,8 +139,9 @@ public class BillingController {
     @Operation(summary = "Go back to the built-in layout for the Word copies of the invoices or of the quotes")
     @DeleteMapping("/templates/{kind}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removeTemplate(@PathVariable DocumentTemplateKind kind) {
-        templates.remove(workspace(), kind);
+    public void removeTemplate(@PathVariable DocumentTemplateKind kind,
+                               @RequestParam(required = false) Long version) {
+        templates.remove(workspace(), kind, version);
     }
 
     @Operation(summary = "Draw the invoices and quotes to come over a letterhead",

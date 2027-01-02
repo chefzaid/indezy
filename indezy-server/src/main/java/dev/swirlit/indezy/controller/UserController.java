@@ -190,10 +190,10 @@ public class UserController {
 
     @Operation(summary = "Unsubscribe from all non-transactional emails (digest, alerts, network messages & notices)")
     @PostMapping("/notifications/unsubscribe-all")
-    public UserNotificationSettingsDto unsubscribeAllEmails() {
+    public UserNotificationSettingsDto unsubscribeAllEmails(@RequestParam(required = false) Long version) {
         Long userId = SecurityUtils.getCurrentUserId();
         if (emailUnsubscribeService != null) {
-            emailUnsubscribeService.unsubscribeAll(userId);
+            emailUnsubscribeService.unsubscribeAll(userId, version);
         }
         return userService.getNotificationSettings(userId);
     }

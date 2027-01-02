@@ -52,7 +52,8 @@ class SensitiveToStringTest {
         Pattern.compile("(?i)code|p256dh|auth|.*(password|secret|token|totp|otpauth|backupcode|recoverycode|apikey).*");
     private static final Set<String> IDENTITY_FIELDS = Set.of("email", "phone", "firstName", "lastName", "fullName", "address");
     /** A person's contact, tax or banking details: a class holding one holds personal/financial data. */
-    private static final Pattern CONTACT_FIELD = Pattern.compile("(?i).*(emails?|phone|iban|bic|siret|vatnumber|recipientname|consultantname)$");
+    private static final Pattern CONTACT_FIELD =
+        Pattern.compile("(?i).*(emails?|phone|iban|bic|siret|siren|vatnumber|recipientname|consultantname|authorname|freelancername)$");
 
     @Test
     void scan_ShouldFindEveryClassHoldingASecretOrNestedInOne() {

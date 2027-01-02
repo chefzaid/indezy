@@ -39,6 +39,11 @@ public class ProfileCvService {
 
     /** Reads and scans the CV outside any transaction, then keeps it in place of the former one (retrying once on unique-key race without re-scanning). */
     public ProfileCvDto keep(Long freelanceId, String originalName, byte[] bytes) {
+        return keep(freelanceId, originalName, bytes, null);
+    }
+
+    /** Reads and scans the CV outside any transaction, checking {@code version} when replacing an existing kept CV. */
+    public ProfileCvDto keep(Long freelanceId, String originalName, byte[] bytes, Long version) {
         if (bytes.length == 0 || bytes.length > ProfileCv.MAX_BYTES) {
             throw new FieldRejectedException("file", "A CV of 10 MB at most");
         }
@@ -67,6 +72,9 @@ public class ProfileCvService {
             try {
                 return transactions.write(() -> {
                     ProfileCv cv = cvs.findByFreelanceId(freelanceId).orElseGet(ProfileCv::new);
+                    if (cv.getId() != null) {
+                        OptimisticLocks.check(ProfileCv.class, cv.getId(), version, cv.getVersion());
+                    }
                     UserStorageQuotaService quota = this.storageQuota;
                     if (quota != null) {
                         quota.checkWorkspaceQuota(freelanceId, bytes.length, cv.getId() == null ? 0L : cv.getSizeBytes());
@@ -100,11 +108,20 @@ public class ProfileCvService {
 
     @Transactional
     public void remove(Long freelanceId) {
-        cvs.findByFreelanceId(freelanceId).ifPresent(cvs::delete);
+        remove(freelanceId, null);
+    }
+
+    @Transactional
+    public void remove(Long freelanceId, Long version) {
+        cvs.findByFreelanceId(freelanceId).ifPresent(cv -> {
+            OptimisticLocks.check(ProfileCv.class, cv.getId(), version, cv.getVersion());
+            cvs.delete(cv);
+        });
     }
 
     private static ProfileCvDto dto(ProfileCv cv) {
-        return new ProfileCvDto(cv.getFileName(), cv.getContentType(), cv.getSizeBytes(), cv.getUpdatedAt() != null ? cv.getUpdatedAt() : cv.getCreatedAt());
+        return new ProfileCvDto(cv.getFileName(), cv.getContentType(), cv.getSizeBytes(),
+            cv.getUpdatedAt() != null ? cv.getUpdatedAt() : cv.getCreatedAt(), cv.getVersion());
     }
 
     private static String fileName(String original) {

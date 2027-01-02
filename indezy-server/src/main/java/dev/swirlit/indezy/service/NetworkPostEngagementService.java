@@ -128,7 +128,9 @@ final class NetworkPostEngagementService {
             service.likes.save(like);
             service.notices.notify(post.getAuthorId(), userId, NetworkNotificationType.LIKE, postId);
         } else if (reaction != null) {
-            existing.get().setReaction(reaction);
+            NetworkLike current = existing.get();
+            current.setReaction(reaction);
+            service.likes.saveAndFlush(current);
         } else {
             existing.ifPresent(service.likes::delete);
         }

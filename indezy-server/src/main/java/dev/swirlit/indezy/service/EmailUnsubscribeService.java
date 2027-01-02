@@ -27,7 +27,15 @@ public class EmailUnsubscribeService {
 
     @Transactional
     public void unsubscribeAll(Long userId) {
-        users.findById(userId).ifPresent(this::turnAllOff);
+        unsubscribeAll(userId, null);
+    }
+
+    @Transactional
+    public void unsubscribeAll(Long userId, Long version) {
+        users.findById(userId).ifPresent(user -> {
+            OptimisticLocks.check(User.class, user.getId(), version, user.getVersion());
+            turnAllOff(user);
+        });
     }
 
     @Transactional
@@ -47,9 +55,13 @@ public class EmailUnsubscribeService {
             member.setNotificationsEmailed(null);
             members.saveAndFlush(member);
         });
-        freelances.findByEmail(user.getEmail()).ifPresent(freelance ->
-            savedSearches.findByFreelanceIdOrderByNameAsc(freelance.getId())
-                .forEach(search -> search.setEmailFrequency(SavedSearchEmails.OFF)));
+        freelances.findByEmail(user.getEmail()).ifPresent(freelance -> {
+            var list = savedSearches.findByFreelanceIdOrderByNameAsc(freelance.getId());
+            if (!list.isEmpty()) {
+                list.forEach(search -> search.setEmailFrequency(SavedSearchEmails.OFF));
+                savedSearches.saveAllAndFlush(list);
+            }
+        });
         log.info("Account {} unsubscribed from all non-transactional emails", user.getId());
     }
 }

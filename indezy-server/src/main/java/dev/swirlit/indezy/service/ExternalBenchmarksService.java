@@ -72,6 +72,10 @@ public class ExternalBenchmarksService {
     public ExternalBenchmarksDtos.Benchmarks getBenchmarks(Long userId, Long freelanceId, Long clientId) {
         record DbState(Long id, String companyName, String siren, ExternalBenchmarksDtos.Snapshot snapshot,
                        ExternalBenchmarksDtos.RealityGap gap) {
+            @Override
+            public String toString() {
+                return "DbState[id=" + id + "]";
+            }
         }
         DbState state = transactions.read(() -> {
             Client client = ownClient(freelanceId, clientId);

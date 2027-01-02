@@ -83,7 +83,7 @@ public interface FreelanceRepository extends JpaRepository<Freelance, Long> {
 
 
     /** Claims the workspace's job board sources; 1 for the caller that gives them, 0 when it already has them. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update Freelance f set f.jobBoardSourcesSeeded = true where f.id = :freelanceId " +
         "and (f.jobBoardSourcesSeeded is null or f.jobBoardSourcesSeeded = false)")
     int claimJobBoardSources(@Param("freelanceId") Long freelanceId);

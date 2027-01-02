@@ -91,7 +91,7 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
     Optional<ContactInteraction> findByEmailToken(String emailToken);
 
     /** Counts an opening of a tracked email in the database itself, the first one's time kept. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE ContactInteraction i SET i.emailOpens = COALESCE(i.emailOpens, 0) + 1, i.emailOpenedAt = COALESCE(i.emailOpenedAt, :now) " +
         "WHERE i.id = :id")
     int emailOpened(@Param("id") Long id, @Param("now") Instant now);

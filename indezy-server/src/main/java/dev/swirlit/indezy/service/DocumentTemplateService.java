@@ -38,6 +38,11 @@ public class DocumentTemplateService {
 
     /** Reads and scans the template once outside any transaction, retrying only the DB upsert on unique-key race. */
     public DocumentTemplateDto upload(Long freelanceId, DocumentTemplateKind kind, String originalName, byte[] bytes) {
+        return upload(freelanceId, kind, originalName, bytes, null);
+    }
+
+    /** Reads and scans the template once outside any transaction, checking {@code version} when replacing an existing row. */
+    public DocumentTemplateDto upload(Long freelanceId, DocumentTemplateKind kind, String originalName, byte[] bytes, Long version) {
         if (bytes.length == 0 || bytes.length > DocumentTemplate.MAX_BYTES) {
             throw new FieldRejectedException("file", "A template holds 5 MB at most");
         }
@@ -55,6 +60,9 @@ public class DocumentTemplateService {
             try {
                 return transactions.write(() -> {
                     DocumentTemplate template = templates.findByFreelanceIdAndKind(freelanceId, kind).orElseGet(DocumentTemplate::new);
+                    if (template.getId() != null) {
+                        OptimisticLocks.check(DocumentTemplate.class, template.getId(), version, template.getVersion());
+                    }
                     UserStorageQuotaService quota = this.storageQuota;
                     if (quota != null) {
                         long replaced = template.getContent() == null ? 0L : template.getContent().length;
@@ -92,7 +100,15 @@ public class DocumentTemplateService {
 
     @Transactional
     public void remove(Long freelanceId, DocumentTemplateKind kind) {
-        templates.findByFreelanceIdAndKind(freelanceId, kind).ifPresent(templates::delete);
+        remove(freelanceId, kind, null);
+    }
+
+    @Transactional
+    public void remove(Long freelanceId, DocumentTemplateKind kind, Long version) {
+        templates.findByFreelanceIdAndKind(freelanceId, kind).ifPresent(template -> {
+            OptimisticLocks.check(DocumentTemplate.class, template.getId(), version, template.getVersion());
+            templates.delete(template);
+        });
     }
 
     /** A Word template's placeholders, or a fillable PDF form's fields. */
@@ -102,7 +118,8 @@ public class DocumentTemplateService {
 
     private static DocumentTemplateDto dto(DocumentTemplate template, DocxTemplate.Analysis analysis) {
         return new DocumentTemplateDto(template.getKind(), template.getFileName(),
-            template.getUpdatedAt() != null ? template.getUpdatedAt() : template.getCreatedAt(), analysis.found(), analysis.unknown(), analysis.missing());
+            template.getUpdatedAt() != null ? template.getUpdatedAt() : template.getCreatedAt(), analysis.found(), analysis.unknown(), analysis.missing(),
+            template.getVersion());
     }
 
     /** The name the member gave it, made safe; without one, named for what it is, a Word template or a PDF form. */

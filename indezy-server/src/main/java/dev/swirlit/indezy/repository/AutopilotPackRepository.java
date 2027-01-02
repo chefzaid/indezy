@@ -27,7 +27,7 @@ public interface AutopilotPackRepository extends JpaRepository<AutopilotPack, Lo
     Optional<AutopilotPack> findByIdAndFreelanceId(Long id, Long freelanceId);
 
     /** The packs older than {@code before}, gone. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Transactional
     @Query("DELETE FROM AutopilotPack p WHERE p.createdAt < :before")
     int deleteOlderThan(@Param("before") LocalDateTime before);

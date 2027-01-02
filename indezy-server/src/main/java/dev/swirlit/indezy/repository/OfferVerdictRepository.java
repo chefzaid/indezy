@@ -20,7 +20,7 @@ public interface OfferVerdictRepository extends JpaRepository<OfferVerdict, Long
     List<OfferVerdict> findByFreelanceIdAndCreatedAtAfterOrderByCreatedAtDesc(Long freelanceId, java.time.LocalDateTime since);
 
     /** The verdicts of offers the feed no longer keeps. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Transactional
     @Query("DELETE FROM OfferVerdict v WHERE NOT EXISTS (SELECT o.id FROM JobOffer o WHERE o.id = v.offerId)")
     int deleteOrphans();

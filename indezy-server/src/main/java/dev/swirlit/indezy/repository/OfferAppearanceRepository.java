@@ -29,7 +29,7 @@ public interface OfferAppearanceRepository extends JpaRepository<OfferAppearance
     @Query("select a.externalId from OfferAppearance a where a.site = :site and a.externalId in :externalIds")
     List<String> findKnownIds(@Param("site") OfferSite site, @Param("externalIds") Collection<String> externalIds);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from OfferAppearance a where a.firstSeenAt < :before")
     int forgetBefore(@Param("before") Instant before);
 }
