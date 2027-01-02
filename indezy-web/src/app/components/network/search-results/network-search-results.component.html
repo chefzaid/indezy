@@ -125,7 +125,7 @@
               {{ 'network.search.seeAllMembers' | translate: { count: membersTotal } }}
             </button>
           } @else if (tab === 'members' && hasMoreMembers) {
-            <button type="button" class="see-all" (click)="moreMembers()" data-search-more-members>{{ 'network.feed.more' | translate }}</button>
+            <button type="button" class="see-all" [disabled]="loadingMoreMembers" (click)="moreMembers()" data-search-more-members>{{ 'network.feed.more' | translate }}</button>
           }
         </section>
       }
@@ -154,7 +154,7 @@
           @if (tab === 'all' && (posts.length > preview || morePosts)) {
             <button type="button" class="see-all card" (click)="open('posts')" data-search-all-posts>{{ 'network.search.seeAllPosts' | translate }}</button>
           } @else if (tab === 'posts' && morePosts) {
-            <button mat-stroked-button type="button" class="more" (click)="loadMorePosts()" data-search-more-posts>{{ 'network.feed.more' | translate }}</button>
+            <button mat-stroked-button type="button" class="more" [disabled]="loadingMorePosts" (click)="loadMorePosts()" data-search-more-posts>{{ 'network.feed.more' | translate }}</button>
           }
         </section>
       }

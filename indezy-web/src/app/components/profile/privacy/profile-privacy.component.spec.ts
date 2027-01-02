@@ -1,4 +1,5 @@
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -149,5 +150,25 @@ describe('ProfilePrivacyComponent', () => {
     network.pageViews.and.returnValue(throwError(() => new Error('down')));
     fixture.componentInstance.load();
     expect(fixture.componentInstance.loadFailed).toBeTrue();
+  });
+
+  it('passes shared NetworkMember @Version on privacy switches and reloads on 409', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    component.membership = membership({ joined: true, version: 8 });
+    network.setContactSuggestions.and.returnValue(of(membership({ joined: true, contactSuggestions: false, version: 9 })));
+    network.setEsnSuggestions.and.returnValue(of(membership({ joined: true, esnSuggestions: true, version: 10 })));
+    network.setPrivateViewing.and.returnValue(of({ viewers: 0, viewsThisWeek: 0, named: [], anonymous: 0, privateViewing: true, version: 11 }));
+    messages.saveMessaging.and.returnValue(of({ ...messaging, typing: false, version: 12 }));
+
+    const source = { checked: false } as unknown as MatSlideToggleChange['source'];
+    component.set('contactSuggestions', { checked: false, source });
+    expect(network.setContactSuggestions).toHaveBeenCalledWith(false, 8);
+    component.set('esnSuggestions', { checked: true, source });
+    expect(network.setEsnSuggestions).toHaveBeenCalledWith(true, 9);
+    component.set('privateViewing', { checked: true, source });
+    expect(network.setPrivateViewing).toHaveBeenCalledWith(true, 10);
+    component.set('typing', { checked: false, source });
+    expect(messages.saveMessaging).toHaveBeenCalledWith({ typing: false, version: 10 });
   });
 });

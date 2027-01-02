@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
@@ -195,16 +196,28 @@ export class NetworkNotificationsComponent implements OnInit {
     }
     this.busyGroupKeys.add(key);
     this.network.notificationSettings().pipe(
-      switchMap(settings => this.network.saveNotificationSettings(
-        [...settings.off.filter(type => type !== group.type), group.type], (settings.emailed ?? []).filter(type => type !== group.type))),
+      switchMap(settings => {
+        const nextOff = [...settings.off.filter(type => type !== group.type), group.type];
+        const nextEmailed = (settings.emailed ?? []).filter(type => type !== group.type);
+        const version = this.network.resolveMemberVersion
+          ? this.network.resolveMemberVersion(settings.version)
+          : settings.version;
+        return version !== undefined
+          ? this.network.saveNotificationSettings(nextOff, nextEmailed, version)
+          : this.network.saveNotificationSettings(nextOff, nextEmailed);
+      }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => {
         this.busyGroupKeys.delete(key);
         this.notifications.success('network.notices.turnedOff');
       },
-      error: () => {
+      error: (error: unknown) => {
         this.busyGroupKeys.delete(key);
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          return;
+        }
         this.notifications.error('network.notices.actionError');
       }
     });

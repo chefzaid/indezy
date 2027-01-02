@@ -68,7 +68,7 @@
           <h4 class="section-title">{{ 'clients.externalBenchmarks.snapshotTitle' | translate }}</h4>
           @if (!editing) {
             <div class="section-actions">
-              <button mat-stroked-button type="button" (click)="openEditor()" data-edit-snapshot>
+              <button mat-stroked-button type="button" (click)="openEditor()" [attr.aria-expanded]="editing" data-edit-snapshot>
                 <mat-icon>{{ data.snapshot ? 'edit' : 'add' }}</mat-icon>
                 {{ (data.snapshot ? 'clients.externalBenchmarks.editSnapshot' : 'clients.externalBenchmarks.addSnapshot') | translate }}
               </button>

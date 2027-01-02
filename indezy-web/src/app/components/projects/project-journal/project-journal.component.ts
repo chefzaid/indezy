@@ -203,7 +203,7 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
     const content = this.newNoteContent.trim();
     if (!content || this.isSavingNote) { return; }
     this.isSavingNote = true;
-    this.projectService.addProjectNote(this.project.id!, content).subscribe({
+    this.projectService.addProjectNote(this.project.id!, content).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: note => {
         this.notes = [note, ...this.notes];
         this.refreshEntries();
@@ -266,7 +266,9 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
     if (this.deletingNoteIds.has(noteId)) {
       return;
     }
-    this.confirmDialog.confirm({ messageKey: 'projects.notes.deleteConfirm', danger: true }).subscribe(confirmed => {
+    this.confirmDialog.confirm({ messageKey: 'projects.notes.deleteConfirm', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(confirmed => {
       if (!confirmed || this.deletingNoteIds.has(noteId)) { return; }
       this.deletingNoteIds.add(noteId);
       this.projectService.deleteProjectNote(projectId, noteId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -361,7 +363,9 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
     if (!exchange.id || !exchange.contactId || this.deletingExchangeIds.has(exchange.id)) {
       return;
     }
-    this.confirmDialog.confirm({ messageKey: 'contacts.interactions.confirmDelete', danger: true }).subscribe(confirmed => {
+    this.confirmDialog.confirm({ messageKey: 'contacts.interactions.confirmDelete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(confirmed => {
       if (!confirmed || !exchange.id || this.deletingExchangeIds.has(exchange.id)) {
         return;
       }

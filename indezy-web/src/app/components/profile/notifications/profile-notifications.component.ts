@@ -64,6 +64,7 @@ export class ProfileNotificationsComponent implements OnInit {
     'IDEA_STATUS', 'MEETUP_REMINDER', 'MEETUP_CANCELLED', 'INVITE_JOINED'];
   noticesOff: NetworkNotificationType[] | null = null;
   noticesEmailed: NetworkNotificationType[] = [];
+  private networkNoticeVersion?: number;
   readonly savingChannels = new Set<NetworkNotificationType>();
 
   /** Whether the member network is on: its messages email is offered then. */
@@ -108,6 +109,7 @@ export class ProfileNotificationsComponent implements OnInit {
         next: netSettings => {
           this.noticesOff = netSettings.off;
           this.noticesEmailed = netSettings.emailed ?? [];
+          this.networkNoticeVersion = netSettings.version;
         },
         error: () => this.noticesOff = null
       });
@@ -124,18 +126,31 @@ export class ProfileNotificationsComponent implements OnInit {
     }
     const off = this.noticesOff.filter(item => item !== type);
     const emailed = this.noticesEmailed.filter(item => item !== type);
+    const nextOff = channel === 'OFF' ? [...off, type] : off;
+    const nextEmailed = channel === 'EMAIL' ? [...emailed, type] : emailed;
+    const version = this.networkService.resolveMemberVersion
+      ? this.networkService.resolveMemberVersion(this.networkNoticeVersion)
+      : this.networkNoticeVersion;
     this.savingChannels.add(type);
-    this.networkService.saveNotificationSettings(
-      channel === 'OFF' ? [...off, type] : off,
-      channel === 'EMAIL' ? [...emailed, type] : emailed
-    ).pipe(finalize(() => this.savingChannels.delete(type)), takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req$ = version !== undefined
+      ? this.networkService.saveNotificationSettings(nextOff, nextEmailed, version)
+      : this.networkService.saveNotificationSettings(nextOff, nextEmailed);
+    req$.pipe(finalize(() => this.savingChannels.delete(type)), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.noticesOff = saved.off;
         this.noticesEmailed = saved.emailed ?? [];
+        this.networkNoticeVersion = saved.version;
         this.notifications.success('profile.notificationsUpdated');
         this.userMutated.emit();
       },
-      error: () => this.notifications.error('profile.errors.updatingNotifications')
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+          return;
+        }
+        this.notifications.error('profile.errors.updatingNotifications');
+      }
     });
   }
 

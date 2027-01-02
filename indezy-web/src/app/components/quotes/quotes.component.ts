@@ -221,8 +221,10 @@ export class QuotesComponent implements OnInit {
           return;
         }
         void this.router.navigate([], { relativeTo: this.route, queryParams: { newForProject: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        this.cdr.markForCheck();
         this.write(undefined, draft);
-      }
+      },
+      error: () => this.cdr.markForCheck()
     });
   }
 

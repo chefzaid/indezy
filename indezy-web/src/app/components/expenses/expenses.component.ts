@@ -182,7 +182,9 @@ export class ExpensesComponent implements OnInit {
     const suffix = mission ? `-${dashedWords(mission.role) || mission.id}` : '';
     this.isDownloadingReport = true;
     this.cdr.markForCheck();
-    this.expenseService.report(this.year, this.month + 1, english ? 'EN' : 'FR', mission?.id).subscribe({
+    this.expenseService.report(this.year, this.month + 1, english ? 'EN' : 'FR', mission?.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: blob => {
         this.isDownloadingReport = false;
         saveBlob(blob, `${english ? 'expense-report' : 'note-de-frais'}-${month}${suffix}.pdf`);
@@ -206,7 +208,9 @@ export class ExpensesComponent implements OnInit {
     const period = wholeYear ? `${this.year}` : `${this.year}-${String(this.month + 1).padStart(2, '0')}`;
     this.isDownloadingReport = true;
     this.cdr.markForCheck();
-    this.expenseService.exportCsv(this.year, monthParam, english ? 'EN' : 'FR').subscribe({
+    this.expenseService.exportCsv(this.year, monthParam, english ? 'EN' : 'FR')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: blob => {
         this.isDownloadingReport = false;
         saveBlob(blob, `${english ? 'expenses' : 'depenses'}-${period}.csv`);

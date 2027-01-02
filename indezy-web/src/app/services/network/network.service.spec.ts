@@ -426,4 +426,56 @@ describe('NetworkService', () => {
 
     http.verify();
   });
+
+  it('tracks shared NetworkMember @Version across member-backed calls and invalidates on 409/pin/leave', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(NetworkService);
+    const http = TestBed.inject(HttpTestingController);
+    const one = (method: string, path: string) => http.expectOne(call => call.method === method && call.url.endsWith(`/network${path}`));
+
+    expect(service.currentMemberVersion()).toBeUndefined();
+    service.membership().subscribe();
+    one('GET', '/membership').flush({ joined: true, handle: 'alice', fields: { photo: true, headline: true, stack: true, location: true, availability: true, languages: true, remote: false }, version: 4 });
+    expect(service.currentMemberVersion()).toBe(4);
+
+    service.setOpenToWork(true).subscribe();
+    const openReq = one('PUT', '/membership/open-to-work');
+    expect(openReq.request.params.get('version')).toBe('4');
+    openReq.flush({ joined: true, handle: 'alice', fields: { photo: true, headline: true, stack: true, location: true, availability: true, languages: true, remote: false }, version: 5 });
+    expect(service.currentMemberVersion()).toBe(5);
+
+    service.setPrivateViewing(true).subscribe();
+    const pvReq = one('PUT', '/page-views/private');
+    expect(pvReq.request.params.get('version')).toBe('5');
+    pvReq.flush({ viewers: 0, viewsThisWeek: 0, named: [], anonymous: 0, privateViewing: true, version: 6 });
+    expect(service.currentMemberVersion()).toBe(6);
+
+    service.saveNotificationSettings(['LIKE'], ['MENTION']).subscribe();
+    const noticeReq = one('PUT', '/notifications/settings');
+    expect(noticeReq.request.body).toEqual({ off: ['LIKE'], emailed: ['MENTION'], version: 6 });
+    noticeReq.flush({ off: ['LIKE'], emailed: ['MENTION'], version: 7 });
+    expect(service.currentMemberVersion()).toBe(7);
+
+    // 409 invalidates cached version so the next mutation never falls back to a stale local version
+    service.setEsnSuggestions(true).subscribe({ error: () => undefined });
+    const esnReq = one('PUT', '/membership/esn-suggestions');
+    expect(esnReq.request.params.get('version')).toBe('7');
+    esnReq.flush({ message: 'changed meanwhile' }, { status: 409, statusText: 'Conflict' });
+    expect(service.currentMemberVersion()).toBeUndefined();
+    expect(service.resolveMemberVersion(7)).toBeUndefined();
+
+    // Refresh preview passes explicit post version
+    service.refreshPreview(12, 3).subscribe();
+    expect(one('POST', '/posts/12/preview/refresh').request.params.get('version')).toBe('3');
+
+    // Pin post invalidates member version on success
+    service.syncMemberVersion(9);
+    service.pinPost(12, true).subscribe();
+    const pinReq = one('PUT', '/posts/12/pin');
+    expect(pinReq.request.params.get('version')).toBe('9');
+    pinReq.flush(null);
+    expect(service.currentMemberVersion()).toBeUndefined();
+
+    http.verify();
+  });
 });

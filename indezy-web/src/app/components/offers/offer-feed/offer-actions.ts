@@ -20,6 +20,8 @@ export interface OfferActionsHost {
   drop(matching: (offer: Offer) => boolean): void;
   /** What is shown now, put back by the function returned when the server refuses a change. */
   checkpoint(): () => void;
+  /** Optional OnPush change-detection trigger when an action finishes without patching the offer list. */
+  markForCheck?(): void;
 }
 
 /**
@@ -119,11 +121,13 @@ export class OfferActions {
         next: () => {
           this.withdrawing.delete(offer.id);
           this.notifications.success('offers.notifications.withdrawn', 4000);
+          this.host.markForCheck?.();
         },
         error: () => {
           this.withdrawing.delete(offer.id);
           restore();
           this.notifications.error('offers.errors.state');
+          this.host.markForCheck?.();
         }
       });
     };
@@ -164,10 +168,12 @@ export class OfferActions {
             this.host.drop(item => publisherKey(item.company) === key);
           }
           this.notifications.success('offers.notifications.publisherBlocked', 6000, { publisher: name });
+          this.host.markForCheck?.();
         },
         error: () => {
           this.blocking.delete(key);
           this.notifications.error('offers.errors.block');
+          this.host.markForCheck?.();
         }
       });
     };

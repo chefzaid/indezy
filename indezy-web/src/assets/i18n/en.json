@@ -6182,6 +6182,7 @@
       "removePost": "Remove from the community",
       "removePostConfirm": "Remove this post from the community? It is deleted.",
       "removeMemberConfirm": "Remove {{name}} from the community? They cannot join it again.",
+      "declineRequestConfirm": "Decline {{name}}'s request to join this community?",
       "deleteConfirm": "Delete this community? Its posts stay, as plain posts.",
       "makeModerator": "Make moderator",
       "unmakeModerator": "No longer moderator",

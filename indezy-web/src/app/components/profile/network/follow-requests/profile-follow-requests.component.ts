@@ -60,16 +60,17 @@ export class ProfileFollowRequestsComponent implements OnInit, OnChanges {
       return;
     }
     this.saving = true;
-    this.network.setContactSuggestions(on).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.resolveMemberVersion();
+    const req$ = version !== undefined
+      ? this.network.setContactSuggestions(on, version)
+      : this.network.setContactSuggestions(on);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: membership => {
         this.saving = false;
         this.changed.emit(membership);
         this.notifications.success('profile.privacy.saved');
       },
-      error: () => {
-        this.saving = false;
-        this.notifications.error('profile.network.saveError');
-      }
+      error: (error: unknown) => this.handleToggleError(error)
     });
   }
 
@@ -79,16 +80,17 @@ export class ProfileFollowRequestsComponent implements OnInit, OnChanges {
       return;
     }
     this.saving = true;
-    this.network.setEsnSuggestions(on).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.resolveMemberVersion();
+    const req$ = version !== undefined
+      ? this.network.setEsnSuggestions(on, version)
+      : this.network.setEsnSuggestions(on);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: membership => {
         this.saving = false;
         this.changed.emit(membership);
         this.notifications.success(on ? 'profile.network.esnOn' : 'profile.network.esnOff');
       },
-      error: () => {
-        this.saving = false;
-        this.notifications.error('profile.network.saveError');
-      }
+      error: (error: unknown) => this.handleToggleError(error)
     });
   }
 
@@ -98,7 +100,7 @@ export class ProfileFollowRequestsComponent implements OnInit, OnChanges {
       return;
     }
     this.saving = true;
-    const version = this.membership?.version;
+    const version = this.resolveMemberVersion();
     const req$ = version !== undefined
       ? this.network.setPrivate(privateCard, version)
       : this.network.setPrivate(privateCard);
@@ -111,19 +113,27 @@ export class ProfileFollowRequestsComponent implements OnInit, OnChanges {
         this.changed.emit(membership);
         this.notifications.success(privateCard ? 'profile.network.privateOn' : 'profile.network.privateOff');
       },
-      error: (error: unknown) => {
-        this.saving = false;
-        if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.notifications.error('errors.recordChangedMeanwhile');
-          this.network.membership().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: fresh => this.changed.emit(fresh),
-            error: () => undefined
-          });
-        } else {
-          this.notifications.error('profile.network.saveError');
-        }
-      }
+      error: (error: unknown) => this.handleToggleError(error)
     });
+  }
+
+  private resolveMemberVersion(): number | undefined {
+    return this.network.resolveMemberVersion
+      ? this.network.resolveMemberVersion(this.membership?.version)
+      : this.membership?.version;
+  }
+
+  private handleToggleError(error: unknown): void {
+    this.saving = false;
+    if (error instanceof HttpErrorResponse && error.status === 409) {
+      this.notifications.error('errors.recordChangedMeanwhile');
+      this.network.membership().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: fresh => this.changed.emit(fresh),
+        error: () => undefined
+      });
+    } else {
+      this.notifications.error('profile.network.saveError');
+    }
   }
 
   answer(member: MemberCard, approve: boolean): void {

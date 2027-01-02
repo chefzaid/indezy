@@ -385,29 +385,36 @@ export class ContactListComponent implements OnInit, OnDestroy {
     void this.router.navigate(['/contacts', contact.id, 'edit']);
   }
 
+  readonly deletingIds = new Set<number>();
+
   onDelete(contact: ContactDto): void {
     if (!contact.id) {
       this.notificationService.error('errors.missingContactId');
       return;
     }
-
     const contactId = contact.id;
+    if (this.deletingIds.has(contactId)) {
+      return;
+    }
     this.confirmDialog.confirm({
       messageKey: 'contacts.confirmDelete',
       messageParams: { name: this.getFullName(contact) },
       danger: true
-    }).subscribe(confirmed => {
-      if (!confirmed) {
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
+      if (!confirmed || this.deletingIds.has(contactId)) {
         return;
       }
+      this.deletingIds.add(contactId);
       this.contactService.delete(contactId)
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: () => {
+            this.deletingIds.delete(contactId);
             this.notificationService.success('contacts.deleteSuccess');
             this.loadContacts();
           },
           error: (error) => {
+            this.deletingIds.delete(contactId);
             console.error('Error deleting contact:', error);
             this.notificationService.error('errors.deletingContact');
           }
@@ -442,12 +449,12 @@ export class ContactListComponent implements OnInit, OnDestroy {
       messageParams: { count: ids.length },
       confirmKey: 'common.delete',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
       if (!confirmed || this.deletingSelection) {
         return;
       }
       this.deletingSelection = true;
-      this.contactService.deleteAll(ids).subscribe({
+      this.contactService.deleteAll(ids).pipe(takeUntil(this.destroy$)).subscribe({
         next: ({ deleted, kept }) => {
           this.deletingSelection = false;
           this.notificationService.success(kept ? 'contacts.bulkDeletedSomeKept' : countKey('contacts.bulkDeleted', deleted), 5000, { deleted, kept });

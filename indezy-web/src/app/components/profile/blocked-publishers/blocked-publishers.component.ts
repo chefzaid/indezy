@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 import { OfferPublisherBlock, publisherKey } from '../../../models/offer.models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
@@ -37,16 +38,18 @@ export class BlockedPublishersComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   ngOnInit(): void {
     this.load();
   }
 
   load(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.failed = false;
     this.changes.markForCheck();
-    this.offerService.blockedPublishers().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub = this.offerService.blockedPublishers().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blocks => {
         this.blocks = blocks;
         this.loading = false;

@@ -318,6 +318,7 @@ export interface PageViews {
   privateViewing: boolean;
   page?: number;
   more?: boolean;
+  version?: number;
 }
 
 /** A member to follow, and why: one of the reader's contacts, followed by members the reader follows, the same skills or city. */

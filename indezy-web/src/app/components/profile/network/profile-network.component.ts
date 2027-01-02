@@ -72,6 +72,7 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroy$ = new Subject<void>();
   private loadSub?: Subscription;
+  private aboutSub?: Subscription;
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly fieldNames = CARD_FIELDS;
@@ -100,7 +101,8 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
     }
     this.isSavingAbout = true;
     const raw = this.aboutForm.getRawValue();
-    const payload = this.aboutVersion !== undefined ? { ...raw, version: this.aboutVersion } : raw;
+    const version = this.resolveMemberVersion(this.aboutVersion);
+    const payload = version !== undefined ? { ...raw, version } : raw;
     this.network.saveAbout(payload).pipe(takeUntil(this.destroy$)).subscribe({
       next: about => {
         this.isSavingAbout = false;
@@ -126,7 +128,8 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
 
   /** Refreshes the cached NetworkMember @Version for About (or reloads About fields after a 409). */
   private reloadAbout(resetForm = false): void {
-    this.network.myAbout(true).pipe(takeUntil(this.destroy$)).subscribe({
+    this.aboutSub?.unsubscribe();
+    this.aboutSub = this.network.myAbout(true).pipe(takeUntil(this.destroy$)).subscribe({
       next: about => {
         this.aboutVersion = about.version;
         if (resetForm) {
@@ -137,6 +140,11 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       },
       error: () => undefined
     });
+  }
+
+  private resolveMemberVersion(localFallback?: number): number | undefined {
+    const fallback = localFallback ?? this.membership?.version ?? this.messaging?.version ?? this.noticesVersion ?? this.aboutVersion;
+    return this.network.resolveMemberVersion ? this.network.resolveMemberVersion(fallback) : fallback;
   }
 
   /** Available from a day, or on a mission until one: the modes that name a day. */
@@ -162,6 +170,7 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
   noticesOff: NetworkNotificationType[] | null = null;
   /** The kinds also emailed. */
   noticesEmailed: NetworkNotificationType[] = [];
+  private noticesVersion?: number;
 
   /** How a kind reaches the member: off, in the app, or by email too. */
   channel(type: NetworkNotificationType): NoticeChannel {
@@ -175,8 +184,14 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
     }
     const off = this.noticesOff!.filter(item => item !== type);
     const emailed = this.noticesEmailed.filter(item => item !== type);
+    const nextOff = channel === 'OFF' ? [...off, type] : off;
+    const nextEmailed = channel === 'EMAIL' ? [...emailed, type] : emailed;
+    const version = this.resolveMemberVersion(this.noticesVersion);
     this.savingChannels.add(type);
-    this.network.saveNotificationSettings(channel === 'OFF' ? [...off, type] : off, channel === 'EMAIL' ? [...emailed, type] : emailed)
+    const req$ = version !== undefined
+      ? this.network.saveNotificationSettings(nextOff, nextEmailed, version)
+      : this.network.saveNotificationSettings(nextOff, nextEmailed);
+    req$
       .pipe(
         finalize(() => {
           this.savingChannels.delete(type);
@@ -188,11 +203,19 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
         next: settings => {
           this.noticesOff = settings.off;
           this.noticesEmailed = settings.emailed ?? [];
+          this.noticesVersion = settings.version;
           if (this.aboutLoaded) {
             this.reloadAbout(false);
           }
         },
-        error: () => this.notifications.error('profile.network.saveError')
+        error: (error: HttpErrorResponse) => {
+          if (error?.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.load();
+            return;
+          }
+          this.notifications.error('profile.network.saveError');
+        }
       });
   }
 
@@ -246,8 +269,13 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
     }
     const joined = this.membership?.joined === true;
     const { handle, fields, availability } = this.form.getRawValue();
+    const availSetting = { mode: availability.mode, date: this.dated && availability.date ? availability.date : null };
+    const version = joined ? this.resolveMemberVersion(this.membership?.version) : undefined;
     this.isSaving = true;
-    this.network.join(handle, fields, { mode: availability.mode, date: this.dated && availability.date ? availability.date : null }).pipe(takeUntil(this.destroy$)).subscribe({
+    const req$ = version !== undefined
+      ? this.network.join(handle, fields, availSetting, version)
+      : this.network.join(handle, fields, availSetting);
+    req$.pipe(takeUntil(this.destroy$)).subscribe({
       next: membership => {
         this.isSaving = false;
         this.show(membership);
@@ -258,8 +286,14 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       },
       error: (error: HttpErrorResponse) => {
         this.isSaving = false;
-        if (error.status === 409 && String(error.error?.message ?? '').startsWith('The moderators ended')) {
+        const msg = String(error.error?.message ?? '');
+        if (error.status === 409 && msg.startsWith('The moderators ended')) {
           this.notifications.error('profile.network.banned');
+          return;
+        }
+        if (error.status === 409 && msg.includes('changed meanwhile')) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
           return;
         }
         if (error.status === 409) {
@@ -340,7 +374,9 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       return;
     }
     this.savingMessaging.add(key);
-    this.messagesApi.saveMessaging({ [key]: on }).pipe(
+    const version = this.resolveMemberVersion(this.messaging?.version);
+    const payload: Partial<MessagingSettings> = version !== undefined ? { [key]: on, version } : { [key]: on };
+    this.messagesApi.saveMessaging(payload).pipe(
       finalize(() => {
         this.savingMessaging.delete(key);
         this.changes.markForCheck();
@@ -349,11 +385,18 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
     ).subscribe({
       next: settings => {
         // This switch only: another one's answer may come after it.
-        this.messaging = this.messaging ? { ...this.messaging, [key]: settings[key] } : settings;
+        this.messaging = this.messaging
+          ? { ...this.messaging, [key]: settings[key], ...(settings.version !== undefined ? { version: settings.version } : {}) }
+          : settings;
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.messaging = this.messaging ? { ...this.messaging } : null;
+        if (error?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+          return;
+        }
         this.notifications.error('profile.network.saveError');
         this.changes.markForCheck();
       }
@@ -387,6 +430,7 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
         next: settings => {
           this.noticesOff = settings.off;
           this.noticesEmailed = settings.emailed ?? [];
+          this.noticesVersion = settings.version;
         },
         error: () => this.noticesOff = null
       });

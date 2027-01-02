@@ -76,7 +76,9 @@ export class MemberPageComponent implements OnInit {
     }
     this.togglingOpenToWork = true;
     const on = !openToWork(this.page.card);
-    this.network.setOpenToWork(on).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.network.resolveMemberVersion?.();
+    const req$ = version !== undefined ? this.network.setOpenToWork(on, version) : this.network.setOpenToWork(on);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: membership => {
         this.togglingOpenToWork = false;
         if (membership.card && this.page) {
@@ -85,9 +87,23 @@ export class MemberPageComponent implements OnInit {
         this.notifications.success(on ? 'network.openToWork.onDone' : 'network.openToWork.offDone');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.togglingOpenToWork = false;
-        this.notifications.error('network.page.followError');
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          const handle = this.page?.card.handle;
+          if (handle) {
+            this.network.page(handle).pipe(takeUntil(this.pageChange$), takeUntilDestroyed(this.destroyRef)).subscribe({
+              next: fresh => {
+                this.page = fresh;
+                this.changes.markForCheck();
+              },
+              error: () => undefined
+            });
+          }
+        } else {
+          this.notifications.error('network.page.followError');
+        }
         this.changes.markForCheck();
       }
     });

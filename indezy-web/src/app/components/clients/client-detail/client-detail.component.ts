@@ -213,8 +213,10 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
     });
   }
 
+  deleting = false;
+
   onDelete(): void {
-    if (!this.client) {
+    if (!this.client || this.deleting) {
       return;
     }
     const client = this.client;
@@ -227,17 +229,20 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
       messageParams: { name: client.companyName },
       danger: true
     }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.deleting) {
         return;
       }
+      this.deleting = true;
       this.clientService.delete(client.id)
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: () => {
+            this.deleting = false;
             this.notificationService.success('clients.deleteSuccess');
             void this.router.navigate(['/clients']);
           },
           error: (error) => {
+            this.deleting = false;
             console.error('Error deleting client:', error);
             this.notificationService.error(error?.status === 409 ? 'clients.deleteInUse' : 'errors.deletingClient', 5000);
           }

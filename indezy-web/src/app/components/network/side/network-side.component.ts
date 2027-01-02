@@ -41,7 +41,7 @@ export class NetworkSideComponent implements OnInit, OnChanges {
   @Output() readonly followed = new EventEmitter<string>();
 
   private allSuggestions: MemberSuggestion[] = [];
-  private readonly followingHandles = new Set<string>();
+  readonly followingHandles = new Set<string>();
   suggestions: MemberSuggestion[] = [];
   trending: TrendingTag[] = [];
 

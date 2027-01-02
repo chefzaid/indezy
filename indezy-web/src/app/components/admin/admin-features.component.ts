@@ -4,7 +4,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, finalize, switchMap, takeUntil } from 'rxjs';
+import { Subject, Subscription, finalize, switchMap, takeUntil } from 'rxjs';
 
 import { FeatureFlag, FeatureState } from '../../models';
 import { AdminService } from '../../services/admin/admin.service';
@@ -25,6 +25,7 @@ export class AdminFeaturesComponent implements OnInit, OnDestroy {
   private readonly capabilities = inject(CapabilitiesService);
   private readonly notifications = inject(NotificationService);
   private readonly destroy$ = new Subject<void>();
+  private loadSub?: Subscription;
 
   features: FeatureState[] = [];
   loading = true;
@@ -37,9 +38,10 @@ export class AdminFeaturesComponent implements OnInit, OnDestroy {
   }
 
   load(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadFailed = false;
-    this.admin.features().pipe(takeUntil(this.destroy$)).subscribe({
+    this.loadSub = this.admin.features().pipe(takeUntil(this.destroy$)).subscribe({
       next: features => {
         this.features = features;
         this.loading = false;

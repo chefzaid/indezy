@@ -204,7 +204,7 @@ export class BillingTemplatesComponent implements OnInit {
   /** Downloads a Word template to start from, in the app's language: a built-in layout with its placeholders in place. */
   starter(kind: DocumentTemplateKind, layout?: DocumentLayout): void {
     const english = this.translate.getCurrentLang() === 'en';
-    this.billing.starterTemplate(kind, english ? 'EN' : 'FR', layout).subscribe({
+    this.billing.starterTemplate(kind, english ? 'EN' : 'FR', layout).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, kind === 'INVOICE' ? (english ? 'invoice-template.docx' : 'modele-facture.docx') :
         (english ? 'quote-template.docx' : 'modele-devis.docx')),
       error: () => this.notifications.error('billingTemplates.previewError')
@@ -214,7 +214,7 @@ export class BillingTemplatesComponent implements OnInit {
   /** Downloads the template to start from filled with a sample document, to see what it becomes once uploaded. */
   starterExample(kind: DocumentTemplateKind): void {
     const english = this.translate.getCurrentLang() === 'en';
-    this.billing.starterExample(kind, english ? 'EN' : 'FR').subscribe({
+    this.billing.starterExample(kind, english ? 'EN' : 'FR').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, kind === 'INVOICE' ? (english ? 'invoice-example.docx' : 'exemple-facture.docx') :
         (english ? 'quote-example.docx' : 'exemple-devis.docx')),
       error: () => this.notifications.error('billingTemplates.previewError')
@@ -223,7 +223,7 @@ export class BillingTemplatesComponent implements OnInit {
 
   /** Downloads the template filled with the latest document, or a sample before the first. */
   preview(kind: DocumentTemplateKind): void {
-    this.billing.templatePreview(kind).subscribe({
+    this.billing.templatePreview(kind).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, (kind === 'INVOICE' ? 'apercu-modele-facture.' : 'apercu-modele-devis.') + copyExtension(blob)),
       error: () => this.notifications.error('billingTemplates.previewError')
     });

@@ -103,11 +103,12 @@ export class NetworkEventComponent implements OnInit {
     if (this.currentId === null) {
       return;
     }
+    this.reloadSub?.unsubscribe();
     this.meetup = null;
     this.missing = false;
     this.loadFailed = false;
     this.changes.markForCheck();
-    this.meetups.get(this.currentId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.reloadSub = this.meetups.get(this.currentId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: meetup => {
         this.meetup = meetup;
         this.pageTitle.nameCurrentPage(meetup.title);
@@ -125,6 +126,8 @@ export class NetworkEventComponent implements OnInit {
       }
     });
   }
+
+  private reloadSub?: import('rxjs').Subscription;
 
   private loadAttendees(): void {
     const id = this.meetup?.id;
@@ -163,7 +166,7 @@ export class NetworkEventComponent implements OnInit {
       return;
     }
     this.postingComment = true;
-    this.meetups.addComment(id, text).subscribe({
+    this.meetups.addComment(id, text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: comment => {
         this.postingComment = false;
         this.commentText.reset();

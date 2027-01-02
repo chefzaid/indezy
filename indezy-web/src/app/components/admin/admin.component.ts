@@ -4,7 +4,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTabsModule } from '@angular/material/tabs';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 
 import { AdminOverview, AiSpendSummary, HelpFeedbackTotals, OfferSiteHealth } from '../../models';
 import { AdminService } from '../../services/admin/admin.service';
@@ -29,6 +29,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   private readonly admin = inject(AdminService);
   private readonly notifications = inject(NotificationService);
   private readonly destroy$ = new Subject<void>();
+  private loadSubs: Subscription[] = [];
 
   overview?: AdminOverview;
   loadFailed = false;
@@ -45,8 +46,10 @@ export class AdminComponent implements OnInit, OnDestroy {
   }
 
   loadOverview(): void {
+    this.loadSubs.forEach(s => s.unsubscribe());
+    this.loadSubs = [];
     this.loadFailed = false;
-    this.admin.overview().pipe(takeUntil(this.destroy$)).subscribe({
+    this.loadSubs.push(this.admin.overview().pipe(takeUntil(this.destroy$)).subscribe({
       next: overview => {
         this.overview = overview;
         this.loadFailed = false;
@@ -57,22 +60,22 @@ export class AdminComponent implements OnInit, OnDestroy {
         this.loadFailed = true;
         this.notifications.error('admin.loadError');
       }
-    });
-    this.admin.helpFeedback().pipe(takeUntil(this.destroy$)).subscribe({
+    }));
+    this.loadSubs.push(this.admin.helpFeedback().pipe(takeUntil(this.destroy$)).subscribe({
       next: totals => this.helpFeedback = Array.isArray(totals) ? totals : [],
       error: () => undefined
-    });
+    }));
     if (typeof this.admin.aiSpend === 'function') {
-      this.admin.aiSpend().pipe(takeUntil(this.destroy$)).subscribe({
+      this.loadSubs.push(this.admin.aiSpend().pipe(takeUntil(this.destroy$)).subscribe({
         next: spend => this.aiSpend = spend,
         error: () => undefined
-      });
+      }));
     }
     if (typeof this.admin.offerSites === 'function') {
-      this.admin.offerSites().pipe(takeUntil(this.destroy$)).subscribe({
+      this.loadSubs.push(this.admin.offerSites().pipe(takeUntil(this.destroy$)).subscribe({
         next: health => this.offerSites = health,
         error: () => undefined
-      });
+      }));
     }
   }
 

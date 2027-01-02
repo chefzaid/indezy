@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AccountOnHold, LoginRequest, LoginResponse, RegisterRequest, User } from '../../models/auth.models';
 import { clearOfflineData } from '../../shared/utils/offline-data';
+import { NetworkService } from '../network/network.service';
 import { UserManagementService } from '../user-management/user-management.service';
 
 /**
@@ -56,6 +57,7 @@ export class AuthService {
   private readonly currentUserSubject = new BehaviorSubject<User | null>(this.getUserFromStorage());
   public currentUser$ = this.currentUserSubject.asObservable();
   private readonly userManagement = inject(UserManagementService, { optional: true });
+  private readonly network = inject(NetworkService, { optional: true });
 
   constructor(
     private readonly http: HttpClient,
@@ -106,6 +108,7 @@ export class AuthService {
       return;
     }
     this.userManagement?.syncUserVersion(null);
+    this.network?.syncMemberVersion?.(null);
     this.setToken(response.token);
     this.setUser(response.user);
     this.currentUserSubject.next(response.user);
@@ -118,6 +121,7 @@ export class AuthService {
     const throughSso = localStorage.getItem(this.SIGN_IN_KEY) === 'sso';
     this.clearSessionStorage();
     this.userManagement?.syncUserVersion(null);
+    this.network?.syncMemberVersion?.(null);
     this.currentUserSubject.next(null);
     // Signed in through Keycloak, the platform's session ends too; with a password, the login screen is enough.
     if (keycloak && throughSso) {
@@ -213,6 +217,7 @@ export class AuthService {
   forgetSession(): void {
     this.clearSessionStorage();
     this.userManagement?.syncUserVersion(null);
+    this.network?.syncMemberVersion?.(null);
     this.currentUserSubject.next(null);
   }
 

@@ -171,7 +171,7 @@ export class ArchiveComponent implements OnInit {
     const restore$ = project.version !== undefined
       ? this.projectService.restore(id, project.version)
       : this.projectService.restore(id);
-    restore$.subscribe({
+    restore$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.restoringIds.delete(id);
         this.archivedProjects = this.toArchived(this.archivedProjects.map(item => item.id === saved.id ? saved : item));
@@ -197,7 +197,7 @@ export class ArchiveComponent implements OnInit {
       return;
     }
     this.bulkBusy = true;
-    this.projectService.bulkUpdate({ projectIds: ids, action: 'RESTORE' }).subscribe({
+    this.projectService.bulkUpdate({ projectIds: ids, action: 'RESTORE' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         const restored = new Set(ids);
         this.archivedProjects = this.toArchived(
@@ -226,12 +226,12 @@ export class ArchiveComponent implements OnInit {
       messageParams: { count: ids.length },
       confirmKey: 'common.delete',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed) {
         return;
       }
       this.bulkBusy = true;
-      forkJoin(ids.map(id => this.projectService.delete(id))).subscribe({
+      forkJoin(ids.map(id => this.projectService.delete(id))).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           const removed = new Set(ids);
           this.archivedProjects = this.archivedProjects.filter(item => !item.id || !removed.has(item.id));

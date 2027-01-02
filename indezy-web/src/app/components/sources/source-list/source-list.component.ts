@@ -322,7 +322,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
       messageParams: { source: source.name, target: target.name },
       confirmKey: 'sources.mergeConfirm',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
       if (!confirmed) {
         return;
       }
@@ -348,7 +348,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
       messageKey: 'sources.confirmDelete',
       messageParams: { name: source.name },
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
       if (!confirmed) {
         return;
       }
@@ -376,7 +376,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
       messageParams: { count: ids.length },
       confirmKey: 'common.delete',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
       if (!confirmed || this.deletingSelection) {
         return;
       }

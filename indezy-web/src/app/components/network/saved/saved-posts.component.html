@@ -41,7 +41,7 @@
         }
       </ul>
       @if (docsMore) {
-        <button mat-stroked-button type="button" class="more" (click)="loadDocuments(docsPage + 1)" data-saved-docs-more>{{ 'network.feed.more' | translate }}</button>
+        <button mat-stroked-button type="button" class="more" [disabled]="loadingDocs" (click)="loadDocuments(docsPage + 1)" data-saved-docs-more>{{ 'network.feed.more' | translate }}</button>
       }
     }
   } @else {
@@ -57,7 +57,7 @@
       }
     </ul>
     @if (more) {
-      <button mat-stroked-button type="button" class="more" (click)="load(page + 1)" data-saved-more>{{ 'network.feed.more' | translate }}</button>
+      <button mat-stroked-button type="button" class="more" [disabled]="loading" (click)="load(page + 1)" data-saved-more>{{ 'network.feed.more' | translate }}</button>
     }
   }
 </div>

@@ -66,6 +66,7 @@ export class OnboardingComponent implements OnInit, OnDestroy, LeavesUnsaved {
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
   private readonly destroy$ = new Subject<void>();
+  private loadSub?: import('rxjs').Subscription;
   /** What the import took beyond these steps' fields (phone, company, presentation, links, languages, skill years), saved with them. */
   private imported: Partial<UserProfile> = {};
 
@@ -104,9 +105,10 @@ export class OnboardingComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   loadProfile(): void {
+    this.loadSub?.unsubscribe();
     this.isLoading = true;
     this.loadFailed = false;
-    this.users.getUserProfile().pipe(takeUntil(this.destroy$)).subscribe({
+    this.loadSub = this.users.getUserProfile().pipe(takeUntil(this.destroy$)).subscribe({
       next: profile => {
         this.profile = profile;
         this.firstName = profile.firstName || this.firstName;

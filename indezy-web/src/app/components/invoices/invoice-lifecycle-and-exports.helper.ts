@@ -88,6 +88,7 @@ export function runOpenWriteInvoiceDialog(
     return;
   }
   host.openingDialog = true;
+  host.markForCheck();
   forkJoin({ clients: clientService.getForCurrentFreelance(), projects: projects$ })
     .pipe(takeUntilDestroyed(destroyRef))
     .subscribe({
@@ -120,6 +121,7 @@ export function runOpenInvoiceFromReportDialog(
     return;
   }
   host.openingDialog = true;
+  host.markForCheck();
   invoiceService.invoiceableReports().pipe(takeUntilDestroyed(destroyRef)).subscribe({
     next: reports => {
       host.openingDialog = false;
@@ -153,6 +155,7 @@ export function runCreateInvoiceCreditNote(
     return;
   }
   host.creatingCreditNote = true;
+  host.markForCheck();
   requestInvoiceCreditNote(invoiceService, notifications, destroyRef, invoice, {
     onCreated: note => {
       host.creatingCreditNote = false;
@@ -189,6 +192,7 @@ export function runApplyInvoiceMutation(
       host.loadExpenseYears();
       notifications.success(successKey);
       saved?.();
+      host.markForCheck();
     },
     error: (error: HttpErrorResponse) => {
       notifications.error(invoiceErrorKey(error, 'invoices.saveError'));

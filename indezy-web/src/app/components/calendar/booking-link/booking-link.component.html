@@ -93,11 +93,11 @@
               </button>
               <mat-menu #recentConvertMenu="matMenu">
                 @if (!call.contactId) {
-                  <button mat-menu-item type="button" (click)="convert(call, false)">
+                  <button mat-menu-item type="button" [disabled]="converting.has(call.id)" (click)="convert(call, false)">
                     <mat-icon>person_add</mat-icon>{{ 'booking.createContact' | translate }}
                   </button>
                 }
-                <button mat-menu-item type="button" (click)="convert(call, true)">
+                <button mat-menu-item type="button" [disabled]="converting.has(call.id)" (click)="convert(call, true)">
                   <mat-icon>work_outline</mat-icon>{{ 'booking.createContactAndProject' | translate }}
                 </button>
               </mat-menu>

@@ -181,6 +181,7 @@
                     <mat-icon>edit</mat-icon>
                   </button>
                   <button mat-icon-button
+                    [disabled]="deletingIds.has(client.id)"
                     (click)="deleteClient(client)"
                     [matTooltip]="'common.delete' | translate"
                     [attr.aria-label]="'common.delete' | translate">

@@ -123,9 +123,14 @@ export function fetchNotificationSettings(ctx: NetworkApiContext): Observable<No
 export function updateNotificationSettings(
   ctx: NetworkApiContext,
   off: NetworkNotificationType[],
-  emailed?: NetworkNotificationType[]
+  emailed?: NetworkNotificationType[],
+  version?: number
 ): Observable<NoticeSettings> {
-  return ctx.http.put<NoticeSettings>(`${ctx.apiUrl}/notifications/settings`, emailed === undefined ? { off } : { off, emailed });
+  const body: Record<string, unknown> = emailed === undefined ? { off } : { off, emailed };
+  if (version !== undefined) {
+    body['version'] = version;
+  }
+  return ctx.http.put<NoticeSettings>(`${ctx.apiUrl}/notifications/settings`, body);
 }
 
 export function fetchMemberSuggestions(ctx: NetworkApiContext, silent: boolean): Observable<MemberSuggestion[]> {
@@ -194,12 +199,20 @@ export function checkNetworkConfidentiality(ctx: NetworkApiContext, text: string
   });
 }
 
-export function updateEsnSuggestions(ctx: NetworkApiContext, on: boolean): Observable<NetworkMembership> {
-  return ctx.http.put<NetworkMembership>(`${ctx.apiUrl}/membership/esn-suggestions`, null, { params: new HttpParams().set('on', on) });
+export function updateEsnSuggestions(ctx: NetworkApiContext, on: boolean, version?: number): Observable<NetworkMembership> {
+  let params = new HttpParams().set('on', on);
+  if (version !== undefined) {
+    params = params.set('version', version);
+  }
+  return ctx.http.put<NetworkMembership>(`${ctx.apiUrl}/membership/esn-suggestions`, null, { params });
 }
 
-export function updateContactSuggestions(ctx: NetworkApiContext, on: boolean): Observable<NetworkMembership> {
-  return ctx.http.put<NetworkMembership>(`${ctx.apiUrl}/membership/contact-suggestions`, null, { params: new HttpParams().set('on', on) });
+export function updateContactSuggestions(ctx: NetworkApiContext, on: boolean, version?: number): Observable<NetworkMembership> {
+  let params = new HttpParams().set('on', on);
+  if (version !== undefined) {
+    params = params.set('version', version);
+  }
+  return ctx.http.put<NetworkMembership>(`${ctx.apiUrl}/membership/contact-suggestions`, null, { params });
 }
 
 export function updatePrivateCard(ctx: NetworkApiContext, privateCard: boolean, version?: number): Observable<NetworkMembership> {

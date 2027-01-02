@@ -10,7 +10,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, finalize, takeUntil } from 'rxjs';
+import { Subject, Subscription, finalize, takeUntil } from 'rxjs';
 
 import { API_TOKEN_SCOPES, ApiToken, ApiTokenScope, CreatedApiToken } from '../../../models';
 import { environment } from '../../../../environments/environment';
@@ -45,6 +45,7 @@ export class ProfileApiTokensComponent implements OnInit, OnDestroy {
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly destroy$ = new Subject<void>();
+  private loadSub?: Subscription;
 
   readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(60)]],
@@ -71,9 +72,10 @@ export class ProfileApiTokensComponent implements OnInit, OnDestroy {
   }
 
   load(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadFailed = false;
-    this.security.apiTokens().pipe(takeUntil(this.destroy$)).subscribe({
+    this.loadSub = this.security.apiTokens().pipe(takeUntil(this.destroy$)).subscribe({
       next: tokens => {
         this.tokens = tokens;
         this.loading = false;

@@ -1,7 +1,7 @@
 import { OfferMatch } from '../../models/offer.models';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { ShownTestimonial } from '../../models/testimonial.models';
@@ -18,6 +18,7 @@ import {
 export interface NoticeSettings {
   off: NetworkNotificationType[];
   emailed: NetworkNotificationType[];
+  version?: number;
 }
 
 /** The member network: the account's membership, handles and the members' cards. */
@@ -28,6 +29,30 @@ export class NetworkService {
   private readonly http = inject(HttpClient);
   private readonly sharedReads = inject(SharedReads);
   private readonly API_URL = `${environment.apiUrl}/network`;
+  /** Latest known optimistic-lock version of the current account's NetworkMember row, shared across all member-backed settings. */
+  private latestMemberVersion?: number;
+  private memberVersionInvalidated = false;
+
+  /** Returns the latest observed NetworkMember @Version, if known. */
+  currentMemberVersion(): number | undefined {
+    return this.latestMemberVersion;
+  }
+
+  /** Resolves the safest NetworkMember @Version to send, avoiding stale local fallbacks after invalidating mutations. */
+  resolveMemberVersion(localFallback?: number): number | undefined {
+    return this.memberVersionInvalidated ? undefined : (this.latestMemberVersion ?? localFallback);
+  }
+
+  /** Records the latest NetworkMember @Version returned by any member-backed endpoint (null invalidates stale local versions). */
+  syncMemberVersion(version?: number | null): void {
+    if (version === null) {
+      this.latestMemberVersion = undefined;
+      this.memberVersionInvalidated = true;
+    } else if (typeof version === 'number') {
+      this.latestMemberVersion = version;
+      this.memberVersionInvalidated = false;
+    }
+  }
 
   private get ctx(): graphApi.NetworkApiContext {
     return { http: this.http, sharedReads: this.sharedReads, apiUrl: this.API_URL };
@@ -37,21 +62,37 @@ export class NetworkService {
   membership(): Observable<NetworkMembership> {
     // Read by the page, its columns and its guard at once: one request (any change made forgets it).
     return this.sharedReads.share('membership', () =>
-      this.http.get<NetworkMembership>(`${this.API_URL}/membership`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }));
+      this.http.get<NetworkMembership>(`${this.API_URL}/membership`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
+        .pipe(tap(m => this.syncMemberVersion(m?.version))));
   }
 
   /** Joins, or changes the handle and the card. */
-  join(handle: string, fields: NetworkFields, availability: NetworkAvailabilitySetting): Observable<NetworkMembership> {
-    return this.http.put<NetworkMembership>(`${this.API_URL}/membership`, { handle, fields, availability });
+  join(handle: string, fields: NetworkFields, availability: NetworkAvailabilitySetting, version?: number): Observable<NetworkMembership> {
+    const resolved = this.resolveMemberVersion(version);
+    const body = resolved !== undefined ? { handle, fields, availability, version: resolved } : { handle, fields, availability };
+    return this.http.put<NetworkMembership>(`${this.API_URL}/membership`, body).pipe(tap({
+      next: saved => this.syncMemberVersion(saved?.version),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.syncMemberVersion(null); } }
+    }));
   }
 
   /** Verifies the member against the public company registry, from the billing SIRET. */
-  verify(): Observable<NetworkMembership> {
-    return this.http.post<NetworkMembership>(`${this.API_URL}/membership/verification`, null);
+  verify(version?: number): Observable<NetworkMembership> {
+    const resolved = this.resolveMemberVersion(version);
+    const options = resolved !== undefined ? { params: new HttpParams().set('version', resolved) } : {};
+    return this.http.post<NetworkMembership>(`${this.API_URL}/membership/verification`, null, options).pipe(tap({
+      next: saved => this.syncMemberVersion(saved?.version),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.syncMemberVersion(null); } }
+    }));
   }
 
-  leave(): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/membership`);
+  leave(version?: number): Observable<void> {
+    const resolved = this.resolveMemberVersion(version);
+    const options = resolved !== undefined ? { params: new HttpParams().set('version', resolved) } : {};
+    return this.http.delete<void>(`${this.API_URL}/membership`, options).pipe(tap({
+      next: () => this.syncMemberVersion(null),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.syncMemberVersion(null); } }
+    }));
   }
 
   handle(handle: string): Observable<{ handle: string; available: boolean }> {
@@ -98,8 +139,9 @@ export class NetworkService {
   }
 
   /** Re-fetches the link preview card on the author's own post. */
-  refreshPreview(postId: number): Observable<NetworkPost> {
-    return this.http.post<NetworkPost>(`${this.API_URL}/posts/${postId}/preview/refresh`, null);
+  refreshPreview(postId: number, version?: number): Observable<NetworkPost> {
+    const params = version !== undefined ? new HttpParams().set('version', version) : undefined;
+    return this.http.post<NetworkPost>(`${this.API_URL}/posts/${postId}/preview/refresh`, null, params ? { params } : {});
   }
 
   /** **Not interested** in a post of For you: hidden there, counting against its author and tags; or interested again. */
@@ -115,8 +157,13 @@ export class NetworkService {
 
   /** Pins one of the reader's posts at the top of their page (replacing the one pinned), or unpins it. */
   pinPost(id: number, pinned: boolean, version?: number): Observable<void> {
-    const options = version !== undefined ? { params: new HttpParams().set('version', version) } : {};
-    return pinned ? this.http.put<void>(`${this.API_URL}/posts/${id}/pin`, null, options) : this.http.delete<void>(`${this.API_URL}/posts/${id}/pin`, options);
+    const resolved = this.resolveMemberVersion(version);
+    const options = resolved !== undefined ? { params: new HttpParams().set('version', resolved) } : {};
+    const req$ = pinned ? this.http.put<void>(`${this.API_URL}/posts/${id}/pin`, null, options) : this.http.delete<void>(`${this.API_URL}/posts/${id}/pin`, options);
+    return req$.pipe(tap({
+      next: () => this.syncMemberVersion(null),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.syncMemberVersion(null); } }
+    }));
   }
 
   /** One post, as the reader may read it. */
@@ -365,11 +412,18 @@ export class NetworkService {
 
   /** The reader's own About section, and whether their won missions show. */
   myAbout(silent = false): Observable<NetworkAbout> {
-    return this.http.get<NetworkAbout>(`${this.API_URL}/membership/about`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
+    return this.http.get<NetworkAbout>(`${this.API_URL}/membership/about`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) })
+      .pipe(tap(about => this.syncMemberVersion(about?.version)));
   }
 
   saveAbout(about: NetworkAbout): Observable<NetworkAbout> {
-    return this.http.put<NetworkAbout>(`${this.API_URL}/membership/about`, about);
+    const resolved = this.resolveMemberVersion(about.version);
+    const { version: _stale, ...rest } = about;
+    const payload: NetworkAbout = resolved !== undefined ? { ...rest, version: resolved } : rest;
+    return this.http.put<NetworkAbout>(`${this.API_URL}/membership/about`, payload).pipe(tap({
+      next: saved => this.syncMemberVersion(saved?.version),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.syncMemberVersion(null); } }
+    }));
   }
 
   /** The members the reader follows who follow the member too. */
@@ -389,8 +443,13 @@ export class NetworkService {
   }
 
   /** **Open to work** in one click, or back to the availability the won missions tell. */
-  setOpenToWork(on: boolean): Observable<NetworkMembership> {
-    return this.http.put<NetworkMembership>(`${this.API_URL}/membership/open-to-work`, null, { params: { on } });
+  setOpenToWork(on: boolean, version?: number): Observable<NetworkMembership> {
+    const resolved = this.resolveMemberVersion(version);
+    const params: Record<string, string | number | boolean> = resolved !== undefined ? { on, version: resolved } : { on };
+    return this.http.put<NetworkMembership>(`${this.API_URL}/membership/open-to-work`, null, { params }).pipe(tap({
+      next: saved => this.syncMemberVersion(saved?.version),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.syncMemberVersion(null); } }
+    }));
   }
 
   /** The reader opened a member's page (kept once a day; nothing for their own), in the background. */
@@ -407,12 +466,18 @@ export class NetworkService {
     if (page > 0) {
       options.params = { page };
     }
-    return this.http.get<PageViews>(`${this.API_URL}/page-views`, options);
+    return this.http.get<PageViews>(`${this.API_URL}/page-views`, options)
+      .pipe(tap(views => this.syncMemberVersion(views?.version)));
   }
 
   /** Browses other members' pages privately, or no longer. */
-  setPrivateViewing(on: boolean): Observable<PageViews> {
-    return this.http.put<PageViews>(`${this.API_URL}/page-views/private`, null, { params: { on } });
+  setPrivateViewing(on: boolean, version?: number): Observable<PageViews> {
+    const resolved = this.resolveMemberVersion(version);
+    const params: Record<string, string | number | boolean> = resolved !== undefined ? { on, version: resolved } : { on };
+    return this.http.put<PageViews>(`${this.API_URL}/page-views/private`, null, { params }).pipe(tap({
+      next: saved => this.syncMemberVersion(saved?.version),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.syncMemberVersion(null); } }
+    }));
   }
 
   /** A member's recommendations: the testimonials they approved, the latest first (none for a private card not followed). */
@@ -434,9 +499,15 @@ export class NetworkService {
     return graphApi.dismissNetworkNotification(this.ctx, type, postId);
   }
   readNotifications(): Observable<void> { return graphApi.markNetworkNotificationsRead(this.ctx); }
-  notificationSettings(): Observable<NoticeSettings> { return graphApi.fetchNotificationSettings(this.ctx); }
-  saveNotificationSettings(off: NetworkNotificationType[], emailed?: NetworkNotificationType[]): Observable<NoticeSettings> {
-    return graphApi.updateNotificationSettings(this.ctx, off, emailed);
+  notificationSettings(): Observable<NoticeSettings> {
+    return graphApi.fetchNotificationSettings(this.ctx).pipe(tap(s => this.syncMemberVersion(s?.version)));
+  }
+  saveNotificationSettings(off: NetworkNotificationType[], emailed?: NetworkNotificationType[], version?: number): Observable<NoticeSettings> {
+    const resolved = this.resolveMemberVersion(version);
+    return graphApi.updateNotificationSettings(this.ctx, off, emailed, resolved).pipe(tap({
+      next: saved => this.syncMemberVersion(saved?.version),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.syncMemberVersion(null); } }
+    }));
   }
   suggestions(silent = false): Observable<MemberSuggestion[]> { return graphApi.fetchMemberSuggestions(this.ctx, silent); }
   member(handle: string): Observable<MemberCard> { return graphApi.fetchMemberCard(this.ctx, handle); }
@@ -453,9 +524,27 @@ export class NetworkService {
     return graphApi.reportNetworkTarget(this.ctx, target, id, reason, details);
   }
   checkConfidentiality(text: string): Observable<ConfidentialMatch[]> { return graphApi.checkNetworkConfidentiality(this.ctx, text); }
-  setEsnSuggestions(on: boolean): Observable<NetworkMembership> { return graphApi.updateEsnSuggestions(this.ctx, on); }
-  setContactSuggestions(on: boolean): Observable<NetworkMembership> { return graphApi.updateContactSuggestions(this.ctx, on); }
-  setPrivate(privateCard: boolean, version?: number): Observable<NetworkMembership> { return graphApi.updatePrivateCard(this.ctx, privateCard, version); }
+  setEsnSuggestions(on: boolean, version?: number): Observable<NetworkMembership> {
+    const resolved = this.resolveMemberVersion(version);
+    return graphApi.updateEsnSuggestions(this.ctx, on, resolved).pipe(tap({
+      next: saved => this.syncMemberVersion(saved?.version),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.syncMemberVersion(null); } }
+    }));
+  }
+  setContactSuggestions(on: boolean, version?: number): Observable<NetworkMembership> {
+    const resolved = this.resolveMemberVersion(version);
+    return graphApi.updateContactSuggestions(this.ctx, on, resolved).pipe(tap({
+      next: saved => this.syncMemberVersion(saved?.version),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.syncMemberVersion(null); } }
+    }));
+  }
+  setPrivate(privateCard: boolean, version?: number): Observable<NetworkMembership> {
+    const resolved = this.resolveMemberVersion(version);
+    return graphApi.updatePrivateCard(this.ctx, privateCard, resolved).pipe(tap({
+      next: saved => this.syncMemberVersion(saved?.version),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.syncMemberVersion(null); } }
+    }));
+  }
   followRequests(silent = false): Observable<MemberCard[]> { return graphApi.fetchFollowRequests(this.ctx, silent); }
   sentFollowRequests(): Observable<MemberCard[]> { return graphApi.fetchSentFollowRequests(this.ctx); }
   answerFollowRequest(handle: string, approve: boolean): Observable<MemberCard[]> {

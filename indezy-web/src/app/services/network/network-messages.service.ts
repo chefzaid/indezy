@@ -1,10 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { Conversation, FileRef, FoundMessage, Message, MessageThread, MessagingSettings, ProjectDto, Reaction } from '../../models';
+import { NetworkService } from './network.service';
 
 /** Conversations between members and their messages. */
 @Injectable({
@@ -12,6 +13,7 @@ import { Conversation, FileRef, FoundMessage, Message, MessageThread, MessagingS
 })
 export class NetworkMessagesService {
   private readonly http = inject(HttpClient);
+  private readonly network = inject(NetworkService, { optional: true });
   private readonly API_URL = `${environment.apiUrl}/network`;
 
   /** The reader's conversations; silent, its failure told by the caller, when read in the background (the messenger corner). */
@@ -97,11 +99,18 @@ export class NetworkMessagesService {
   /** Whether the member shows and sees read receipts and who is typing. */
   messaging(): Observable<MessagingSettings> {
     // Read beside the page's own content by callers that handle a failure themselves.
-    return this.http.get<MessagingSettings>(`${this.API_URL}/messages/settings`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+    return this.http.get<MessagingSettings>(`${this.API_URL}/messages/settings`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
+      .pipe(tap(settings => this.network?.syncMemberVersion?.(settings?.version)));
   }
 
   saveMessaging(settings: Partial<MessagingSettings>): Observable<MessagingSettings> {
-    return this.http.put<MessagingSettings>(`${this.API_URL}/messages/settings`, settings);
+    const resolved = this.network?.resolveMemberVersion ? this.network.resolveMemberVersion(settings.version) : settings.version;
+    const { version: _stale, ...rest } = settings;
+    const payload: Partial<MessagingSettings> = resolved !== undefined ? { ...rest, version: resolved } : rest;
+    return this.http.put<MessagingSettings>(`${this.API_URL}/messages/settings`, payload).pipe(tap({
+      next: saved => this.network?.syncMemberVersion?.(saved?.version),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.network?.syncMemberVersion?.(null); } }
+    }));
   }
 
   settings(id: number, settings: { muted?: boolean; archived?: boolean; version?: number }): Observable<Conversation> {

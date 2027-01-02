@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -187,6 +187,7 @@ export class ActivityValidatorDialogComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly newContact = NEW_CONTACT;
   contacts: ContactDto[] = [];
@@ -227,7 +228,7 @@ export class ActivityValidatorDialogComponent implements OnInit {
         this.contactsFailed = true;
         return of([]);
       })));
-    forkJoin(reads.length ? reads : [of([])]).subscribe(lists => {
+    forkJoin(reads.length ? reads : [of([])]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(lists => {
       this.contacts = lists.flat();
       this.loaded = true;
       const preferred = this.contacts.find(contact => contact.id === this.data.contactId && contact.email)
@@ -308,12 +309,12 @@ export class ActivityValidatorDialogComponent implements OnInit {
         })());
 
     if (!creatingPrimary && !creatingSecondary) {
-      forkJoin({ primary: primary$, secondary: secondary$ }).subscribe(({ primary, secondary }) =>
+      forkJoin({ primary: primary$, secondary: secondary$ }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ primary, secondary }) =>
         this.dialogRef.close({ ...primary, ...secondary }));
       return;
     }
     this.isSaving = true;
-    forkJoin({ primary: primary$, secondary: secondary$ }).subscribe({
+    forkJoin({ primary: primary$, secondary: secondary$ }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ primary, secondary }) => this.dialogRef.close({ ...primary, ...secondary }),
       error: () => {
         this.isSaving = false;

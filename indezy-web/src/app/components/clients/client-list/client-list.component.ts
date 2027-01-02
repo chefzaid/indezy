@@ -284,23 +284,31 @@ export class ClientListComponent implements OnInit, OnDestroy {
     }
   }
 
+  readonly deletingIds = new Set<number>();
+
   deleteClient(client: ClientDto): void {
+    if (this.deletingIds.has(client.id)) {
+      return;
+    }
     this.confirmDialog.confirm({
       messageKey: 'clients.confirmDelete',
       messageParams: { name: client.companyName },
       danger: true
-    }).subscribe(confirmed => {
-      if (!confirmed) {
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
+      if (!confirmed || this.deletingIds.has(client.id)) {
         return;
       }
+      this.deletingIds.add(client.id);
       this.clientService.delete(client.id)
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: () => {
+            this.deletingIds.delete(client.id);
             this.notificationService.success('clients.deleteSuccess');
             this.loadClients();
           },
           error: (error) => {
+            this.deletingIds.delete(client.id);
             console.error('Error deleting client:', error);
             this.notificationService.error(
               error?.status === 409 ? 'clients.deleteInUse' : 'errors.deletingClient', 5000);
@@ -377,12 +385,12 @@ export class ClientListComponent implements OnInit, OnDestroy {
       messageParams: { count: ids.length },
       confirmKey: 'common.delete',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
       if (!confirmed || this.deletingSelection) {
         return;
       }
       this.deletingSelection = true;
-      this.clientService.deleteAll(ids).subscribe({
+      this.clientService.deleteAll(ids).pipe(takeUntil(this.destroy$)).subscribe({
         next: ({ deleted, kept }) => {
           this.deletingSelection = false;
           this.notificationService.success(kept ? 'clients.bulkDeletedSomeKept' : countKey('clients.bulkDeleted', deleted), 5000, { deleted, kept });

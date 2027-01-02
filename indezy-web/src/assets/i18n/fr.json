@@ -6182,6 +6182,7 @@
       "removePost": "Retirer de la communauté",
       "removePostConfirm": "Retirer cette publication de la communauté ? Elle est supprimée.",
       "removeMemberConfirm": "Retirer {{name}} de la communauté ? Il ne pourra plus la rejoindre.",
+      "declineRequestConfirm": "Refuser la demande d’adhésion de {{name}} à cette communauté ?",
       "deleteConfirm": "Supprimer cette communauté ? Ses publications restent, comme publications simples.",
       "makeModerator": "Nommer modérateur",
       "unmakeModerator": "Retirer le rôle de modérateur",

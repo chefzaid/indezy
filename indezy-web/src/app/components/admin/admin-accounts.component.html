@@ -72,16 +72,16 @@
                       <mat-icon>more_vert</mat-icon>
                     </button>
                     <mat-menu #accountMenu="matMenu">
-                      <button mat-menu-item type="button" (click)="forceSignOut(account)" data-account-sign-out>
+                      <button mat-menu-item type="button" [disabled]="toggling.has(account.id)" (click)="forceSignOut(account)" data-account-sign-out>
                         <mat-icon>logout</mat-icon>{{ 'admin.forceSignOut' | translate }}
                       </button>
                       @if (account.twoFactorEnabled) {
-                        <button mat-menu-item type="button" (click)="resetTwoFactor(account)" data-account-reset-2fa>
+                        <button mat-menu-item type="button" [disabled]="toggling.has(account.id)" (click)="resetTwoFactor(account)" data-account-reset-2fa>
                           <mat-icon>lock_reset</mat-icon>{{ 'admin.reset2fa' | translate }}
                         </button>
                       }
                       @if (account.emailVerified === false) {
-                        <button mat-menu-item type="button" (click)="resendVerification(account)" data-account-resend-verification>
+                        <button mat-menu-item type="button" [disabled]="toggling.has(account.id)" (click)="resendVerification(account)" data-account-resend-verification>
                           <mat-icon>mark_email_unread</mat-icon>{{ 'admin.resendVerification' | translate }}
                         </button>
                       }

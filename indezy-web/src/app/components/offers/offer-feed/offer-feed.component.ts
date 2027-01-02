@@ -186,6 +186,7 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
   /** Reads what the freelancer looks for into the feed's filters with AI, and says what it could not filter on. */
   describeSearch(): void {
     this.dialog.open(OfferBriefDialogComponent, { width: '640px', maxWidth: '95vw', autoFocus: 'textarea' }).afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((result?: OfferBriefResult) => {
         if (!result) {
           return;
@@ -330,7 +331,7 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
       return;
     }
     this.loadingDetails.add(offer.id);
-    this.offerService.get(offer.id).subscribe({
+    this.offerService.get(offer.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: full => {
         this.loadingDetails.delete(offer.id);
         this.expanded.add(offer.id);

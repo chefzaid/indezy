@@ -126,21 +126,40 @@ export class CommunityModerationHelper {
     if (this.host.busyKeys.has(key)) {
       return;
     }
-    this.host.busyKeys.add(key);
-    this.host.changes.markForCheck();
-    this.host.communities.answer(this.host.slug, member.handle, accepted).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
-      next: requests => {
-        this.host.busyKeys.delete(key);
-        this.host.requests = requests;
-        if (accepted) {
-          this.host.page = { ...this.host.page!, community: { ...this.host.page!.community, members: this.host.page!.community.members + 1 } };
+    const run = (): void => {
+      if (this.host.busyKeys.has(key)) {
+        return;
+      }
+      this.host.busyKeys.add(key);
+      this.host.changes.markForCheck();
+      this.host.communities.answer(this.host.slug, member.handle, accepted).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+        next: requests => {
+          this.host.busyKeys.delete(key);
+          this.host.requests = requests;
+          if (accepted) {
+            this.host.page = { ...this.host.page!, community: { ...this.host.page!.community, members: this.host.page!.community.members + 1 } };
+          }
+          this.host.changes.markForCheck();
+        },
+        error: () => {
+          this.host.busyKeys.delete(key);
+          this.host.notifications.error('network.communities.saveError');
+          this.host.changes.markForCheck();
         }
-        this.host.changes.markForCheck();
-      },
-      error: () => {
-        this.host.busyKeys.delete(key);
-        this.host.notifications.error('network.communities.saveError');
-        this.host.changes.markForCheck();
+      });
+    };
+    if (accepted) {
+      run();
+      return;
+    }
+    this.host.confirm.confirm({
+      messageKey: 'network.communities.declineRequestConfirm',
+      messageParams: { name: member.firstName },
+      confirmKey: 'common.confirm',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe(confirmed => {
+      if (confirmed) {
+        run();
       }
     });
   }

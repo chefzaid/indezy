@@ -181,7 +181,7 @@ export class MemberDirectoryComponent implements OnInit {
   }
 
   private countReceived(): void {
-    this.network.followRequests(true).subscribe({
+    this.network.followRequests(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: members => {
         this.received = members.length;
         this.changes.markForCheck();
@@ -299,7 +299,7 @@ export class MemberDirectoryComponent implements OnInit {
     }
     const undo = this.isFollowed(handle) || this.isRequested(handle);
     this.pending.add(handle);
-    (undo ? this.network.unfollow(handle) : this.network.follow(handle)).subscribe({
+    (undo ? this.network.unfollow(handle) : this.network.follow(handle)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.pending.delete(handle);
         this.mark(this.followed, handle, page.followed);
@@ -329,7 +329,7 @@ export class MemberDirectoryComponent implements OnInit {
       return;
     }
     this.pending.add(handle);
-    this.network.answerFollowRequest(handle, approve).subscribe({
+    this.network.answerFollowRequest(handle, approve).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: left => {
         this.pending.delete(handle);
         if (approve) {
@@ -354,7 +354,7 @@ export class MemberDirectoryComponent implements OnInit {
       return;
     }
     this.pending.add(handle);
-    this.messages.open(handle).subscribe({
+    this.messages.open(handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: conversation => {
         this.pending.delete(handle);
         void this.router.navigate(['/network/messages', conversation.id]);

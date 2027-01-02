@@ -134,29 +134,36 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
     });
   }
 
+  deleting = false;
+
   onDelete(): void {
     if (!this.contact?.id) {
       this.notificationService.error('errors.missingContactId');
       return;
     }
-
+    if (this.deleting) {
+      return;
+    }
     const contactId = this.contact.id;
     this.confirmDialog.confirm({
       messageKey: 'contacts.confirmDelete',
       messageParams: { name: this.getFullName() },
       danger: true
-    }).subscribe(confirmed => {
-      if (!confirmed) {
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
+      if (!confirmed || this.deleting) {
         return;
       }
+      this.deleting = true;
       this.contactService.delete(contactId)
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: () => {
+            this.deleting = false;
             this.notificationService.success('contacts.deleteSuccess');
             void this.router.navigate(['/contacts']);
           },
           error: (error) => {
+            this.deleting = false;
             console.error('Error deleting contact:', error);
             this.notificationService.error('errors.deletingContact');
           }

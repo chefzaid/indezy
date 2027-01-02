@@ -39,7 +39,7 @@ import { KeptCvReviewData, KeptCvReviewDialogComponent } from '../../../shared/c
             <span>{{ cv.fileName }} · {{ 'profileCv.keptOn' | translate:{ date: (cv.keptAt | date:'mediumDate') } }}</span>
           </p>
           <div class="actions">
-            <button mat-stroked-button type="button" (click)="download()" data-profile-cv-download>
+            <button mat-stroked-button type="button" [disabled]="busy" (click)="download()" data-profile-cv-download>
               <mat-icon>download</mat-icon>{{ 'profileCv.download' | translate }}
             </button>
             @if (word) {
@@ -48,7 +48,7 @@ import { KeptCvReviewData, KeptCvReviewDialogComponent } from '../../../shared/c
               </button>
               <mat-menu #translateMenu="matMenu">
                 @for (language of languages; track language) {
-                  <button mat-menu-item type="button" (click)="translateInto(language)" [attr.data-profile-cv-translate-into]="language">
+                  <button mat-menu-item type="button" [disabled]="busy" (click)="translateInto(language)" [attr.data-profile-cv-translate-into]="language">
                     {{ 'ai.keptCv.into.' + language | translate }}
                   </button>
                 }

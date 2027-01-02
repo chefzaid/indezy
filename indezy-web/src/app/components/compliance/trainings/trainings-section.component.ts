@@ -36,7 +36,7 @@ export class TrainingsSectionComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   trainings: Training[] = [];
-  private readonly deletingIds = new Set<number>();
+  readonly deletingIds = new Set<number>();
 
   ngOnInit(): void {
     this.trainingService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

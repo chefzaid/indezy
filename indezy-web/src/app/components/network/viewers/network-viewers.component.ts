@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
@@ -38,6 +39,10 @@ export class NetworkViewersComponent implements OnInit {
   saving = false;
 
   ngOnInit(): void {
+    this.loadViews();
+  }
+
+  private loadViews(): void {
     this.network.pageViews().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: views => {
         this.views = views;
@@ -80,16 +85,27 @@ export class NetworkViewersComponent implements OnInit {
       return;
     }
     this.saving = true;
-    this.network.setPrivateViewing(change.checked).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.network.resolveMemberVersion
+      ? this.network.resolveMemberVersion(this.views?.version)
+      : this.views?.version;
+    const req$ = version !== undefined
+      ? this.network.setPrivateViewing(change.checked, version)
+      : this.network.setPrivateViewing(change.checked);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: views => {
         this.views = views;
         this.saving = false;
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         change.source.checked = !change.checked;
         this.saving = false;
-        this.notifications.error('network.viewers.saveError');
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.loadViews();
+        } else {
+          this.notifications.error('network.viewers.saveError');
+        }
         this.changes.markForCheck();
       }
     });

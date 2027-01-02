@@ -60,11 +60,14 @@ export function runRefreshPostPreview(
     return;
   }
   host.updatingPreview = true;
-  network.refreshPreview(host.post.id)
-    .pipe(finalize(() => host.updatingPreview = false), takeUntilDestroyed(destroyRef))
+  const req$ = host.post.version !== undefined
+    ? network.refreshPreview(host.post.id, host.post.version)
+    : network.refreshPreview(host.post.id);
+  req$
+    .pipe(finalize(() => { host.updatingPreview = false; host.markForCheck(); }), takeUntilDestroyed(destroyRef))
     .subscribe({
       next: post => host.post = post,
-      error: () => notifications.error('network.post.editError')
+      error: (error: HttpErrorResponse) => handlePostConflictOrError(error, 'network.post.editError', notifications, host)
     });
 }
 
@@ -157,7 +160,11 @@ export function runTogglePostPin(
   }
   host.togglingPin = true;
   const pin = !host.pinned;
-  network.pinPost(host.post.id, pin).pipe(
+  const memberVersion = network.resolveMemberVersion?.();
+  const req$ = memberVersion !== undefined
+    ? network.pinPost(host.post.id, pin, memberVersion)
+    : network.pinPost(host.post.id, pin);
+  req$.pipe(
     finalize(() => host.togglingPin = false),
     takeUntilDestroyed(destroyRef)
   ).subscribe({

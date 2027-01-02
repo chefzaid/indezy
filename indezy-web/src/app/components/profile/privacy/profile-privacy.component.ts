@@ -58,6 +58,7 @@ export class ProfilePrivacyComponent implements OnInit {
   membership: NetworkMembership | null = null;
   messaging: MessagingSettings | null = null;
   privateViewing: boolean | null = null;
+  private privateViewingVersion?: number;
   emails: UserNotificationSettings | null = null;
   preferences: UserPreferences | null = null;
   loadFailed = false;
@@ -87,7 +88,7 @@ export class ProfilePrivacyComponent implements OnInit {
         this.show(() => this.membership = membership);
         if (membership.joined) {
           this.loadSubs.push(this.messages.messaging().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: settings => this.show(() => this.messaging = settings), error: () => this.show(() => this.loadFailed = true) }));
-          this.loadSubs.push(this.network.pageViews(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: views => this.show(() => this.privateViewing = views.privateViewing), error: () => this.show(() => this.loadFailed = true) }));
+          this.loadSubs.push(this.network.pageViews(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: views => this.show(() => { this.privateViewing = views.privateViewing; this.privateViewingVersion = views.version; }), error: () => this.show(() => this.loadFailed = true) }));
         }
       },
       error: () => this.show(() => this.loadFailed = true)
@@ -156,22 +157,36 @@ export class ProfilePrivacyComponent implements OnInit {
       : (this.users.currentUserVersion?.() ?? localVersion);
     const withVersion = <T extends object>(payload: T): T & { version?: number } =>
       version !== undefined ? { ...payload, version } : payload;
+    const localMemberVersion = this.membership?.version ?? this.messaging?.version ?? this.privateViewingVersion;
+    const memberVersion = this.network.resolveMemberVersion
+      ? this.network.resolveMemberVersion(localMemberVersion)
+      : localMemberVersion;
     switch (key) {
       case 'contactSuggestions':
-        return this.network.setContactSuggestions(on).pipe(tap(membership => this.membership = membership));
+        return (memberVersion !== undefined
+          ? this.network.setContactSuggestions(on, memberVersion)
+          : this.network.setContactSuggestions(on)).pipe(tap(membership => this.membership = membership));
       case 'esnSuggestions':
-        return this.network.setEsnSuggestions(on).pipe(tap(membership => this.membership = membership));
+        return (memberVersion !== undefined
+          ? this.network.setEsnSuggestions(on, memberVersion)
+          : this.network.setEsnSuggestions(on)).pipe(tap(membership => this.membership = membership));
       case 'privateCard':
-        return (this.membership?.version !== undefined
-          ? this.network.setPrivate(on, this.membership.version)
+        return (memberVersion !== undefined
+          ? this.network.setPrivate(on, memberVersion)
           : this.network.setPrivate(on)).pipe(tap(membership => this.membership = membership));
       case 'privateViewing':
-        return this.network.setPrivateViewing(on).pipe(tap(views => this.privateViewing = views.privateViewing));
+        return (memberVersion !== undefined
+          ? this.network.setPrivateViewing(on, memberVersion)
+          : this.network.setPrivateViewing(on)).pipe(tap(views => {
+            this.privateViewing = views.privateViewing;
+            this.privateViewingVersion = views.version;
+          }));
       case 'requests':
       case 'readReceipts':
       case 'typing':
       case 'presence':
-        return this.messages.saveMessaging({ [key]: on }).pipe(tap(settings => this.messaging = settings));
+        return this.messages.saveMessaging(memberVersion !== undefined ? { [key]: on, version: memberVersion } : { [key]: on })
+          .pipe(tap(settings => this.messaging = settings));
       case 'shareRates':
         return this.users.updateUserPreferences(withVersion({ shareRates: on })).pipe(tap(preferences => this.preferences = preferences));
       case 'shareEsnRecords':

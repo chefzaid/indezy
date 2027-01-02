@@ -106,6 +106,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
   private readonly destroy$ = new Subject<void>();
   private loadMonthSub?: Subscription;
+  private savedReportsSub?: Subscription;
 
   readonly workBrushes = WORK_BRUSHES;
   readonly absenceBrushes = ABSENCE_BRUSHES;
@@ -346,7 +347,8 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   private loadSavedReports(): void {
-    this.reports.getReports(this.project.id!).pipe(takeUntil(this.destroy$)).subscribe({
+    this.savedReportsSub?.unsubscribe();
+    this.savedReportsSub = this.reports.getReports(this.project.id!).pipe(takeUntil(this.destroy$)).subscribe({
       next: reports => this.savedReports = reports,
       error: () => this.savedReports = []
     });

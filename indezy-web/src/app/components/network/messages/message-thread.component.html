@@ -22,7 +22,7 @@
   <div class="scroller" #scroller data-thread-messages>
     @let seenMessage = seenId;
     @if (more) {
-      <button mat-stroked-button type="button" class="older" (click)="loadOlder()" data-thread-older>{{ 'network.messages.older' | translate }}</button>
+      <button mat-stroked-button type="button" class="older" [disabled]="loadingOlder" (click)="loadOlder()" data-thread-older>{{ 'network.messages.older' | translate }}</button>
     }
     @if (messages.length === 0) {
       <p class="first" data-thread-empty>{{ 'network.messages.first' | translate: { name: label } }}</p>

@@ -423,5 +423,29 @@ describe('ProfileNetworkComponent', () => {
     expect(invitationsApi.resend).toHaveBeenCalledWith(77, 3);
     expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
     expect((component.sentInvitations as SentInvitation[] | null)?.[0]?.version).toBe(4);
+
+    // save() 409 'changed meanwhile' reloads cleanly instead of flagging handle as taken
+    component.isSaving = false;
+    component.membership = { ...member, version: 5 };
+    component.form.controls.handle.setValue('camille_dev');
+    network.join.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 409,
+      error: { message: 'This record was changed meanwhile' }
+    })));
+    component.save();
+    expect(network.join).toHaveBeenCalledWith('camille_dev', jasmine.any(Object), jasmine.any(Object), 5);
+    expect(component.form.controls.handle.errors).toBeNull();
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+
+    // setChannel & setMessaging 409 trigger recordChangedMeanwhile + reload
+    component.noticesOff = [];
+    component.savingChannels.clear();
+    network.saveNotificationSettings.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.setChannel('LIKE', 'OFF');
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+
+    messagesApi.saveMessaging.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.setMessaging('typing', false);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
   });
 });

@@ -150,6 +150,10 @@ describe('NetworkCommunityComponent', () => {
     expect(communities.answer).toHaveBeenCalledWith('kafka', 'zoe_l', true);
     expect(fixture.componentInstance.page?.community.members).toBe(4);
     communities.answer.and.returnValue(of([]));
+    confirm.confirm.and.returnValue(of(false));
+    fixture.componentInstance.answer(card('paul_d'), false);
+    expect(communities.answer).not.toHaveBeenCalledWith('kafka', 'paul_d', false);
+    confirm.confirm.and.returnValue(of(true));
     fixture.componentInstance.answer(card('paul_d'), false);
     expect(communities.answer).toHaveBeenCalledWith('kafka', 'paul_d', false);
     expect(fixture.componentInstance.page?.community.members).toBe(4);

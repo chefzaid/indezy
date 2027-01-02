@@ -50,7 +50,7 @@
               {{ 'emails.send.fromIndezy' | translate }}
             </button>
           }
-          <button mat-button color="warn" (click)="onDelete()">
+          <button mat-button color="warn" [disabled]="deleting" (click)="onDelete()">
             <mat-icon>delete</mat-icon>
             {{ 'common.delete' | translate }}
           </button>

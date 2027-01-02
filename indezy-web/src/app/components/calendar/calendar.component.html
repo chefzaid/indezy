@@ -129,11 +129,11 @@
                 </button>
                 <mat-menu #dayConvertMenu="matMenu">
                   @if (!booking.contactId) {
-                    <button mat-menu-item type="button" (click)="convertBooking(booking, false)">
+                    <button mat-menu-item type="button" [disabled]="converting.has(booking.id)" (click)="convertBooking(booking, false)">
                       <mat-icon>person_add</mat-icon>{{ 'booking.createContact' | translate }}
                     </button>
                   }
-                  <button mat-menu-item type="button" (click)="convertBooking(booking, true)">
+                  <button mat-menu-item type="button" [disabled]="converting.has(booking.id)" (click)="convertBooking(booking, true)">
                     <mat-icon>work_outline</mat-icon>{{ 'booking.createContactAndProject' | translate }}
                   </button>
                 </mat-menu>
@@ -194,11 +194,11 @@
                 </button>
                 <mat-menu #upConvertMenu="matMenu">
                   @if (!booking.contactId) {
-                    <button mat-menu-item type="button" (click)="convertBooking(booking, false)">
+                    <button mat-menu-item type="button" [disabled]="converting.has(booking.id)" (click)="convertBooking(booking, false)">
                       <mat-icon>person_add</mat-icon>{{ 'booking.createContact' | translate }}
                     </button>
                   }
-                  <button mat-menu-item type="button" (click)="convertBooking(booking, true)">
+                  <button mat-menu-item type="button" [disabled]="converting.has(booking.id)" (click)="convertBooking(booking, true)">
                     <mat-icon>work_outline</mat-icon>{{ 'booking.createContactAndProject' | translate }}
                   </button>
                 </mat-menu>

@@ -195,7 +195,7 @@ import { saveBlob } from '../../shared/utils/download-file';
                               @if (doc.expiresOn) { · {{ 'missionPortal.public.validUntil' | translate }} {{ doc.expiresOn | date:'mediumDate':undefined:activeLocale }} }
                             </span>
                           </div>
-                          <button mat-stroked-button type="button" (click)="downloadCompliance(doc.id, doc.fileName)">
+                          <button mat-stroked-button type="button" [disabled]="downloadingKey === 'doc:' + doc.id" (click)="downloadCompliance(doc.id, doc.fileName)">
                             <mat-icon>download</mat-icon>{{ 'common.download' | translate }}
                           </button>
                         </mat-card-content>

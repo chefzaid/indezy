@@ -198,7 +198,7 @@
                     [attr.aria-label]="('common.edit' | translate) + ' — ' + contact.firstName + ' ' + contact.lastName">
                     <mat-icon>edit</mat-icon>
                   </button>
-                  <button mat-icon-button type="button" color="warn" (click)="onDelete(contact)" [matTooltip]="'common.delete' | translate"
+                  <button mat-icon-button type="button" color="warn" [disabled]="contact.id !== undefined && deletingIds.has(contact.id)" (click)="onDelete(contact)" [matTooltip]="'common.delete' | translate"
                     [attr.aria-label]="('common.delete' | translate) + ' — ' + contact.firstName + ' ' + contact.lastName">
                     <mat-icon>delete</mat-icon>
                   </button>

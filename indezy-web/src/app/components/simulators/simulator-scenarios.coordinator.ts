@@ -42,15 +42,17 @@ export interface SimulatorScenariosHost {
 export class SimulatorScenariosCoordinator {
   private readonly togglingFavoriteIds = new Set<number>();
   private readonly deletingScenarioIds = new Set<number>();
+  private loadSub?: Subscription;
   private diffSub?: Subscription;
   private aiReviewSub?: Subscription;
 
   constructor(private readonly host: SimulatorScenariosHost) {}
 
   loadScenarios(): void {
+    this.loadSub?.unsubscribe();
     this.host.loadingScenarios = true;
     this.host.cdr.markForCheck();
-    this.host.api.listScenarios().pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+    this.loadSub = this.host.api.listScenarios().pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
       next: list => {
         this.host.scenarios = list;
         this.host.loadingScenarios = false;
@@ -125,6 +127,7 @@ export class SimulatorScenariosCoordinator {
       return;
     }
     this.togglingFavoriteIds.add(scenario.id);
+    this.host.cdr.markForCheck();
     this.host.api.updateScenario(scenario.id, {
       name: scenario.name,
       description: scenario.description,
@@ -141,6 +144,7 @@ export class SimulatorScenariosCoordinator {
             this.host.editingScenarioVersion = saved.version;
           }
         }
+        this.host.cdr.markForCheck();
         this.loadScenarios();
       },
       error: (err: HttpErrorResponse) => {
@@ -151,6 +155,7 @@ export class SimulatorScenariosCoordinator {
         } else {
           this.host.notifications.error('simulators.scenarios.saveError');
         }
+        this.host.cdr.markForCheck();
       }
     });
   }
@@ -168,6 +173,7 @@ export class SimulatorScenariosCoordinator {
         return;
       }
       this.deletingScenarioIds.add(scenario.id);
+      this.host.cdr.markForCheck();
       this.host.api.deleteScenario(scenario.id).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
         next: () => {
           this.deletingScenarioIds.delete(scenario.id);
@@ -180,11 +186,13 @@ export class SimulatorScenariosCoordinator {
           this.host.scenarios = this.host.scenarios.filter(s => s.id !== scenario.id);
           this.refreshDiff();
           this.host.notifications.success('simulators.scenarios.deleted');
+          this.host.cdr.markForCheck();
           this.loadScenarios();
         },
         error: () => {
           this.deletingScenarioIds.delete(scenario.id);
           this.host.notifications.error('simulators.scenarios.deleteError');
+          this.host.cdr.markForCheck();
         }
       });
     });
