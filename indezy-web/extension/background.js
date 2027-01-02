@@ -1,4 +1,4 @@
-import { DEFAULT_BASE, addressOfForm, cvQuery, isWebPage, normalizeBase, parseContentDispositionFilename, resolveCvMimeType } from './links.js';
+import { DEFAULT_BASE, MAX_CV_BYTES, addressOfForm, cvQuery, ensureCvFilename, isWebPage, normalizeBase, parseContentDispositionFilename, resolveCvMimeType } from './links.js';
 import { fillFields, valuesOf } from './fill.js';
 
 const MENU_ID = 'indezy-add-link';
@@ -108,22 +108,15 @@ async function readCv(token, posting) {
     if (!contentType) {
       return null;
     }
-    const fallbackName = /opendocument/i.test(contentType)
-      ? 'cv.odt'
-      : /wordprocessingml/i.test(contentType)
-        ? 'cv.docx'
-        : /msword/i.test(contentType)
-          ? 'cv.doc'
-          : 'cv.pdf';
     const bytes = new Uint8Array(await response.arrayBuffer());
-    if (!bytes.length) {
+    if (!bytes.length || bytes.length > MAX_CV_BYTES) {
       return null;
     }
     let binary = '';
     for (let index = 0; index < bytes.length; index += 0x8000) {
       binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
     }
-    return { name: name ?? fallbackName, type: contentType, base64: btoa(binary) };
+    return { name: ensureCvFilename(name, contentType), type: contentType, base64: btoa(binary) };
   } catch {
     return null;
   }

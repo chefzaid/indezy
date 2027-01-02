@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGlassdoorImportUrl, isGlassdoorUrl, parseGlassdoorSnapshot } from '../glassdoor.js';
+import { buildGlassdoorImportUrl, isGlassdoorUrl, mergeGlassdoorSnapshots, parseGlassdoorSnapshot } from '../glassdoor.js';
 
 test('recognizes Glassdoor URLs and rejects other domains', () => {
   assert.equal(isGlassdoorUrl('https://www.glassdoor.fr/Avis/Capgemini-Avis-E3803.htm'), true);
@@ -228,6 +228,47 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
   });
   assert.equal(frEntretiensAndFallback.companyName, 'Octo');
   assert.equal(frEntretiensAndFallback.reviewCount, 10000);
+
+  const frSalairesDe = parseGlassdoorSnapshot({
+    title: 'Salaires de Capgemini | Glassdoor',
+    text: 'Note globale 3,8 · Recommande à un ami : 78 % · 1.4K employee reviews',
+    url: 'https://www.glassdoor.fr/Salaires/Capgemini.htm'
+  });
+  assert.equal(frSalairesDe.companyName, 'Capgemini');
+  assert.equal(frSalairesDe.recommendPercent, 78);
+  assert.equal(frSalairesDe.reviewCount, 1400);
+
+  const frEntretiensD = parseGlassdoorSnapshot({
+    title: "Entretiens d'Alten | Glassdoor",
+    text: 'Overall rating 3.6 · 850 total reviews',
+    url: 'https://www.glassdoor.fr/Entretiens/Alten.htm'
+  });
+  assert.equal(frEntretiensD.companyName, 'Alten');
+  assert.equal(frEntretiensD.reviewCount, 850);
+
+  const enOverviewAndEnDash = parseGlassdoorSnapshot({
+    title: 'Overview of Datadog | Glassdoor',
+    text: 'Overall rating 4.2 · 2.1K company reviews',
+    url: 'https://www.glassdoor.com/Overview/Datadog.htm'
+  });
+  assert.equal(enOverviewAndEnDash.companyName, 'Datadog');
+  assert.equal(enOverviewAndEnDash.reviewCount, 2100);
+
+  const enDashSuffix = parseGlassdoorSnapshot({
+    title: 'Capgemini – Avis | Glassdoor',
+    text: 'Note globale 3,7 · 400 avis',
+    url: 'https://www.glassdoor.fr/Avis/Capgemini.htm'
+  });
+  assert.equal(enDashSuffix.companyName, 'Capgemini');
+
+  const merged = mergeGlassdoorSnapshots(
+    { source: 'GLASSDOOR', companyName: null, overallRating: 4.1, recommendPercent: null, ceoApprovalPercent: null, reviewCount: null, sourceUrl: 'https://www.glassdoor.com/Overview/Acme.htm' },
+    { source: 'GLASSDOOR', companyName: 'Acme', overallRating: 3.9, recommendPercent: 81, ceoApprovalPercent: 88, reviewCount: 540, sourceUrl: 'https://www.glassdoor.com/Overview/Acme.htm' }
+  );
+  assert.deepEqual(merged, {
+    source: 'GLASSDOOR', companyName: 'Acme', overallRating: 4.1, recommendPercent: 81, ceoApprovalPercent: 88, reviewCount: 540,
+    sourceUrl: 'https://www.glassdoor.com/Overview/Acme.htm'
+  });
 });
 
 test('builds an Indezy import URL carrying the captured Glassdoor metrics', () => {

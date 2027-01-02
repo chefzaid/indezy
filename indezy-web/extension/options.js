@@ -1,4 +1,4 @@
-import { DEFAULT_BASE, hostPermissionPattern, normalizeBase, resolveCvProfileSaveAction } from './links.js';
+import { DEFAULT_BASE, hostPermissionPattern, normalizeBase, resolveCvProfileSaveAction, resolveStoredCvProfileSelection } from './links.js';
 
 for (const element of document.querySelectorAll('[data-i18n]')) {
   element.textContent = chrome.i18n.getMessage(element.dataset.i18n);
@@ -102,11 +102,12 @@ async function listProfiles(address, secret, preserveSelection = false, clearOnU
     return 'stale';
   }
   const sameAccount = address === savedBase && secret === savedToken;
-  const hasStored = sameAccount && [...cvProfile.options].some(option => option.value === String(cvProfileId));
-  if (sameAccount && !hasStored && /^\d+$/.test(String(cvProfileId ?? ''))) {
+  const availableOptionValues = [...cvProfile.options].map(option => option.value);
+  const selected = resolveStoredCvProfileSelection({ storedCvProfileId: cvProfileId, sameAccount, availableOptionValues });
+  if (sameAccount && !selected && /^\d+$/.test(String(cvProfileId ?? ''))) {
     await chrome.storage.local.remove('cvProfileId');
   }
-  cvProfile.value = hasStored ? String(cvProfileId) : '';
+  cvProfile.value = selected;
   return 'ok';
 }
 

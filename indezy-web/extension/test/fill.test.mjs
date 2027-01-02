@@ -1019,3 +1019,64 @@ test('guards third-party bio textareas, broadens NON_PERSONAL_URL, honors textar
     globalThis.File = OriginalFile;
   }
 });
+
+test('guards third-party address/city/title/mission-name inputs and narrows NON_PERSONAL_BIO override to cover letters', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: attrs.tagName ?? 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: attrs.label ? [{ textContent: attrs.label }] : [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const companyAddr = makeField({ name: 'company_address' });
+  const ipAddr = makeField({ name: 'ip_address' });
+  const clientCity = makeField({ name: 'client_city' });
+  const workCity = makeField({ name: 'work_city' });
+  const missionTitle = makeField({ name: 'mission_title', label: 'Titre de la mission' });
+  const civilityTitle = makeField({ name: 'civility_title', placeholder: 'Titre (M./Mme)' });
+  const missionName = makeField({ name: 'mission_name', placeholder: 'Nom de la mission' });
+  const teamName = makeField({ name: 'team_name' });
+  const myAddr = makeField({ name: 'street_address' });
+  const myCity = makeField({ name: 'city' });
+  const myTitle = makeField({ name: 'job_title' });
+  const companyPres = makeField({ tagName: 'TEXTAREA', name: 'company_presentation', placeholder: 'Présentation de la société' });
+  const clientBio = makeField({ tagName: 'TEXTAREA', name: 'client_bio' });
+  const coverLetter = makeField({ tagName: 'TEXTAREA', name: 'role_motivation', label: 'Lettre de motivation pour ce poste' });
+
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input') return [companyAddr, ipAddr, clientCity, workCity, missionTitle, civilityTitle, missionName, teamName, myAddr, myCity, myTitle];
+      if (selector === 'textarea') return [companyPres, clientBio, coverLetter];
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(valuesOf({
+      firstName: 'Léa', lastName: 'Martin', address: '12 Rue de la Paix', city: 'Lyon', position: 'Staff Architect', bio: 'Java 25 expert'
+    }));
+    assert.equal(filled, 4);
+    assert.equal(companyAddr.value, '');
+    assert.equal(ipAddr.value, '');
+    assert.equal(clientCity.value, '');
+    assert.equal(workCity.value, '');
+    assert.equal(missionTitle.value, '');
+    assert.equal(civilityTitle.value, '');
+    assert.equal(missionName.value, '');
+    assert.equal(teamName.value, '');
+    assert.equal(companyPres.value, '');
+    assert.equal(clientBio.value, '');
+    assert.equal(myAddr.value, '12 Rue de la Paix');
+    assert.equal(myCity.value, 'Lyon');
+    assert.equal(myTitle.value, 'Staff Architect');
+    assert.equal(coverLetter.value, 'Java 25 expert');
+  } finally {
+    delete globalThis.document;
+  }
+});

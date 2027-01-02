@@ -75,25 +75,25 @@ export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
   }
   const cleanText = String(text || '').replace(/\u00a0/g, ' ');
   const cleanTitle = String(title || '').trim();
-  const prefixMatch = cleanTitle.match(/^(?:Working at|Travailler chez|Pr[ée]sentation\s+(?:de\s+|d['’])|(?:Avis\s+(?:d['’]employ[ée]s|de\s+salari[ée]s)|Salaires|Avantages|Entretiens|Questions\s+d['’]entretien|Offres\s+d['’]emploi)\s+(?:chez|sur)|Avis(?:\s+(?:sur(?:\s+l['’]entreprise)?|chez|de|d['’]))?)\s*([^|–—:]+)/i);
-  const suffixMatch = cleanTitle.match(/^([^|–—:]+?)(?:\s*:\s*(?:salaires|avis|avantages|entretiens|reviews|salaries|overview|interviews|benefits)|\s*(?:-\s*)?(?:Avis|Reviews|Overview|Salaries|Pr[ée]sentation|Salaires|Entretiens|Interviews|Benefits|Avantages|Jobs))\b/i);
+  const prefixMatch = cleanTitle.match(/^(?:Working at|Overview of|Travailler chez|Pr[ée]sentation\s+(?:de\s+|d['’])|(?:Avis\s+(?:d['’]employ[ée]s|de\s+salari[ée]s)|Salaires|Avantages|Entretiens|Questions\s+d['’]entretien|Offres\s+d['’]emploi)\s+(?:chez|sur|de\s+|d['’])|Avis(?:\s+(?:sur(?:\s+l['’]entreprise)?|chez|de|d['’]))?)\s*([^|–—:]+)/i);
+  const suffixMatch = cleanTitle.match(/^([^|–—:]+?)(?:\s*:\s*(?:salaires|avis|avantages|entretiens|reviews|salaries|overview|interviews|benefits)|\s*(?:[-–—]\s*)?(?:Avis|Reviews|Overview|Salaries|Pr[ée]sentation|Salaires|Entretiens|Interviews|Benefits|Avantages|Jobs))\b/i);
   const fallbackMatch = cleanTitle.match(/^([^|–—:]+?)\s*\|\s*Glassdoor\b/i);
   const rawCompany = (prefixMatch?.[1] ?? suffixMatch?.[1] ?? fallbackMatch?.[1] ?? '').trim();
-  const companyName = rawCompany.replace(/\s+-\s+.*$/, '').replace(/[\s\-–—:]+$/, '').trim() || null;
+  const companyName = rawCompany.replace(/\s+[-–—]\s+.*$/, '').replace(/[\s\-–—:]+$/, '').trim() || null;
 
   const overallMatch = cleanText.match(/(?:Note globale|Overall rating|\bRating\b)(?:\s*\([^)]{1,30}\))?[^\d]{0,20}([1-5](?:[.,]\d{1,2})?)\b/i)
     ?? cleanText.match(/\b([1-5](?:[.,]\d{1,2})?)\s*(?:\/\s*5|sur\s+5|out\s+of\s+5|★)/i);
   const overallRating = parseRating(overallMatch?.[1]);
 
-  const recommendMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:(?:des\s+(?:employ[ée]s|salari[ée]s)\s+)?recommand(?:ent|erai(?:t|ent))|(?:of\s+employees\s+)?(?:would\s+)?recommend(?:\s+to\s+a\s+friend)?)/i)
-    ?? cleanText.match(/(?:Recommand(?:ent|erai(?:t|ent))\s+[àa]\s+un\s+ami|Recommandation|Recommanderait|Recommend to a friend)[^\d]{0,20}(\d{1,3})\s*%/i);
+  const recommendMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:(?:des\s+(?:employ[ée]s|salari[ée]s)\s+)?recommand(?:e|ent|erai(?:t|ent))|(?:of\s+employees\s+)?(?:would\s+)?recommend(?:\s+to\s+a\s+friend)?)/i)
+    ?? cleanText.match(/(?:Recommand(?:e|ent|erai(?:t|ent))\s+[àa]\s+un\s+ami|Recommandation|Recommanderait|Recommend to a friend)[^\d]{0,20}(\d{1,3})\s*%/i);
   const recommendPercent = parsePercent(recommendMatch?.[1]);
 
   const ceoMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:(?:des\s+(?:employ[ée]s|salari[ée]s)\s+)?approuv(?:ent|e)|(?:d['’])?approbation\s+(?:du|de\s+la)\s+(?:PDG|CEO|DG)|(?:of\s+employees\s+)?approve\s+of\s+(?:the\s+)?CEO|CEO\s+approval)/i)
     ?? cleanText.match(/(?:Approbation\s+(?:du|de\s+la)\s+(?:PDG|CEO|DG)|Approuve(?:nt)?\s+(?:le|la)\s+(?:PDG|CEO|DG)|Approve\s+of\s+(?:the\s+)?CEO|CEO\s+approval)[^\d]{0,20}(\d{1,3})\s*%/i);
   const ceoApprovalPercent = parsePercent(ceoMatch?.[1]);
 
-  const countMatch = cleanText.match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?[ \t\u202f]*[km]|\d{1,3}(?:[ \t\u202f.,]\d{3})+|\d+)\+?[ \t\u202f]*(?:avis|reviews?)\b/i);
+  const countMatch = cleanText.match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?[ \t\u202f]*[km]|\d{1,3}(?:[ \t\u202f.,]\d{3})+|\d+)\+?[ \t\u202f]*(?:(?:employee|company|total|verified|verified\s+employee|d['’]employ[ée]s|de\s+salari[ée]s)\s+)?(?:avis|reviews?)\b/i);
   const reviewCount = parseReviewCount(countMatch?.[1]);
 
   if (overallRating === null) {
@@ -107,6 +107,28 @@ export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
     ceoApprovalPercent,
     reviewCount,
     sourceUrl: url
+  };
+}
+
+/**
+ * Merges a primary Glassdoor snapshot (e.g. from {@code <main>}) with a broader fallback snapshot (from {@code <body>})
+ * so fields living outside {@code <main>} (header/sidebar review count, recommend %, CEO approval, company name) are kept.
+ */
+export function mergeGlassdoorSnapshots(primary, fallback) {
+  if (!primary) {
+    return fallback ?? null;
+  }
+  if (!fallback) {
+    return primary;
+  }
+  return {
+    source: primary.source,
+    companyName: primary.companyName ?? fallback.companyName ?? null,
+    overallRating: primary.overallRating ?? fallback.overallRating,
+    recommendPercent: primary.recommendPercent ?? fallback.recommendPercent ?? null,
+    ceoApprovalPercent: primary.ceoApprovalPercent ?? fallback.ceoApprovalPercent ?? null,
+    reviewCount: primary.reviewCount ?? fallback.reviewCount ?? null,
+    sourceUrl: primary.sourceUrl || fallback.sourceUrl
   };
 }
 

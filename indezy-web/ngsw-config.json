@@ -64,6 +64,7 @@
         "/api/invoices/by-freelance/*",
         "/api/invoices/*",
         "!/api/invoices/template-preview",
+        "!/api/invoices/exchange-rate",
         "/api/quotes",
         "/api/expenses",
         "/api/expenses/recurring",

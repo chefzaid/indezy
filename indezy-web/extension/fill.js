@@ -78,7 +78,9 @@ export function fillFields(values, cv) {
     'tel-national', 'tel-local', 'tel-local-prefix', 'tel-local-suffix',
     'bday', 'bday-day', 'bday-month', 'bday-year'
   ]);
-  const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole|user|login|identifiant|domain|domaine|country|pays|street|rue|voie|region|departe?ment|state|brand|business|commercial|legal|trade|reference|referee|manager|recruiter|recruteur|emergency|urgence|responsable|referent|middle|maiden|jeune fille|naissance)\b/;
+  const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|mission|offer|offre|job|team|equipe|product|produit|contract|contrat|school|ecole|user|login|identifiant|domain|domaine|country|pays|street|rue|voie|region|departe?ment|state|brand|business|commercial|legal|trade|reference|referee|manager|recruiter|recruteur|emergency|urgence|responsable|referent|middle|maiden|jeune fille|naissance)\b/;
+  const NON_PERSONAL_LOCATION = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|office|bureau|work|travail|mission|project|projet|site|campus|branch|filiale|billing|facturation|shipping|livraison|delivery|headquarters|siege|ip|mac|wallet|web|url|server|serveur|host|hote|btc|eth|crypto|dns|network|reseau)\b/;
+  const NON_PERSONAL_TITLE = /\b(mission|project|projet|offer|offre|document|doc|file|fichier|article|post|page|book|livre|course|formation|civilit[ey]|salutation|honorific|prefix|courtesy|courtoisie|m\.?\/?mme|mr\.?\/?ms|company|entreprise|client|ticket|issue|subject|objet)\b/;
   const THIRD_PARTY_CONTACT = /\b(manager|recruiter|recruteur|reference|referee|emergency|urgence|responsable|referent|employer|employeur)\b/;
   const NON_PERSONAL_URL = /\b(twitter|x|facebook|instagram|tiktok|youtube|company|entreprise|employer|employeur|client|agency|agence|school|ecole|recruiter|recruteur|job|offer|offre|photo|avatar|image|logo|video|calendar|calendly|booking|meeting)\b/;
   const NON_CV_FILE = /\b(cover.?letter|lettre|motivation|portfolio|rib|iban|kbis|identity|identite|passport|passeport|id.?card|cni|photo|avatar|logo|invoice|facture|receipt|justificatif|attestation|urssaf|rc.?pro|insurance|assurance|contract|contrat|nda|diplom[ae]|certificat[e]?|transcript|releve)\b/;
@@ -203,7 +205,7 @@ export function fillFields(values, cv) {
     let kind;
     if (isTextarea) {
       kind = TEXTAREA_RULES.find(([, pattern]) => pattern.test(text))?.[0];
-      if (kind === 'bio' && NON_PERSONAL_BIO.test(text) && !/\b(bio|cover.?letter|lettre|motivation|presentation|profil)\b/.test(text)) {
+      if (kind === 'bio' && NON_PERSONAL_BIO.test(text) && !/\b(cover.?letter|lettre|motivation)\b/.test(text)) {
         kind = undefined;
       }
     } else {
@@ -220,6 +222,12 @@ export function fillFields(values, cv) {
         kind = 'email';
       }
       if ((kind === 'fullName' || kind === 'lastName' || kind === 'firstName') && !auto && NON_PERSON_NAME.test(text)) {
+        kind = undefined;
+      }
+      if ((kind === 'address' || kind === 'city') && !auto && (NON_PERSONAL_LOCATION.test(text) || THIRD_PARTY_CONTACT.test(text))) {
+        kind = undefined;
+      }
+      if (kind === 'title' && !auto && (NON_PERSONAL_TITLE.test(text) || THIRD_PARTY_CONTACT.test(text))) {
         kind = undefined;
       }
       if ((kind === 'email' || kind === 'phone') && (!auto || auto === 'address') && THIRD_PARTY_CONTACT.test(text)) {

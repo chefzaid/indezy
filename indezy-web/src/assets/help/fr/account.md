@@ -95,7 +95,7 @@ Un CV scanné sans texte ne peut pas être lu. Lire un CV utilise votre quota me
 ## Exporter et importer vos données
 
 - **Profil → Compte → Exporter mes données** télécharge toutes vos données au format JSON.
-- **Profil → Compte → Importer des données** ajoute un export Indezy (20 Mo au plus) à votre espace.
+- **Profil → Compte → Importer des données** ajoute un export Indezy (20 Mo au plus, vérifié contre les virus) à votre espace ; les avatars de profil (512 Ko au plus) sont également vérifiés contre les virus.
 
 Pour importer :
 

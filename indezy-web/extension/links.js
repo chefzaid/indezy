@@ -120,9 +120,9 @@ export function resolveCvProfileSaveAction({
  */
 export function parseContentDispositionFilename(disposition) {
   const header = String(disposition ?? '');
-  const encoded = /filename\*=UTF-8'[^']*'([^;]+)/i.exec(header)?.[1];
-  const quoted = /filename="([^"]+)"/i.exec(header)?.[1];
-  const unquoted = /filename=([^;\s"]+)/i.exec(header)?.[1];
+  const encoded = /(?:^|[;\s])filename\*=UTF-8'[^']*'([^;]+)/i.exec(header)?.[1];
+  const quoted = /(?:^|[;\s])filename="([^"]+)"/i.exec(header)?.[1];
+  const unquoted = /(?:^|[;\s])filename=([^;\s"]+)/i.exec(header)?.[1];
   const plain = quoted ?? unquoted;
   let decoded = null;
   if (encoded) {
@@ -162,6 +162,49 @@ const CV_MIME_BY_EXTENSION = {
 };
 
 const ALLOWED_CV_MIMES = new Set(Object.values(CV_MIME_BY_EXTENSION));
+
+const CV_EXTENSION_BY_MIME = {
+  'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/msword': 'doc',
+  'application/vnd.oasis.opendocument.text': 'odt'
+};
+
+/** Maximum CV byte length transferred from background worker to page frames (15 MiB). */
+export const MAX_CV_BYTES = 15 * 1024 * 1024;
+
+/**
+ * Ensures the attached CV filename carries an extension matching {@code contentType} (so ATS filename-extension checks
+ * never reject extensionless headers like {@code filename="Mon CV"}).
+ */
+export function ensureCvFilename(name, contentType) {
+  const ext = CV_EXTENSION_BY_MIME[String(contentType ?? '').toLowerCase()] ?? 'pdf';
+  const clean = String(name ?? '').trim();
+  if (!clean) {
+    return `cv.${ext}`;
+  }
+  const existingExt = /\.([a-z0-9]+)$/i.exec(clean)?.[1]?.toLowerCase() ?? '';
+  if (existingExt && CV_MIME_BY_EXTENSION[existingExt] === String(contentType ?? '').toLowerCase()) {
+    return clean;
+  }
+  return existingExt ? `${clean}.${ext}` : `${clean}.${ext}`;
+}
+
+/**
+ * Resolves which CV profile option should remain selected in {@code options.js} after listing profiles:
+ * preserves the account-agnostic {@code 'kept'} choice even across token/base changes, and only keeps a numeric
+ * profile id when the listed account matches the saved account and still owns that id.
+ */
+export function resolveStoredCvProfileSelection({ storedCvProfileId, sameAccount, availableOptionValues }) {
+  const stored = String(storedCvProfileId ?? '');
+  if (stored === 'kept' && availableOptionValues.includes('kept')) {
+    return 'kept';
+  }
+  if (sameAccount && stored && availableOptionValues.includes(stored)) {
+    return stored;
+  }
+  return '';
+}
 
 /**
  * Resolves a validated CV document MIME type from the response {@code Content-Type} and optional filename:

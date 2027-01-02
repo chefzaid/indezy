@@ -1,5 +1,5 @@
 import { DEFAULT_BASE, isWebPage, normalizeBase } from './links.js';
-import { buildGlassdoorImportUrl, isGlassdoorUrl, parseGlassdoorSnapshot } from './glassdoor.js';
+import { buildGlassdoorImportUrl, isGlassdoorUrl, mergeGlassdoorSnapshots, parseGlassdoorSnapshot } from './glassdoor.js';
 
 for (const element of document.querySelectorAll('[data-i18n]')) {
   element.textContent = chrome.i18n.getMessage(element.dataset.i18n);
@@ -125,10 +125,13 @@ if (glassdoorBtn && webPage && isGlassdoorUrl(activeTab.url)) {
         }
       });
       const result = frame?.result;
-      const snapshot = (result?.mainText
+      const mainSnapshot = result?.mainText
         ? parseGlassdoorSnapshot({ title: result?.title, text: result.mainText, url: activeTab.url })
-        : null)
-        ?? parseGlassdoorSnapshot({ title: result?.title, text: result?.bodyText, url: activeTab.url });
+        : null;
+      const bodySnapshot = result?.bodyText
+        ? parseGlassdoorSnapshot({ title: result?.title, text: result.bodyText, url: activeTab.url })
+        : null;
+      const snapshot = mergeGlassdoorSnapshots(mainSnapshot, bodySnapshot);
       if (!snapshot) {
         status.textContent = chrome.i18n.getMessage('popupGlassdoorNotFound');
         return;

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { DEFAULT_BASE, addressOfForm, cvQuery, hostPermissionPattern, isWebPage, normalizeBase, normalizeMimeType, parseContentDispositionFilename, postingQuery, POSTING_ENCODED_MAX, resolveCvMimeType, resolveCvProfileSaveAction } from '../links.js';
+import { DEFAULT_BASE, MAX_CV_BYTES, addressOfForm, cvQuery, ensureCvFilename, hostPermissionPattern, isWebPage, normalizeBase, normalizeMimeType, parseContentDispositionFilename, postingQuery, POSTING_ENCODED_MAX, resolveCvMimeType, resolveCvProfileSaveAction, resolveStoredCvProfileSelection } from '../links.js';
 
 test('keeps an Indezy address over HTTPS, or a local one, without path', () => {
   assert.equal(normalizeBase(' https://indezy.example.com/ '), 'https://indezy.example.com');
@@ -97,6 +97,30 @@ test('extracts safe filenames from RFC 5987 and quoted Content-Disposition heade
   assert.equal(parseContentDispositionFilename("attachment; filename*=UTF-8''%E0%A4%A; filename=\"safe.pdf\""), 'safe.pdf');
   assert.equal(parseContentDispositionFilename(''), null);
   assert.equal(parseContentDispositionFilename(null), null);
+  // Ignores non-filename parameter substrings like x-filename=... or myfilename=...
+  assert.equal(parseContentDispositionFilename('attachment; x-filename="wrong.pdf"'), null);
+  assert.equal(parseContentDispositionFilename('attachment; myfilename=bad.pdf; filename="real.pdf"'), 'real.pdf');
+});
+
+test('ensures matching CV extensions and preserves kept CV across rotated token tests', () => {
+  assert.equal(MAX_CV_BYTES, 15 * 1024 * 1024);
+  assert.equal(ensureCvFilename('Mon CV', 'application/pdf'), 'Mon CV.pdf');
+  assert.equal(ensureCvFilename('Mon CV.pdf', 'application/pdf'), 'Mon CV.pdf');
+  assert.equal(ensureCvFilename('Dossier', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'), 'Dossier.docx');
+  assert.equal(ensureCvFilename('Legacy', 'application/msword'), 'Legacy.doc');
+  assert.equal(ensureCvFilename('Libre', 'application/vnd.oasis.opendocument.text'), 'Libre.odt');
+  assert.equal(ensureCvFilename(null, 'application/vnd.oasis.opendocument.text'), 'cv.odt');
+  assert.equal(ensureCvFilename('cv.bin', 'application/pdf'), 'cv.bin.pdf');
+
+  assert.equal(resolveStoredCvProfileSelection({
+    storedCvProfileId: 'kept', sameAccount: false, availableOptionValues: ['', 'kept', '42']
+  }), 'kept');
+  assert.equal(resolveStoredCvProfileSelection({
+    storedCvProfileId: 42, sameAccount: false, availableOptionValues: ['', 'kept', '42']
+  }), '');
+  assert.equal(resolveStoredCvProfileSelection({
+    storedCvProfileId: 42, sameAccount: true, availableOptionValues: ['', 'kept', '42']
+  }), '42');
 });
 
 test('strips MIME type parameters and resolves validated CV MIME types', () => {

@@ -95,7 +95,7 @@ A scanned CV without text cannot be read. Reading a CV uses your monthly AI allo
 ## Export and import your data
 
 - **Profile → Account → Export my data** downloads all your data as JSON.
-- **Profile → Account → Import data** brings an Indezy export (20 MB at most) into your workspace.
+- **Profile → Account → Import data** brings an Indezy export (20 MB at most, scanned for viruses) into your workspace; profile avatars (512 KB at most) are scanned for viruses as well.
 
 To import:
 

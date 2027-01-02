@@ -138,10 +138,12 @@ The backend is layered: `controller` (HTTP), `service` (business rules and trans
 the [Architecture Overview](./architecture.md).
 
 1. Start from the domain model and its relationships.
-2. Expose DTOs, never entities. Mark a password, token, two-factor secret or code, or API key field with
-   `@ToString.Exclude` (and, in an auth request or response, the email and names too), since Spring MVC logs bodies
-   through `toString` at `DEBUG`; `SensitiveToStringTest` fails otherwise. Read such a body into a DTO, not a `Map`,
-   whose `toString` prints every entry.
+2. Expose DTOs, never entities. Mark passwords, tokens, two-factor secrets/codes, API keys, and PII fields
+   (`*Email`, `*Phone`, `*Iban`, `*Bic`, `*emails*`, and names in auth/contact/public/service records) with
+   `@ToString.Exclude` or a redacted `toString()`, since Spring MVC logs bodies through `toString` at `DEBUG`;
+   `SensitiveToStringTest` scans `dto`, `model`, `controller`, `mail`, `service`, `admin`, `ai`, and `push` (including
+   non-public records) and fails otherwise. Read such a body into a DTO, not a `Map`, whose `toString` prints every
+   entry.
 3. Map requests and responses with MapStruct.
 4. Keep controllers thin and put transaction-sensitive behavior in services.
 5. Give each operation a summary, and a new main schema an example in

@@ -71,8 +71,10 @@ Onboarding generates missing `apps/indezy/runtime` fields (24 random bytes for t
 
 ## Malware scanning
 
-The server scans uploaded documents as well as receipt and project-attachment images with the platform's ClamAV, which
-swirl-cloud runs in `infra` (`k8s/platform/clamav.yaml` there). The `kubernetes` profile calls
+The server scans uploaded documents, receipt and project-attachment images, profile/LinkedIn CV imports
+(`/api/profile-import/{cv,linkedin}`), AI profile/posting PDFs (`/api/ai/profile-import`, `/api/ai/posting/pdf`),
+profile avatars (`/api/users/avatar`), and workspace JSON imports (`/api/users/import{,/preview}`) with the platform's
+ClamAV, which swirl-cloud runs in `infra` (`k8s/platform/clamav.yaml` there). The `kubernetes` profile calls
 `clamav.infra.svc.cluster.local:3310` (`INDEZY_CLAMAV_HOST`, `INDEZY_CLAMAV_PORT` to change it), and the server's
 NetworkPolicy allows it. ClamAV runs two replicas, restarted one at a time and loading new signatures without pausing;
 only when neither answers within 90 seconds (`indezy.clamav.timeout`) do scanned uploads answer `503`, and members are
