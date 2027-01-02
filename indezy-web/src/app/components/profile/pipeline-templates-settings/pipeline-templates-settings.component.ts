@@ -10,6 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { PipelineTemplate, PipelineTemplateStep } from '../../../models';
 import { PipelineTemplateService } from '../../../services/pipeline-template/pipeline-template.service';
@@ -45,6 +46,7 @@ export class PipelineTemplatesSettingsComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   templates: PipelineTemplate[] = [];
   loading = false;
@@ -67,8 +69,9 @@ export class PipelineTemplatesSettingsComponent implements OnInit {
   }
 
   load(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
-    this.templateService.list().subscribe({
+    this.loadSub = this.templateService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: templates => {
         this.templates = templates;
         this.loading = false;

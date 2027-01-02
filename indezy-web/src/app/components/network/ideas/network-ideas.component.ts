@@ -214,7 +214,7 @@ export class NetworkIdeasComponent implements OnInit {
     }
     this.pending.add(idea.id);
     this.replace({ ...idea, voted: !idea.voted, votes: idea.votes + (idea.voted ? -1 : 1) });
-    this.ideasService.vote(idea.id, !idea.voted).subscribe({
+    this.ideasService.vote(idea.id, !idea.voted).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.pending.delete(idea.id);
         this.replace(saved);
@@ -233,7 +233,7 @@ export class NetworkIdeasComponent implements OnInit {
       return;
     }
     this.saving = true;
-    this.ideasService.create(this.title.value.trim(), this.description.value.trim() || null).subscribe({
+    this.ideasService.create(this.title.value.trim(), this.description.value.trim() || null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: idea => {
         this.saving = false;
         this.creating = false;
@@ -266,7 +266,7 @@ export class NetworkIdeasComponent implements OnInit {
     const req$ = idea.version !== undefined
       ? this.ideasService.update(idea.id, this.editTitle.value.trim(), this.editDescription.value.trim() || null, idea.version)
       : this.ideasService.update(idea.id, this.editTitle.value.trim(), this.editDescription.value.trim() || null);
-    req$.subscribe({
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.pending.delete(idea.id);
         this.editing = null;
@@ -297,7 +297,7 @@ export class NetworkIdeasComponent implements OnInit {
         }
         this.pending.add(idea.id);
         return this.ideasService.remove(idea.id).pipe(map(() => true));
-      }))
+      }), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.pending.delete(idea.id);
@@ -331,7 +331,7 @@ export class NetworkIdeasComponent implements OnInit {
     const req$ = idea.version !== undefined
       ? this.ideasService.setStatus(idea.id, this.answerStatus.value, this.answerNote.value.trim() || null, idea.version)
       : this.ideasService.setStatus(idea.id, this.answerStatus.value, this.answerNote.value.trim() || null);
-    req$.subscribe({
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.pending.delete(idea.id);
         this.answering = null;

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatSlideToggle, MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
@@ -118,5 +119,18 @@ describe('AdminFeaturesComponent', () => {
     create();
 
     expect(notifications.error).toHaveBeenCalledWith('admin.loadError');
+  });
+
+  it('forwards feature version and reloads on 409 conflict', () => {
+    const component = create().componentInstance;
+    admin.setFeature.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    const toggle = change(false);
+
+    component.changed({ flag: 'OFFER_FEED', enabled: true, version: 6 }, toggle);
+
+    expect(admin.setFeature).toHaveBeenCalledWith('OFFER_FEED', false, 6);
+    expect(toggle.source.checked).toBeTrue();
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(admin.features).toHaveBeenCalledTimes(2);
   });
 });

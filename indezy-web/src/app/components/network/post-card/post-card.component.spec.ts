@@ -604,6 +604,18 @@ describe('PostCardComponent', () => {
     component.closePoll();
     expect(network.closePoll).toHaveBeenCalledWith(4, 8);
     expect(component.post.version).toBe(9);
+
+    network.dismissPreview.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    network.onePost.and.returnValue(of({ ...linkPost, version: 10 }));
+    component.dismissPreview();
+    expect(network.dismissPreview).toHaveBeenCalledWith(4, 9);
+    expect(component.post.version).toBe(10);
+
+    network.pinPost.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    network.onePost.and.returnValue(of({ ...linkPost, version: 11 }));
+    component.togglePin();
+    expect(network.pinPost).toHaveBeenCalledWith(4, true);
+    expect(component.post.version).toBe(11);
   });
 
 });

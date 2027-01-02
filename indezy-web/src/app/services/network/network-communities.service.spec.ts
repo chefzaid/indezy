@@ -69,9 +69,17 @@ describe('NetworkCommunitiesService', () => {
       .toEqual({ text: 'With files', kind: 'POST', details: null, poll: null, files: [{ id: 1, name: 'a.pdf' }] });
 
     service.pinPost('kafka-lyon', 42).subscribe();
-    expect(at('PUT', '/network/communities/kafka-lyon/pin').request.params.get('postId')).toBe('42');
+    at('PUT', '/network/communities/kafka-lyon/pin/42');
+    service.pinPost('kafka-lyon', 42, 7).subscribe();
+    expect(at('PUT', '/network/communities/kafka-lyon/pin/42').request.params.get('version')).toBe('7');
     service.pinPost('kafka-lyon', null).subscribe();
     at('DELETE', '/network/communities/kafka-lyon/pin');
+    service.pinPost('kafka-lyon', null, 8).subscribe();
+    expect(at('DELETE', '/network/communities/kafka-lyon/pin').request.params.get('version')).toBe('8');
+    service.setModerator('kafka-lyon', 'leo_m', true, 3).subscribe();
+    expect(at('PUT', '/network/communities/kafka-lyon/moderators/leo_m').request.params.get('version')).toBe('3');
+    service.setModerator('kafka-lyon', 'leo_m', false, 4).subscribe();
+    expect(at('DELETE', '/network/communities/kafka-lyon/moderators/leo_m').request.params.get('version')).toBe('4');
 
     service.banned('kafka-lyon').subscribe();
     at('GET', '/network/communities/kafka-lyon/banned');

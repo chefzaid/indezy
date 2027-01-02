@@ -23,17 +23,17 @@
         <mat-menu #actions="matMenu">
           @if (post.own && top) {
             @if (post.kind === 'QUESTION') {
-              <button mat-menu-item type="button" (click)="markAnswer(comment)" data-comment-mark-answer>
+              <button mat-menu-item type="button" [disabled]="busyIds.has(comment.id)" (click)="markAnswer(comment)" data-comment-mark-answer>
                 <mat-icon>check_circle</mat-icon>
                 {{ (comment.id === post.answerCommentId ? 'network.kinds.unmarkAnswer' : 'network.kinds.markAnswer') | translate }}
               </button>
             }
-            <button mat-menu-item type="button" (click)="pin(comment)" data-comment-pin>
+            <button mat-menu-item type="button" [disabled]="busyIds.has(comment.id)" (click)="pin(comment)" data-comment-pin>
               <mat-icon>push_pin</mat-icon>{{ (comment.pinned ? 'network.post.unpin' : 'network.post.pin') | translate }}
             </button>
           }
           @if (post.own) {
-            <button mat-menu-item type="button" (click)="hide(comment)" data-comment-hide>
+            <button mat-menu-item type="button" [disabled]="busyIds.has(comment.id)" (click)="hide(comment)" data-comment-hide>
               <mat-icon>{{ comment.hidden ? 'visibility' : 'visibility_off' }}</mat-icon>
               {{ (comment.hidden ? 'network.post.unhide' : 'network.post.hide') | translate }}
             </button>

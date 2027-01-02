@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -97,7 +98,11 @@ export class ProfileFollowRequestsComponent implements OnInit, OnChanges {
       return;
     }
     this.saving = true;
-    this.network.setPrivate(privateCard).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.membership?.version;
+    const req$ = version !== undefined
+      ? this.network.setPrivate(privateCard, version)
+      : this.network.setPrivate(privateCard);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: membership => {
         this.saving = false;
         if (!privateCard) {
@@ -106,9 +111,17 @@ export class ProfileFollowRequestsComponent implements OnInit, OnChanges {
         this.changed.emit(membership);
         this.notifications.success(privateCard ? 'profile.network.privateOn' : 'profile.network.privateOff');
       },
-      error: () => {
+      error: (error: unknown) => {
         this.saving = false;
-        this.notifications.error('profile.network.saveError');
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.network.membership().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: fresh => this.changed.emit(fresh),
+            error: () => undefined
+          });
+        } else {
+          this.notifications.error('profile.network.saveError');
+        }
       }
     });
   }

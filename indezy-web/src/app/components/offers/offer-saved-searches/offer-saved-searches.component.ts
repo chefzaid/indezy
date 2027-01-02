@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { catchError, filter, of, switchMap } from 'rxjs';
+import { Subscription, catchError, filter, of, switchMap } from 'rxjs';
 import { OfferQuery, SavedOfferSearch, SavedSearchEmailsUpdate } from '../../../models/offer.models';
 import { OfferService } from '../../../services/offer/offer.service';
 import { OfferAlertsService } from '../../../services/offer/offer-alerts.service';
@@ -50,13 +50,15 @@ export class OfferSavedSearchesComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   ngOnInit(): void {
     this.loadSearches(true);
   }
 
   private loadSearches(initial = false): void {
-    this.offerService.savedSearches()
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.offerService.savedSearches()
       .pipe(catchError(() => of([] as SavedOfferSearch[])), takeUntilDestroyed(this.destroyRef))
       .subscribe(searches => {
         this.searches = searches;

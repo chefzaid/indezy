@@ -56,9 +56,10 @@ export class NetworkMessagesService {
   }
 
   /** Accepts a message request, answering the conversation opened to both, or declines it. */
-  answerRequest(id: number, accepted: boolean): Observable<Conversation | null> {
+  answerRequest(id: number, accepted: boolean, version?: number): Observable<Conversation | null> {
     const url = `${this.API_URL}/conversations/${id}/request`;
-    return accepted ? this.http.put<Conversation>(url, null) : this.http.delete<void>(url).pipe(map(() => null));
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return accepted ? this.http.put<Conversation>(url, null, options) : this.http.delete<void>(url, options).pipe(map(() => null));
   }
 
   /** The reader's messages holding what was typed, the latest first. */
@@ -103,7 +104,7 @@ export class NetworkMessagesService {
     return this.http.put<MessagingSettings>(`${this.API_URL}/messages/settings`, settings);
   }
 
-  settings(id: number, settings: { muted?: boolean; archived?: boolean }): Observable<Conversation> {
+  settings(id: number, settings: { muted?: boolean; archived?: boolean; version?: number }): Observable<Conversation> {
     return this.http.put<Conversation>(`${this.API_URL}/conversations/${id}/settings`, settings);
   }
 

@@ -15,7 +15,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatMenuModule } from '@angular/material/menu';
-import { Subject, debounceTime, takeUntil } from 'rxjs';
+import { Subject, Subscription, debounceTime, takeUntil } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { SourceService } from '../../../services/source/source.service';
@@ -93,6 +93,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
   private readonly searchInput$ = new Subject<string>();
   private readonly route = inject(ActivatedRoute);
+  private loadSub?: Subscription;
 
   constructor(
     private readonly sourceService: SourceService,
@@ -276,10 +277,11 @@ export class SourceListComponent implements OnInit, OnDestroy {
   loadSources(): void {
     const user = this.authService.getUser();
     if (!user?.id) {return;}
+    this.loadSub?.unsubscribe();
     this.isLoading = true;
     this.loadFailed = false;
 
-    this.sourceService.getByFreelanceId(user.id)
+    this.loadSub = this.sourceService.getByFreelanceId(user.id)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (sources) => {

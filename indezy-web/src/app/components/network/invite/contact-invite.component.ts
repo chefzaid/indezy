@@ -110,7 +110,7 @@ export class ContactInviteComponent implements OnChanges {
         this.sending = true;
         this.changes.markForCheck();
         return this.invitations.invite(this.contactId);
-      }))
+      }), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: standing => {
           this.sending = false;
@@ -131,18 +131,27 @@ export class ContactInviteComponent implements OnChanges {
       return;
     }
     this.sending = true;
-    this.invitations.resend(invitationId).subscribe({
+    const version = this.standing?.invitationVersion;
+    const req$ = version !== undefined && version !== null
+      ? this.invitations.resend(invitationId, version)
+      : this.invitations.resend(invitationId);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.sending = false;
         if (this.standing) {
-          this.standing = { ...this.standing, invitedAt: updated.resentAt ?? updated.invitedAt };
+          this.standing = { ...this.standing, invitedAt: updated.resentAt ?? updated.invitedAt, invitationVersion: updated.version ?? this.standing.invitationVersion };
         }
         this.notifications.success('network.invite.resent');
         this.changes.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
         this.sending = false;
-        this.notifications.error(error.status === 429 ? 'network.invite.tooMany' : 'network.invite.error');
+        if (error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.ngOnChanges();
+        } else {
+          this.notifications.error(error.status === 429 ? 'network.invite.tooMany' : 'network.invite.error');
+        }
         this.changes.markForCheck();
       }
     });
@@ -156,13 +165,13 @@ export class ContactInviteComponent implements OnChanges {
       messageKey: 'network.invite.cancelConfirm',
       confirmKey: 'common.cancel',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed || this.sending) {
         return;
       }
       this.sending = true;
       this.changes.markForCheck();
-      this.invitations.cancel(invitationId).subscribe({
+      this.invitations.cancel(invitationId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.sending = false;
           this.standing = { standing: 'INVITABLE', invitedAt: null, handle: null, invitationId: null };

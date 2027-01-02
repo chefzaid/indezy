@@ -8,7 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, tap } from 'rxjs';
+import { Observable, Subscription, tap } from 'rxjs';
 
 import { MessagingSettings, NetworkMembership } from '../../../models';
 import { UserNotificationSettings, UserPreferences } from '../../../models/user-management.models';
@@ -45,6 +45,7 @@ export class ProfilePrivacyComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSubs: Subscription[] = [];
 
   /** Opens another tab of the profile, where a setting is changed. */
   @Output() readonly open = new EventEmitter<ProfileTab>();
@@ -67,28 +68,30 @@ export class ProfilePrivacyComponent implements OnInit {
   }
 
   load(): void {
+    this.loadSubs.forEach(sub => sub.unsubscribe());
+    this.loadSubs = [];
     this.loadFailed = false;
-    this.users.getNotificationSettings().subscribe({
+    this.loadSubs.push(this.users.getNotificationSettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: settings => this.show(() => this.emails = settings),
       error: () => this.show(() => this.loadFailed = true)
-    });
-    this.users.getUserPreferences().subscribe({
+    }));
+    this.loadSubs.push(this.users.getUserPreferences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: preferences => this.show(() => this.preferences = preferences),
       error: () => this.show(() => this.loadFailed = true)
-    });
+    }));
     if (!this.networkOn) {
       return;
     }
-    this.network.membership().subscribe({
+    this.loadSubs.push(this.network.membership().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: membership => {
         this.show(() => this.membership = membership);
         if (membership.joined) {
-          this.messages.messaging().subscribe({ next: settings => this.show(() => this.messaging = settings), error: () => this.show(() => this.loadFailed = true) });
-          this.network.pageViews(true).subscribe({ next: views => this.show(() => this.privateViewing = views.privateViewing), error: () => this.show(() => this.loadFailed = true) });
+          this.loadSubs.push(this.messages.messaging().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: settings => this.show(() => this.messaging = settings), error: () => this.show(() => this.loadFailed = true) }));
+          this.loadSubs.push(this.network.pageViews(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: views => this.show(() => this.privateViewing = views.privateViewing), error: () => this.show(() => this.loadFailed = true) }));
         }
       },
       error: () => this.show(() => this.loadFailed = true)
-    });
+    }));
   }
 
   /** Whether a switch is on, as last saved. */
@@ -159,7 +162,9 @@ export class ProfilePrivacyComponent implements OnInit {
       case 'esnSuggestions':
         return this.network.setEsnSuggestions(on).pipe(tap(membership => this.membership = membership));
       case 'privateCard':
-        return this.network.setPrivate(on).pipe(tap(membership => this.membership = membership));
+        return (this.membership?.version !== undefined
+          ? this.network.setPrivate(on, this.membership.version)
+          : this.network.setPrivate(on)).pipe(tap(membership => this.membership = membership));
       case 'privateViewing':
         return this.network.setPrivateViewing(on).pipe(tap(views => this.privateViewing = views.privateViewing));
       case 'requests':

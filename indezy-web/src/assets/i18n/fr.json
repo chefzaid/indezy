@@ -5877,6 +5877,7 @@
         "received": "{{name}} ne fait pas partie de vos relations et vous écrit : acceptez pour lui répondre. Refuser masque la conversation, sans le lui dire.",
         "accept": "Accepter",
         "decline": "Refuser",
+        "declineConfirm": "Refuser cette demande de message ? La conversation sera masquée sans en avertir l'expéditeur.",
         "declined": "Demande refusée.",
         "none": "Aucune demande de message en attente."
       },

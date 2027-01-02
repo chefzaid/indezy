@@ -78,9 +78,10 @@ export class NetworkCommunitiesService {
   }
 
   /** Pins a post at the top of the community feed, or unpins when postId is null. */
-  pinPost(slug: string, postId: number | null): Observable<CommunityPage> {
+  pinPost(slug: string, postId: number | null, version?: number): Observable<CommunityPage> {
     const path = `${this.url}/${encodeURIComponent(slug)}/pin`;
-    return postId === null ? this.http.delete<CommunityPage>(path) : this.http.put<CommunityPage>(path, null, { params: { postId } });
+    const options = version !== undefined ? { params: new HttpParams().set('version', version) } : {};
+    return postId === null ? this.http.delete<CommunityPage>(path, options) : this.http.put<CommunityPage>(`${path}/${postId}`, null, options);
   }
 
   removePost(slug: string, postId: number): Observable<void> {
@@ -105,8 +106,9 @@ export class NetworkCommunitiesService {
     return this.http.delete<void>(`${this.url}/${encodeURIComponent(slug)}/banned/${encodeURIComponent(handle)}`);
   }
 
-  setModerator(slug: string, handle: string, moderator: boolean): Observable<CommunityMember[]> {
+  setModerator(slug: string, handle: string, moderator: boolean, version?: number): Observable<CommunityMember[]> {
     const path = `${this.url}/${encodeURIComponent(slug)}/moderators/${encodeURIComponent(handle)}`;
-    return moderator ? this.http.put<CommunityMember[]>(path, null) : this.http.delete<CommunityMember[]>(path);
+    const options = version !== undefined ? { params: new HttpParams().set('version', version) } : {};
+    return moderator ? this.http.put<CommunityMember[]>(path, null, options) : this.http.delete<CommunityMember[]>(path, options);
   }
 }

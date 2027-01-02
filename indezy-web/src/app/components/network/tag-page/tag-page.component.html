@@ -38,7 +38,7 @@
           }
         </ul>
         @if (page.posts.more) {
-          <button mat-stroked-button type="button" class="more" (click)="more()" data-tag-more>{{ 'network.feed.more' | translate }}</button>
+          <button mat-stroked-button type="button" class="more" [disabled]="loadingMore" (click)="more()" data-tag-more>{{ 'network.feed.more' | translate }}</button>
         }
       </section>
 

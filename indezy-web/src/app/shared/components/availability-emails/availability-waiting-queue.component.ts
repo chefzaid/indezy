@@ -121,6 +121,7 @@ export class AvailabilityWaitingQueueComponent {
         return;
       }
       this.cancellingAll = true;
+      this.changes.markForCheck();
       this.contacts.cancelScheduledEmailsBulk().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.cancellingAll = false;

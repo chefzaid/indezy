@@ -10,7 +10,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
-import { Subject, takeUntil, debounceTime } from 'rxjs';
+import { Subject, Subscription, takeUntil, debounceTime } from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
 import { ClientService } from '../../../services/client/client.service';
 import { ClientDto } from '../../../models';
@@ -109,6 +109,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
 
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroy$ = new Subject<void>();
+  private loadSub?: Subscription;
   private initializedFromRoute = false;
 
   constructor(
@@ -139,9 +140,10 @@ export class ClientListComponent implements OnInit, OnDestroy {
   }
 
   loadClients(): void {
+    this.loadSub?.unsubscribe();
     this.isLoading = true;
     this.loadFailed = false;
-    this.clientService.getForCurrentFreelance()
+    this.loadSub = this.clientService.getForCurrentFreelance()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (clients) => {

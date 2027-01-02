@@ -415,5 +415,13 @@ describe('ProfileNetworkComponent', () => {
     component.load();
     expect(component.sentInvitations as SentInvitation[] | null).toEqual([]);
     expect(component.aboutForm.controls.about.value).toBe('');
+
+    const inv = { id: 77, contactId: 1, contactName: 'Ana', companyName: null, invitedAt: '2026-01-01', resentAt: null, joinedAt: null, declined: false, canResend: true, version: 3 };
+    invitationsApi.resend.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    invitationsApi.list.and.returnValue(of([{ ...inv, version: 4 }]));
+    component.resendInvitation(inv);
+    expect(invitationsApi.resend).toHaveBeenCalledWith(77, 3);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect((component.sentInvitations as SentInvitation[] | null)?.[0]?.version).toBe(4);
   });
 });

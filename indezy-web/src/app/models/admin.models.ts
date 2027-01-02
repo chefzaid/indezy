@@ -49,6 +49,7 @@ export interface AdminAccountPage {
 export interface FeatureState {
   flag: FeatureFlag;
   enabled: boolean;
+  version?: number;
 }
 
 export interface SanctionedMember {

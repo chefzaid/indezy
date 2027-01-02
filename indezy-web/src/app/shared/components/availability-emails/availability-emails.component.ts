@@ -243,7 +243,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   selectNone(): void { this.chosen.clear(); this.changes.markForCheck(); }
   cancelAllWaiting(): void { this.waitingQueue.cancelAllWaiting(); }
 
-  private readonly cancellingCampaigns = new Set<number>();
+  readonly cancellingCampaigns = new Set<number>();
 
   cancelCampaignWaiting(campaign: ProspectionCampaign): void {
     confirmAndCancelCampaignWaiting(

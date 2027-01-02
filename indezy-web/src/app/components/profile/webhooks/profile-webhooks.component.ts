@@ -15,7 +15,7 @@ import { CreatedWebhook, WEBHOOK_EVENTS, Webhook, WebhookDelivery, WebhookEvent 
 import { NotificationService } from '../../../services/notification/notification.service';
 import { WebhookService } from '../../../services/webhook/webhook.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { CopyService } from '../../../shared/services/copy.service';
 import { countKey } from '../../../shared/utils/count-key';
 
@@ -43,6 +43,7 @@ export class ProfileWebhooksComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   readonly form = inject(FormBuilder).nonNullable.group({
     url: ['', [Validators.required, Validators.maxLength(500), Validators.pattern(/^\s*https:\/\/\S+\s*$/i)]]
@@ -73,7 +74,8 @@ export class ProfileWebhooksComponent implements OnInit {
   }
 
   private loadList(): void {
-    this.webhooks.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.webhooks.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => this.list = list,
       error: () => this.notifications.error('profile.webhooks.loadError')
     });

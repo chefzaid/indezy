@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, OnDestroy, OnInit, SimpleChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -39,6 +40,7 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
   @Input({ required: true }) projectId!: number;
 
   private readonly cvProfileService = inject(CvProfileService, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly accepted = ACCEPTED;
   attachments: ProjectAttachment[] = [];
@@ -63,7 +65,7 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
   ngOnInit(): void {
     this.initialized = true;
     this.load();
-    this.cvProfileService?.list?.(true)?.pipe(catchError(() => of([] as CvProfile[]))).subscribe(list => {
+    this.cvProfileService?.list?.(true)?.pipe(catchError(() => of([] as CvProfile[])), takeUntilDestroyed(this.destroyRef)).subscribe(list => {
       this.cvProfiles = list.filter(p => !p.archived);
     });
   }
@@ -127,7 +129,7 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
     const upload$ = this.selectedCvProfileId !== null
       ? this.attachmentService.upload(this.projectId, file, this.selectedCvProfileId)
       : this.attachmentService.upload(this.projectId, file);
-    upload$.subscribe({
+    upload$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: attachment => {
         this.uploading = false;
         this.selectedCvProfileId = null;
@@ -165,7 +167,7 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
     const req$ = attachment.version !== undefined
       ? this.attachmentService.rename(attachment.id, next, attachment.version)
       : this.attachmentService.rename(attachment.id, next);
-    req$.subscribe({
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.renaming = false;
         this.attachments = this.attachments.map(item => item.id === updated.id ? updated : item);
@@ -187,7 +189,7 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
 
   /** Shows a PDF or an image in the page, downloads anything else. */
   open(attachment: ProjectAttachment): void {
-    this.attachmentService.content(attachment.id).subscribe({
+    this.attachmentService.content(attachment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => {
         if (attachment.inline) {
           this.dialog.open(AttachmentPreviewDialogComponent, {
@@ -202,7 +204,7 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
   }
 
   download(attachment: ProjectAttachment): void {
-    this.attachmentService.content(attachment.id).subscribe({
+    this.attachmentService.content(attachment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, attachment.fileName),
       error: () => this.notificationService.error('projects.attachments.openError')
     });
@@ -216,12 +218,12 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
     }
     this.confirmDialog.confirm({
       messageKey: 'projects.attachments.deleteConfirm', messageParams: { name: attachment.fileName }, danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed || this.deletingAttachmentIds.has(attachment.id)) {
         return;
       }
       this.deletingAttachmentIds.add(attachment.id);
-      this.attachmentService.delete(attachment.id).subscribe({
+      this.attachmentService.delete(attachment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.deletingAttachmentIds.delete(attachment.id);
           this.attachments = this.attachments.filter(item => item.id !== attachment.id);

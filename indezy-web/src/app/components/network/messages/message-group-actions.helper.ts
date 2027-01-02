@@ -162,9 +162,29 @@ export class MessageGroupActionsHelper {
     if (this.host.answering) {
       return;
     }
+    if (!accepted) {
+      this.host.confirm.confirm({
+        messageKey: 'network.messages.request.declineConfirm',
+        confirmKey: 'network.messages.request.decline',
+        danger: true
+      }).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe(confirmed => {
+        if (confirmed && !this.host.answering) {
+          this.submitAnswerRequest(false);
+        }
+      });
+      return;
+    }
+    this.submitAnswerRequest(true);
+  }
+
+  private submitAnswerRequest(accepted: boolean): void {
     const id = this.host.conversationId;
+    const version = this.host.conversation?.version;
     this.host.answering = true;
-    this.host.api.answerRequest(id, accepted).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+    const req$ = version !== undefined
+      ? this.host.api.answerRequest(id, accepted, version)
+      : this.host.api.answerRequest(id, accepted);
+    req$.pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
       next: conversation => {
         this.host.answering = false;
         this.host.notices.refreshMessages();
@@ -180,9 +200,16 @@ export class MessageGroupActionsHelper {
         }
         this.host.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.host.answering = false;
-        this.host.notifications.error('network.messages.changeError');
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.host.notifications.error('errors.recordChangedMeanwhile');
+          if (id === this.host.conversationId) {
+            this.host.load(false);
+          }
+        } else {
+          this.host.notifications.error('network.messages.changeError');
+        }
         this.host.changes.markForCheck();
       }
     });

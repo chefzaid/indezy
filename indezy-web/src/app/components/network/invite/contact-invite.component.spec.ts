@@ -116,6 +116,17 @@ describe('ContactInviteComponent', () => {
     create(of(standing('INVITABLE')), false);
     expect(invitations.standing).not.toHaveBeenCalled();
   });
+
+  it('forwards invitationVersion on resend and reloads on 409', () => {
+    const fixture = create(of(standing('INVITED', { invitationId: 55, invitationVersion: 2 })));
+    const component = fixture.componentInstance;
+    invitations.resend.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    invitations.standing.and.returnValue(of(standing('INVITED', { invitationId: 55, invitationVersion: 3 })));
+    component.resend(55);
+    expect(invitations.resend).toHaveBeenCalledWith(55, 2);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(component.standing?.invitationVersion).toBe(3);
+  });
 });
 
 describe('NetworkInvitationsService', () => {

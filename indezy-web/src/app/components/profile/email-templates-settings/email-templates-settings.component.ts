@@ -10,6 +10,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { EmailTemplate } from '../../../models';
 import { EmailTemplateService } from '../../../services/email-template/email-template.service';
@@ -68,6 +69,7 @@ export class EmailTemplatesSettingsComponent implements OnInit {
 
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   constructor(
     fb: FormBuilder,
@@ -88,9 +90,10 @@ export class EmailTemplatesSettingsComponent implements OnInit {
   }
 
   loadTemplates(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadFailed = false;
-    this.templateService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub = this.templateService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: templates => {
         this.loading = false;
         this.loadFailed = false;

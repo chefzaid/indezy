@@ -19,8 +19,10 @@ export interface Conversation {
   seenAt?: string | null;
   /** Between two members, whether the other has the app open now, while both show it. */
   online?: boolean;
-  /** Optimistic-locking version. */
+  /** Optimistic-locking version on NetworkConversation. */
   version?: number;
+  /** Optimistic-locking version on the current reader's NetworkConversationMember row. */
+  memberVersion?: number;
 }
 
 /** Whether the member shows and sees read receipts and who is typing, both ways. */
@@ -31,6 +33,7 @@ export interface MessagingSettings {
   presence: boolean;
   /** Whether members neither following the other may write to the member, as a request they answer. */
   requests?: boolean;
+  version?: number;
 }
 
 /**

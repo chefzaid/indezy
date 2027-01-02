@@ -168,12 +168,22 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       }
       this.updatingPreview = true;
       this.cardChanges.markForCheck();
-      this.network.dismissPreview(this.post.id).pipe(
+      const req$ = this.post.version !== undefined
+        ? this.network.dismissPreview(this.post.id, this.post.version)
+        : this.network.dismissPreview(this.post.id);
+      req$.pipe(
         finalize(() => { this.updatingPreview = false; this.cardChanges.markForCheck(); }),
         takeUntilDestroyed(this.destroyRef)
       ).subscribe({
         next: post => this.post = post,
-        error: () => this.notifications.error('network.post.editError')
+        error: (error: HttpErrorResponse) => {
+          if (error?.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.refreshPost(true);
+          } else {
+            this.notifications.error('network.post.editError');
+          }
+        }
       });
     });
   }
@@ -482,7 +492,14 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
         this.notifications.success(pin ? 'network.post.pinnedDone' : 'network.post.unpinnedDone');
         this.cardChanges.markForCheck();
       },
-      error: () => this.notifications.error('network.post.pinError')
+      error: (error: HttpErrorResponse) => {
+        if (error?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.refreshPost(true);
+        } else {
+          this.notifications.error('network.post.pinError');
+        }
+      }
     });
   }
 

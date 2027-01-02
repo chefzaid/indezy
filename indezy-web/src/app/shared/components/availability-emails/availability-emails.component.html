@@ -85,7 +85,7 @@
       }
     </ul>
     @if (recipients.length > cap && !showAll) {
-      <button mat-button type="button" (click)="showAll = true" data-availability-emails-show-all>
+      <button mat-button type="button" (click)="showAll = true" [attr.aria-expanded]="showAll" data-availability-emails-show-all>
         {{ 'availabilityEmails.showAll' | translate:{ count: recipients.length } }}
       </button>
     }
@@ -214,7 +214,7 @@
             }
           </span>
           @if (campaign.waiting) {
-            <button mat-button color="warn" type="button" (click)="cancelCampaignWaiting(campaign)" [attr.data-campaign-cancel-waiting]="campaign.id">
+            <button mat-button color="warn" type="button" [disabled]="cancellingCampaigns.has(campaign.id)" (click)="cancelCampaignWaiting(campaign)" [attr.data-campaign-cancel-waiting]="campaign.id">
               <mat-icon>cancel_schedule_send</mat-icon>{{ 'availabilityEmails.cancelCampaignWaiting' | translate }}
             </button>
           }

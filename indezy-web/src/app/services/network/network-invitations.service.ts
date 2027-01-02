@@ -32,8 +32,9 @@ export class NetworkInvitationsService {
   }
 
   /** Re-sends an unjoined invitation. */
-  resend(id: number): Observable<SentInvitation> {
-    return this.http.post<SentInvitation>(`${this.url}/${id}/resend`, null);
+  resend(id: number, version?: number): Observable<SentInvitation> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<SentInvitation>(`${this.url}/${id}/resend`, null, options);
   }
 
   /** Cancels an unjoined invitation. */

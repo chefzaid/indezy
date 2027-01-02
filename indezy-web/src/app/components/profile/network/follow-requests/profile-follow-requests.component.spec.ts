@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -126,5 +127,21 @@ describe('ProfileFollowRequestsComponent', () => {
   it('shows no request when they cannot be read', () => {
     const fixture = create(throwError(() => new Error('down')));
     expect(fixture.componentInstance.requests).toEqual([]);
+  });
+
+  it('forwards membership version on setPrivate and reloads on 409', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    network.membership = jasmine.createSpy('membership').and.returnValue(of({ ...membership, version: 4 }));
+    component.membership = { ...membership, version: 3 };
+    network.setPrivate.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    const changed = jasmine.createSpy('changed');
+    component.changed.subscribe(changed);
+
+    component.setPrivate(false);
+
+    expect(network.setPrivate).toHaveBeenCalledWith(false, 3);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(changed).toHaveBeenCalledWith(jasmine.objectContaining({ version: 4 }));
   });
 });

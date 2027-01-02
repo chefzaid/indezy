@@ -9,7 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, catchError, of, takeUntil } from 'rxjs';
+import { Subject, Subscription, catchError, of, takeUntil } from 'rxjs';
 import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
 
 
@@ -42,6 +42,8 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
   private readonly copier = inject(CopyService);
   private readonly injector = inject(Injector);
   private readonly destroy$ = new Subject<void>();
+  private settingsSub?: Subscription;
+  private cvProfilesSub?: Subscription;
 
   /** Sentinel value in the CV dropdown indicating the uploaded Kept CV file. */
   readonly keptCvSentinel = -1;
@@ -88,7 +90,8 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
   }
 
   private loadSettings(): void {
-    this.profiles.settings().pipe(takeUntil(this.destroy$)).subscribe({
+    this.settingsSub?.unsubscribe();
+    this.settingsSub = this.profiles.settings().pipe(takeUntil(this.destroy$)).subscribe({
       next: settings => {
         this.unread = false;
         this.savedSlug = settings.slug;
@@ -111,7 +114,8 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
   }
 
   private loadCvProfiles(): void {
-    this.cvProfiles.list().pipe(catchError(() => of([] as CvProfile[])), takeUntil(this.destroy$)).subscribe(cvs => {
+    this.cvProfilesSub?.unsubscribe();
+    this.cvProfilesSub = this.cvProfiles.list().pipe(catchError(() => of([] as CvProfile[])), takeUntil(this.destroy$)).subscribe(cvs => {
       this.availableCvs = cvs.filter(cv => !cv.archived);
       const selected = this.form.controls.cvProfileId.value;
       if (selected !== null && selected !== this.keptCvSentinel && !this.availableCvs.some(cv => cv.id === selected)) {

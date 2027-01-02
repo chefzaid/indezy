@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -60,7 +61,10 @@ export class AdminFeaturesComponent implements OnInit, OnDestroy {
   /** Saves the new state, then reads this account's capabilities again so its menu follows. */
   changed(feature: FeatureState, change: MatSlideToggleChange): void {
     this.saving.add(feature.flag);
-    this.admin.setFeature(feature.flag, change.checked).pipe(
+    const req$ = feature.version !== undefined
+      ? this.admin.setFeature(feature.flag, change.checked, feature.version)
+      : this.admin.setFeature(feature.flag, change.checked);
+    req$.pipe(
       switchMap(features => {
         this.features = features;
         return this.capabilities.refresh();
@@ -69,9 +73,14 @@ export class AdminFeaturesComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe({
       next: () => this.notifications.success(change.checked ? 'admin.featureOn' : 'admin.featureOff'),
-      error: () => {
+      error: (error: unknown) => {
         change.source.checked = feature.enabled;
-        this.notifications.error('admin.saveError');
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notifications.error('admin.saveError');
+        }
       }
     });
   }

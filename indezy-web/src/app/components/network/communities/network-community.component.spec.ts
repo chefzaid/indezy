@@ -277,10 +277,19 @@ describe('NetworkCommunityComponent', () => {
     expect(communities.pinPost).toHaveBeenCalledWith('kafka', null);
     expect(notifications.success).toHaveBeenCalledWith('network.communities.unpinned');
 
-    // Pin error
+    // Pin error + 409 conflict reload + setModerator version & 409 reload
     communities.pinPost.and.returnValue(throwError(() => new Error('down')));
     component.togglePin(target);
     expect(notifications.error).toHaveBeenCalledWith('network.communities.saveError');
+    component.page = { ...page({}, true), community: { ...page({}, true).community, version: 5 } };
+    communities.pinPost.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.togglePin(target);
+    expect(communities.pinPost).toHaveBeenCalledWith('kafka', 1, 5);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    communities.setModerator.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    communities.members.and.returnValue(of([]));
+    component.toggleModerator({ card: card('bob_x'), moderator: false, version: 4 });
+    expect(communities.setModerator).toHaveBeenCalledWith('kafka', 'bob_x', true, 4);
 
     // Removing the pinned post clears pinnedPostId
     component.page = { ...page({}, true), pinnedPostId: 1 };

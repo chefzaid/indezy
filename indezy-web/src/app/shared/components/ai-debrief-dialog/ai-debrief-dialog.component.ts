@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -183,6 +184,7 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly dictation = inject(DictationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly max = DEBRIEF_MAX;
   readonly icons: Record<AiDebrief['outcome'], string> = { NEXT_ROUND: 'event_upcoming', OFFER: 'handshake', REJECTED: 'block', WAITING: 'hourglass_empty' };
@@ -211,7 +213,7 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.steps.getByProjectIdOrderByDate?.(this.data.projectId)?.pipe(catchError(() => of([]))).subscribe(list => {
+    this.steps.getByProjectIdOrderByDate?.(this.data.projectId)?.pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef)).subscribe(list => {
       const candidates = list.filter(s => s.id && (s.status === StepStatus.PLANNED || s.status === StepStatus.WAITING_FEEDBACK));
       this.finishableStep = candidates.at(-1) ?? null;
       this.changes.markForCheck();
@@ -263,7 +265,8 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
     this.dictation.stop();
     this.reading = true;
     this.errorKey = null;
-    this.ai.debrief(this.data.projectId, this.notes.value.trim(), documentLanguage(this.translate)).subscribe({
+    this.ai.debrief(this.data.projectId, this.notes.value.trim(), documentLanguage(this.translate))
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: debrief => {
         this.reading = false;
         this.debrief = debrief;
@@ -302,7 +305,7 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
     const request$ = this.data.project?.version !== undefined
       ? this.projects.updateStatus(this.data.projectId, status, refusal, this.data.project.version)
       : this.projects.updateStatus(this.data.projectId, status, refusal);
-    request$.subscribe({
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.moving = false;
         this.moved = true;
@@ -325,7 +328,7 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
       return;
     }
     this.updatingStep = true;
-    this.steps.updateStatus(step.id, status, step.version).subscribe({
+    this.steps.updateStatus(step.id, status, step.version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.updatingStep = false;
         this.stepUpdated = true;
@@ -356,7 +359,7 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
     const payload = checklist.length
       ? { projectId: this.data.projectId, title: round, status: StepStatus.TO_PLAN, checklist }
       : { projectId: this.data.projectId, title: round, status: StepStatus.TO_PLAN };
-    this.steps.create(payload).subscribe({
+    this.steps.create(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.adding = false;
         this.roundAdded = true;
@@ -399,7 +402,7 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
       ...(debrief.nextSteps.length ? [`### ${t('nextSteps')}`, debrief.nextSteps.map(step => `- [ ] ${step}`).join('\n')] : []),
       ...(debrief.thankYouBody ? [`### ${t('thankYou')}`, `**${debrief.thankYouSubject}**`, debrief.thankYouBody] : [])].join('\n\n');
     this.keeping = true;
-    this.projects.addProjectNote(this.data.projectId, note).subscribe({
+    this.projects.addProjectNote(this.data.projectId, note).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.keeping = false;
         this.notifications.success('ai.debrief.kept');

@@ -185,7 +185,7 @@
           @for (member of restrictions[kind]; track member.handle) {
             <li>
               <a [routerLink]="['/m', member.handle]">{{ member.firstName }} {{ member.lastName }} <span class="handle">&#64;{{ member.handle }}</span></a>
-              <button mat-button type="button" (click)="lift(kind, member)" [attr.data-lift]="kind + ':' + member.handle">
+              <button mat-button type="button" (click)="lift(kind, member)" [disabled]="liftingRestrictions.has(kind + ':' + member.handle)" [attr.data-lift]="kind + ':' + member.handle">
                 {{ (kind === 'muted' ? 'network.page.unmute' : 'network.page.unblock') | translate }}
               </button>
             </li>

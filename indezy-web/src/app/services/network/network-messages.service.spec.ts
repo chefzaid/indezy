@@ -93,6 +93,14 @@ describe('NetworkMessagesService', () => {
     expect(decline.request.method).toBe('DELETE');
     decline.flush(null);
     expect(declined).toBeNull();
+    service.answerRequest(4, true, 7).subscribe();
+    const acceptV = http.expectOne(call => call.url.endsWith('/network/conversations/4/request'));
+    expect(acceptV.request.params.get('version')).toBe('7');
+    acceptV.flush({ id: 4 });
+    service.answerRequest(4, false, 8).subscribe();
+    const declineV = http.expectOne(call => call.url.endsWith('/network/conversations/4/request'));
+    expect(declineV.request.params.get('version')).toBe('8');
+    declineV.flush(null);
 
     service.search('Kafka').subscribe();
     expect(http.expectOne(call => call.url.endsWith('/network/conversations/search')).request.params.get('q')).toBe('Kafka');

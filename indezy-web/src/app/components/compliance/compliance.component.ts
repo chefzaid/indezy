@@ -94,11 +94,11 @@ export class ComplianceComponent implements OnInit {
 
   /** Stores a new document; not stored, the dialog opens again with what was written (and the file, unless it was refused). */
   add(written?: ComplianceDocumentDialogResult): void {
-    this.openDocument({ written }).subscribe(result => {
+    this.openDocument({ written }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
       if (!result?.file) {
         return;
       }
-      this.compliance.upload(result.file, result.details).subscribe({
+      this.compliance.upload(result.file, result.details).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: document => {
           this.documents = this.sorted([...this.documents, document]);
           this.notifications.success('compliance.added');
@@ -114,12 +114,12 @@ export class ComplianceComponent implements OnInit {
   }
 
   edit(document: ComplianceDocument, written?: ComplianceDocumentDialogResult): void {
-    this.openDocument({ document, written }).subscribe(result => {
+    this.openDocument({ document, written }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
       if (!result) {
         return;
       }
       const details = document.version !== undefined ? { ...result.details, version: document.version } : result.details;
-      this.compliance.update(document.id, details).subscribe({
+      this.compliance.update(document.id, details).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: saved => {
           this.documents = this.sorted(this.documents.map(item => item.id === saved.id ? saved : item));
           this.notifications.success('compliance.saved');
@@ -127,6 +127,7 @@ export class ComplianceComponent implements OnInit {
         error: (error: HttpErrorResponse) => {
           if (error.status === 409) {
             this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .pipe(takeUntilDestroyed(this.destroyRef))
               .subscribe(() => this.load());
             return;
           }
@@ -138,7 +139,7 @@ export class ComplianceComponent implements OnInit {
   }
 
   download(document: ComplianceDocument): void {
-    this.compliance.content(document.id).subscribe({
+    this.compliance.content(document.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, document.fileName),
       error: () => this.notifications.error('compliance.downloadError')
     });
@@ -156,14 +157,14 @@ export class ComplianceComponent implements OnInit {
     if (this.replacingIds.has(document.id)) {
       return;
     }
-    this.openDocument({ document, replaceFile: true }).subscribe(result => {
+    this.openDocument({ document, replaceFile: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
       if (!result?.file) {
         return;
       }
       this.replacingIds.add(document.id);
       this.compliance.replaceFile(
         document.id, result.file, document.version, result.details.issuedOn, result.details.expiresOn
-      ).subscribe({
+      ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: saved => {
           this.replacingIds.delete(document.id);
           this.documents = this.sorted(this.documents.map(item => item.id === saved.id ? saved : item));
@@ -173,6 +174,7 @@ export class ComplianceComponent implements OnInit {
           this.replacingIds.delete(document.id);
           if (error.status === 409) {
             this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .pipe(takeUntilDestroyed(this.destroyRef))
               .subscribe(() => this.load());
             return;
           }

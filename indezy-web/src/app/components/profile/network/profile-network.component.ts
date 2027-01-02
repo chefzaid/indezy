@@ -12,7 +12,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, finalize, switchMap, takeUntil } from 'rxjs';
+import { EMPTY, Subject, Subscription, catchError, debounceTime, distinctUntilChanged, filter, finalize, switchMap, takeUntil } from 'rxjs';
 import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
 
 
@@ -71,6 +71,7 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroy$ = new Subject<void>();
+  private loadSub?: Subscription;
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly fieldNames = CARD_FIELDS;
@@ -214,9 +215,10 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
   }
 
   load(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadFailed = false;
-    this.network.membership().pipe(takeUntil(this.destroy$)).subscribe({
+    this.loadSub = this.network.membership().pipe(takeUntil(this.destroy$)).subscribe({
       next: membership => {
         this.loading = false;
         this.loadFailed = false;
@@ -308,7 +310,7 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       });
   }
 
-  private readonly liftingRestrictions = new Set<string>();
+  readonly liftingRestrictions = new Set<string>();
 
   /** Stops muting or blocking a member listed here. */
   lift(kind: 'muted' | 'blocked', member: MemberCard): void {
@@ -415,7 +417,10 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       return;
     }
     this.busyInvitations.add(inv.id);
-    this.invitationsApi.resend(inv.id).pipe(finalize(() => {
+    const req$ = inv.version !== undefined
+      ? this.invitationsApi.resend(inv.id, inv.version)
+      : this.invitationsApi.resend(inv.id);
+    req$.pipe(finalize(() => {
       this.busyInvitations.delete(inv.id);
       this.changes.markForCheck();
     }), takeUntil(this.destroy$)).subscribe({
@@ -423,8 +428,20 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
         this.sentInvitations = (this.sentInvitations ?? []).map(item => item.id === inv.id ? updated : item);
         this.notifications.success('network.invite.resent');
       },
-      error: (error: HttpErrorResponse) =>
-        this.notifications.error(error.status === 429 ? 'network.invite.tooMany' : 'network.invite.error')
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.invitationsApi.list()?.pipe(takeUntil(this.destroy$)).subscribe({
+            next: list => {
+              this.sentInvitations = list;
+              this.changes.markForCheck();
+            },
+            error: () => undefined
+          });
+          return;
+        }
+        this.notifications.error(error.status === 429 ? 'network.invite.tooMany' : 'network.invite.error');
+      }
     });
   }
 

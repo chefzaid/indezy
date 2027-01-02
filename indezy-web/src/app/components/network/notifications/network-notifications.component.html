@@ -29,7 +29,7 @@
   <div class="main">
   <app-page-header icon="notifications" [title]="'network.notices.title' | translate" [subtitle]="'network.notices.subtitle' | translate">
     @if (anyUnread) {
-      <button mat-stroked-button type="button" class="mark-all" (click)="markAllRead()" data-notices-mark-all>
+      <button mat-stroked-button type="button" class="mark-all" [disabled]="markingAllRead" (click)="markAllRead()" data-notices-mark-all>
         <mat-icon>done_all</mat-icon>{{ 'network.notices.markAllRead' | translate }}
       </button>
     }

@@ -584,7 +584,7 @@ test.describe('Pass 17 extended end-to-end flows', () => {
         }
       })
     );
-    await page.route('**/api/network/conversations/700/request', route => {
+    await page.route('**/api/network/conversations/700/request*', route => {
       if (route.request().method() === 'DELETE') {
         declinedRequest = true;
         return route.fulfill({ status: 204 });
@@ -638,6 +638,7 @@ test.describe('Pass 17 extended end-to-end flows', () => {
     await page.locator('[data-conversation="700"]').click();
     await expect(page.locator('[data-thread-request]')).toBeVisible();
     await page.locator('[data-request-decline]').click();
+    await page.locator('mat-dialog-container mat-dialog-actions button').last().click();
     await expect.poll(() => declinedRequest).toBe(true);
 
     // Switch back to inbox and share a feed offer card

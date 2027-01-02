@@ -136,7 +136,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         this.viewMode = requested;
       }
     });
-    this.users.getUserPreferences().subscribe({
+    this.users.getUserPreferences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: preferences => {
         this.preferences = preferences;
         this.widgets = preferences.dashboardWidgets?.length ? preferences.dashboardWidgets : USUAL_LAYOUT;
@@ -201,7 +201,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (!forceProjects && this.loadedProjectsForUserId === freelanceId) {
       this.updateRecentProjects();
     } else {
-      this.projectService.getByFreelanceId(freelanceId).subscribe({
+      this.projectService.getByFreelanceId(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (projects) => {
           this.loadedProjectsForUserId = freelanceId;
           this.allProjects = projects;

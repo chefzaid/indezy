@@ -202,8 +202,12 @@ export function updateContactSuggestions(ctx: NetworkApiContext, on: boolean): O
   return ctx.http.put<NetworkMembership>(`${ctx.apiUrl}/membership/contact-suggestions`, null, { params: new HttpParams().set('on', on) });
 }
 
-export function updatePrivateCard(ctx: NetworkApiContext, privateCard: boolean): Observable<NetworkMembership> {
-  return ctx.http.put<NetworkMembership>(`${ctx.apiUrl}/membership/private`, null, { params: new HttpParams().set('private', privateCard) });
+export function updatePrivateCard(ctx: NetworkApiContext, privateCard: boolean, version?: number): Observable<NetworkMembership> {
+  let params = new HttpParams().set('private', privateCard);
+  if (version !== undefined) {
+    params = params.set('version', version);
+  }
+  return ctx.http.put<NetworkMembership>(`${ctx.apiUrl}/membership/private`, null, { params });
 }
 
 export function fetchFollowRequests(ctx: NetworkApiContext, silent: boolean): Observable<MemberCard[]> {

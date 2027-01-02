@@ -168,7 +168,9 @@ export class MessageComposerHelper {
 
   setSettings(settings: { muted?: boolean; archived?: boolean }): void {
     const id = this.host.conversationId;
-    this.host.api.settings(id, settings).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+    const memberVersion = this.host.conversation?.memberVersion;
+    const payload = memberVersion !== undefined ? { ...settings, version: memberVersion } : settings;
+    this.host.api.settings(id, payload).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
       next: conversation => {
         if (id === this.host.conversationId) {
           this.host.conversation = conversation;
@@ -176,7 +178,16 @@ export class MessageComposerHelper {
         this.host.changed.emit(conversation);
         this.host.notices.refreshMessages();
       },
-      error: () => this.host.notifications.error('network.messages.changeError')
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.host.notifications.error('errors.recordChangedMeanwhile');
+          if (id === this.host.conversationId) {
+            this.host.load(false);
+          }
+          return;
+        }
+        this.host.notifications.error('network.messages.changeError');
+      }
     });
   }
 }

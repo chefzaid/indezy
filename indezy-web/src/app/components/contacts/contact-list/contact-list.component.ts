@@ -15,7 +15,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Subject, Subscription, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { ContactService } from '../../../services/contact/contact.service';
@@ -93,6 +93,8 @@ export class ContactListComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroy$ = new Subject<void>();
   private readonly searchSubject = new Subject<string>();
+  private contactsSub?: Subscription;
+  private clientsSub?: Subscription;
 
   constructor(
     private readonly contactService: ContactService,
@@ -125,9 +127,10 @@ export class ContactListComponent implements OnInit, OnDestroy {
   }
 
   loadContacts(): void {
+    this.contactsSub?.unsubscribe();
     this.isLoading = true;
     this.loadFailed = false;
-    this.contactService.getForCurrentFreelance()
+    this.contactsSub = this.contactService.getForCurrentFreelance()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (contacts) => {
@@ -146,7 +149,8 @@ export class ContactListComponent implements OnInit, OnDestroy {
   }
 
   private loadClients(): void {
-    this.clientService.getForCurrentFreelance()
+    this.clientsSub?.unsubscribe();
+    this.clientsSub = this.clientService.getForCurrentFreelance()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (clients) => {

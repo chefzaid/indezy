@@ -71,8 +71,9 @@ export class AdminService {
     return this.http.get<FeatureState[]>(`${this.API_URL}/features`);
   }
 
-  setFeature(flag: FeatureFlag, enabled: boolean): Observable<FeatureState[]> {
-    return this.http.put<FeatureState[]>(`${this.API_URL}/features/${flag}`, { enabled });
+  setFeature(flag: FeatureFlag, enabled: boolean, version?: number): Observable<FeatureState[]> {
+    const body = version !== undefined ? { enabled, version } : { enabled };
+    return this.http.put<FeatureState[]>(`${this.API_URL}/features/${flag}`, body);
   }
 
   /** The reports of the last days at a glance. */

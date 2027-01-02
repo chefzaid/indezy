@@ -92,8 +92,9 @@ export class NetworkService {
   }
 
   /** Dismisses the link preview card on the author's own post. */
-  dismissPreview(postId: number): Observable<NetworkPost> {
-    return this.http.delete<NetworkPost>(`${this.API_URL}/posts/${postId}/preview`);
+  dismissPreview(postId: number, version?: number): Observable<NetworkPost> {
+    const params = version !== undefined ? new HttpParams().set('version', version) : undefined;
+    return this.http.delete<NetworkPost>(`${this.API_URL}/posts/${postId}/preview`, params ? { params } : {});
   }
 
   /** Re-fetches the link preview card on the author's own post. */
@@ -113,8 +114,9 @@ export class NetworkService {
   }
 
   /** Pins one of the reader's posts at the top of their page (replacing the one pinned), or unpins it. */
-  pinPost(id: number, pinned: boolean): Observable<void> {
-    return pinned ? this.http.put<void>(`${this.API_URL}/posts/${id}/pin`, null) : this.http.delete<void>(`${this.API_URL}/posts/${id}/pin`);
+  pinPost(id: number, pinned: boolean, version?: number): Observable<void> {
+    const options = version !== undefined ? { params: new HttpParams().set('version', version) } : {};
+    return pinned ? this.http.put<void>(`${this.API_URL}/posts/${id}/pin`, null, options) : this.http.delete<void>(`${this.API_URL}/posts/${id}/pin`, options);
   }
 
   /** One post, as the reader may read it. */
@@ -453,7 +455,7 @@ export class NetworkService {
   checkConfidentiality(text: string): Observable<ConfidentialMatch[]> { return graphApi.checkNetworkConfidentiality(this.ctx, text); }
   setEsnSuggestions(on: boolean): Observable<NetworkMembership> { return graphApi.updateEsnSuggestions(this.ctx, on); }
   setContactSuggestions(on: boolean): Observable<NetworkMembership> { return graphApi.updateContactSuggestions(this.ctx, on); }
-  setPrivate(privateCard: boolean): Observable<NetworkMembership> { return graphApi.updatePrivateCard(this.ctx, privateCard); }
+  setPrivate(privateCard: boolean, version?: number): Observable<NetworkMembership> { return graphApi.updatePrivateCard(this.ctx, privateCard, version); }
   followRequests(silent = false): Observable<MemberCard[]> { return graphApi.fetchFollowRequests(this.ctx, silent); }
   sentFollowRequests(): Observable<MemberCard[]> { return graphApi.fetchSentFollowRequests(this.ctx); }
   answerFollowRequest(handle: string, approve: boolean): Observable<MemberCard[]> {

@@ -28,4 +28,5 @@ export interface CommunityPage {
 export interface CommunityMember {
   card: MemberCard;
   moderator: boolean;
+  version?: number;
 }

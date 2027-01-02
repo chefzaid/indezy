@@ -252,6 +252,10 @@ describe('MessageThreadComponent', () => {
     expect(element.querySelector('[data-thread-composer]')).not.toBeNull();
     expect(notices.refreshMessages).toHaveBeenCalled();
     api.answerRequest.and.returnValue(of(null));
+    confirm.confirm.and.returnValue(of(false));
+    fixture.componentInstance.answerRequest(false);
+    expect(api.answerRequest).toHaveBeenCalledTimes(1);
+    confirm.confirm.and.returnValue(of(true));
     fixture.componentInstance.answerRequest(false);
     expect(api.answerRequest).toHaveBeenCalledWith(4, false);
     expect(left).toEqual([4]);
@@ -259,6 +263,15 @@ describe('MessageThreadComponent', () => {
     api.answerRequest.and.returnValue(throwError(() => new Error('down')));
     fixture.componentInstance.answerRequest(true);
     expect(notifications.error).toHaveBeenCalledWith('network.messages.changeError');
+    fixture.componentInstance.conversation = { ...conversation, version: 5, memberVersion: 9 };
+    api.answerRequest.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    fixture.componentInstance.answerRequest(true);
+    expect(api.answerRequest).toHaveBeenCalledWith(4, true, 5);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    fixture.componentInstance.conversation = { ...conversation, version: 5, memberVersion: 9 };
+    api.settings.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    fixture.componentInstance.set({ muted: true });
+    expect(api.settings).toHaveBeenCalledWith(4, { muted: true, version: 9 });
     discardPeriodicTasks();
   }));
 

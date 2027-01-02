@@ -240,7 +240,7 @@
           }
         </ul>
         @if (morePosts) {
-          <button mat-stroked-button type="button" class="more-posts" (click)="loadPosts(postsPage + 1)" data-posts-more>{{ 'network.feed.more' | translate }}</button>
+          <button mat-stroked-button type="button" class="more-posts" [disabled]="loadingMorePosts" (click)="loadPosts(postsPage + 1)" data-posts-more>{{ 'network.feed.more' | translate }}</button>
         }
       </section>
     }

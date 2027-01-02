@@ -165,7 +165,7 @@ export class MemberPageComponent implements OnInit {
           error: () => this.mutual = null
         });
       } else {
-        this.network.activity(true).pipe(takeUntil(this.pageChange$)).subscribe({
+        this.network.activity(true).pipe(takeUntil(this.pageChange$), takeUntilDestroyed(this.destroyRef)).subscribe({
           next: activity => {
             this.activity = activity;
             this.changes.markForCheck();
@@ -301,7 +301,7 @@ export class MemberPageComponent implements OnInit {
     this.members = [];
     this.changes.markForCheck();
     this.membersListSub = (list === 'followers' ? this.network.followers(handle) : this.network.following(handle))
-      .pipe(takeUntil(this.pageChange$)).subscribe({
+      .pipe(takeUntil(this.pageChange$), takeUntilDestroyed(this.destroyRef)).subscribe({
         next: members => {
           this.members = members;
           this.changes.markForCheck();
@@ -360,7 +360,7 @@ export class MemberPageComponent implements OnInit {
       return;
     }
     this.confirm.confirm({ messageKey: 'network.page.blockConfirm', messageParams: { name: page.card.firstName }, confirmKey: 'network.page.block',
-      danger: true }).subscribe(confirmed => {
+      danger: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed) {
         block();
       }
@@ -397,9 +397,10 @@ export class MemberPageComponent implements OnInit {
   }
 
   removePost(post: NetworkPost): void {
-    this.confirm.confirm({ messageKey: 'network.feed.deleteConfirm', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
+    this.confirm.confirm({ messageKey: 'network.feed.deleteConfirm', confirmKey: 'common.delete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed) {
-        this.network.deletePost(post.id).subscribe({
+        this.network.deletePost(post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: () => {
             this.posts = this.posts.filter(item => item.id !== post.id);
             if (this.pinnedPost?.id === post.id) {
@@ -418,11 +419,11 @@ export class MemberPageComponent implements OnInit {
       messageParams: { name: member.firstName },
       confirmKey: 'common.delete',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed) {
         return;
       }
-      this.network.removeFollower(member.handle).subscribe({
+      this.network.removeFollower(member.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.members = this.members.filter(item => item.handle !== member.handle);
           this.page = { ...this.page!, followers: this.page!.followers - 1 };
@@ -453,6 +454,7 @@ export class MemberPageComponent implements OnInit {
 
   /** Reports the member to the moderators. */
   report(): void {
-    ReportDialogComponent.open(this.dialog, { target: 'members', id: this.page!.card.handle }).subscribe();
+    ReportDialogComponent.open(this.dialog, { target: 'members', id: this.page!.card.handle })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 }

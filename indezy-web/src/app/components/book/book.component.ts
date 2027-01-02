@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -37,6 +38,7 @@ export class BookComponent implements OnInit, OnDestroy {
   private readonly bookings = inject(BookingService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   get activeLocale(): string {
     return getAppLocale(currentLanguage(this.translate));
@@ -102,7 +104,7 @@ export class BookComponent implements OnInit, OnDestroy {
       messageKey: 'booking.public.cancelPromptMessage',
       confirmKey: 'booking.public.cancelAction',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed) {
         this.cancelCall(token);
       }
@@ -116,7 +118,7 @@ export class BookComponent implements OnInit, OnDestroy {
     }
     this.cancelling = true;
     this.cancelError = false;
-    this.bookings.cancelByToken(token).subscribe({
+    this.bookings.cancelByToken(token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: confirmed => {
         this.cancelling = false;
         this.cancelledConfirmation = confirmed;
@@ -159,7 +161,7 @@ export class BookComponent implements OnInit, OnDestroy {
       company: value.company.trim() || null,
       ...(phone ? { phone } : {}),
       message: value.message.trim() || null
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: confirmation => {
         this.sending = false;
         this.confirmation = confirmation;

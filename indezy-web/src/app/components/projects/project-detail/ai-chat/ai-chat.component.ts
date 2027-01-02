@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, Input, OnChanges, OnDestroy, ProviderToken, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Injector, Input, OnChanges, OnDestroy, ProviderToken, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -42,6 +43,7 @@ export class AiChatComponent implements OnChanges, OnDestroy {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   readonly keepingIds = new Set<number>();
 
   private optionalService<T>(token: ProviderToken<T>): T | null {
@@ -121,7 +123,7 @@ export class AiChatComponent implements OnChanges, OnDestroy {
     }
     this.keepingIds.add(turn.id);
     this.changes.markForCheck();
-    projects.addProjectNote(this.projectId, turn.text).subscribe({
+    projects.addProjectNote(this.projectId, turn.text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.keepingIds.delete(turn.id);
         notifications?.success('ai.chat.kept');
@@ -165,9 +167,10 @@ export class AiChatComponent implements OnChanges, OnDestroy {
   }
 
   clear(): void {
-    this.confirm.confirm({ messageKey: 'ai.chat.clearConfirm', confirmKey: 'ai.chat.clear', danger: true }).subscribe(confirmed => {
+    this.confirm.confirm({ messageKey: 'ai.chat.clearConfirm', confirmKey: 'ai.chat.clear', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed) {
-        this.ai.clearChat(this.projectId).subscribe({
+        this.ai.clearChat(this.projectId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: () => {
             this.turns = [];
             this.changes.markForCheck();

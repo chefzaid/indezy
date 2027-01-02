@@ -70,8 +70,8 @@ import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/c
                       <li>{{ 'cvVersions.changes.' + change.kind | translate:{ label: change.label ?? '', fields: fields(change.fields) } }}</li>
                     }
                   </ul>
-                  <button mat-button type="button" (click)="restore(version)">{{ 'cvVersions.restore' | translate }}</button>
-                  <button mat-button type="button" (click)="markReviewed(version)" [attr.data-cv-version-reviewed]="version.id">
+                  <button mat-button type="button" (click)="restore(version)" [disabled]="busyVersionIds.has(version.id)">{{ 'cvVersions.restore' | translate }}</button>
+                  <button mat-button type="button" (click)="markReviewed(version)" [disabled]="busyVersionIds.has(version.id)" [attr.data-cv-version-reviewed]="version.id">
                     {{ 'cvProfiles.markReviewed' | translate }}
                   </button>
                 </div>
@@ -82,7 +82,7 @@ import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/c
               <mat-icon>more_vert</mat-icon>
             </button>
             <mat-menu #menu="matMenu">
-              <button mat-menu-item type="button" (click)="restore(version)" data-cv-version-restore><mat-icon>edit_note</mat-icon><span>{{ 'cvVersions.restore' | translate }}</span></button>
+              <button mat-menu-item type="button" (click)="restore(version)" [disabled]="busyVersionIds.has(version.id)" data-cv-version-restore><mat-icon>edit_note</mat-icon><span>{{ 'cvVersions.restore' | translate }}</span></button>
               <button mat-menu-item type="button" (click)="startRename(version)" data-cv-version-rename>
                 <mat-icon>drive_file_rename_outline</mat-icon><span>{{ 'cvVersions.rename' | translate }}</span>
               </button>
@@ -101,7 +101,7 @@ import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/c
                 <mat-icon>link</mat-icon><span>{{ 'cvShares.open' | translate }}</span>
               </button>
               <mat-divider></mat-divider>
-              <button mat-menu-item type="button" (click)="remove(version)" data-cv-version-delete><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
+              <button mat-menu-item type="button" (click)="remove(version)" [disabled]="busyVersionIds.has(version.id)" data-cv-version-delete><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
             </mat-menu>
           </div>
         }
@@ -214,7 +214,7 @@ export class CvVersionsComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   download(version: CvVersion, layout: 'NAMED' | 'ANONYMOUS', format: 'PDF' | 'DOCX'): void {
-    this.service.dossier(this.projectId, version.id, layout, format).subscribe({
+    this.service.dossier(this.projectId, version.id, layout, format).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: file => saveBlob(file, `cv-version-${version.createdAt.slice(0, 10)}${layout === 'ANONYMOUS' ? '-anonymous' : ''}.${format === 'DOCX' ? 'docx' : 'pdf'}`),
       error: () => this.notifications.error('profile.dossier.error')
     });
@@ -228,7 +228,7 @@ export class CvVersionsComponent implements OnInit, OnChanges, OnDestroy {
       return;
     }
     this.busyVersionIds.add(version.id);
-    this.service.review(this.projectId, version.id).subscribe({
+    this.service.review(this.projectId, version.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: rewrite => {
         this.busyVersionIds.delete(version.id);
         const data: CvReviewData = { tailored: { rewrite, language: version.language }, projectId: this.projectId, versionLabel: version.label ?? '' };
@@ -263,7 +263,7 @@ export class CvVersionsComponent implements OnInit, OnChanges, OnDestroy {
     const request = version.version !== undefined
       ? this.service.rename(this.projectId, version.id, label, version.version)
       : this.service.rename(this.projectId, version.id, label);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: renamed => {
         this.versions = this.versions.map(kept => kept.id === renamed.id
           ? { ...kept, label: renamed.label, ...(renamed.version !== undefined ? { version: renamed.version } : {}) }
@@ -277,6 +277,7 @@ export class CvVersionsComponent implements OnInit, OnChanges, OnDestroy {
         this.isRenaming = false;
         if (error.status === 409) {
           this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => {
               this.renaming = null;
               this.load();
@@ -303,7 +304,7 @@ export class CvVersionsComponent implements OnInit, OnChanges, OnDestroy {
     const review$ = version.version !== undefined
       ? this.service.reviewed(this.projectId, version.id, version.version)
       : this.service.reviewed(this.projectId, version.id);
-    review$.subscribe({
+    review$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyVersionIds.delete(version.id);
         this.load();
@@ -334,7 +335,8 @@ export class CvVersionsComponent implements OnInit, OnChanges, OnDestroy {
   /** Shares the version through a link of its own, so an ESN gets that exact CV; or revokes one of its links. */
   share(version: CvVersion): void {
     const data: CvShareData = { name: version.label || version.wording.headline || this.i18n.instant('cvVersions.untitled'), cv: { versionId: version.id } };
-    this.dialog.open(CvShareDialogComponent, { data, width: '600px', maxWidth: '95vw' }).afterClosed().subscribe(() => this.loadShared());
+    this.dialog.open(CvShareDialogComponent, { data, width: '600px', maxWidth: '95vw' }).afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadShared());
   }
 
   remove(version: CvVersion): void {
@@ -345,7 +347,7 @@ export class CvVersionsComponent implements OnInit, OnChanges, OnDestroy {
       .pipe(filter(Boolean), switchMap(() => {
         this.busyVersionIds.add(version.id);
         return this.service.remove(this.projectId, version.id);
-      })).subscribe({
+      }), takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.busyVersionIds.delete(version.id);
           this.load();

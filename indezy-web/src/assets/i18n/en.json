@@ -5877,6 +5877,7 @@
         "received": "{{name}} is not one of your connections and writes to you: accept to answer. Declining hides the conversation, without telling them.",
         "accept": "Accept",
         "decline": "Decline",
+        "declineConfirm": "Decline this message request? The conversation will be hidden without notifying the sender.",
         "declined": "Request declined.",
         "none": "No message requests waiting."
       },

@@ -29,6 +29,10 @@ describe('NetworkInvitationsService', () => {
     http.expectOne(call => call.method === 'POST' && call.url.endsWith('/network/invitations/contacts/5')).flush({});
     service.resend(9).subscribe();
     http.expectOne(call => call.method === 'POST' && call.url.endsWith('/network/invitations/9/resend')).flush({});
+    service.resend(9, 4).subscribe();
+    const versioned = http.expectOne(call => call.method === 'POST' && call.url.endsWith('/network/invitations/9/resend'));
+    expect(versioned.request.params.get('version')).toBe('4');
+    versioned.flush({});
     service.cancel(9).subscribe();
     http.expectOne(call => call.method === 'DELETE' && call.url.endsWith('/network/invitations/9')).flush(null);
     http.verify();

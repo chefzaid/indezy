@@ -72,7 +72,7 @@
     </form>
     </div>
     @if (!composerOpen) {
-      <button type="button" class="fab" (click)="openComposer()" [attr.aria-label]="'network.feed.newPost' | translate" data-composer-fab>
+      <button type="button" class="fab" (click)="openComposer()" [attr.aria-expanded]="composerOpen" [attr.aria-label]="'network.feed.newPost' | translate" data-composer-fab>
         <mat-icon>edit</mat-icon>
       </button>
     }

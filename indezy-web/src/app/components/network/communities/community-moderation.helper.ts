@@ -1,4 +1,5 @@
 import { ChangeDetectorRef, DestroyRef } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { CommunityMember, CommunityPage, MemberCard, NetworkPost } from '../../../models';
@@ -23,6 +24,7 @@ export interface CommunityModerationHost {
   readonly confirm: ConfirmDialogService;
   readonly changes: ChangeDetectorRef;
   readonly destroyRef: DestroyRef;
+  reload?(): void;
 }
 
 /**
@@ -151,7 +153,11 @@ export class CommunityModerationHelper {
     this.host.busyKeys.add(key);
     this.host.changes.markForCheck();
     const pinned = this.host.page?.pinnedPostId === post.id;
-    this.host.communities.pinPost(this.host.slug, pinned ? null : post.id).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+    const version = this.host.page?.community.version;
+    const req$ = version !== undefined
+      ? this.host.communities.pinPost(this.host.slug, pinned ? null : post.id, version)
+      : this.host.communities.pinPost(this.host.slug, pinned ? null : post.id);
+    req$.pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
       next: page => {
         this.host.busyKeys.delete(key);
         this.host.page = page;
@@ -161,9 +167,14 @@ export class CommunityModerationHelper {
         this.host.notifications.success(pinned ? 'network.communities.unpinned' : 'network.communities.pinned');
         this.host.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.host.busyKeys.delete(key);
-        this.host.notifications.error('network.communities.saveError');
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.host.notifications.error('errors.recordChangedMeanwhile');
+          this.host.reload?.();
+        } else {
+          this.host.notifications.error('network.communities.saveError');
+        }
         this.host.changes.markForCheck();
       }
     });
@@ -246,15 +257,23 @@ export class CommunityModerationHelper {
     }
     this.host.busyKeys.add(key);
     this.host.changes.markForCheck();
-    this.host.communities.setModerator(this.host.slug, member.card.handle, !member.moderator).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+    const req$ = member.version !== undefined
+      ? this.host.communities.setModerator(this.host.slug, member.card.handle, !member.moderator, member.version)
+      : this.host.communities.setModerator(this.host.slug, member.card.handle, !member.moderator);
+    req$.pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
       next: members => {
         this.host.busyKeys.delete(key);
         this.host.members = members;
         this.host.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.host.busyKeys.delete(key);
-        this.host.notifications.error('network.communities.saveError');
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.host.notifications.error('errors.recordChangedMeanwhile');
+          this.showMembers();
+        } else {
+          this.host.notifications.error('network.communities.saveError');
+        }
         this.host.changes.markForCheck();
       }
     });

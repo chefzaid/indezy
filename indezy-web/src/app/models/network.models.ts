@@ -662,6 +662,7 @@ export interface ContactStanding {
   invitedAt: string | null;
   handle: string | null;
   invitationId?: number | null;
+  invitationVersion?: number | null;
 }
 
 /** An invitation sent by the current member, shown in their sent-invitations overview. */
@@ -675,6 +676,7 @@ export interface SentInvitation {
   joinedAt: string | null;
   declined: boolean;
   canResend: boolean;
+  version?: number;
 }
 
 /** An invitation to the network as the person invited reads it from its link. */
@@ -836,6 +838,8 @@ export interface NetworkMembership {
   esnSuggestions: boolean;
   /** Members found among one's workspace contacts are suggested, and one to them; on unless turned off. */
   contactSuggestions?: boolean;
+  /** Optimistic-locking version on NetworkMember. */
+  version?: number;
 }
 
 /** A name or identifier of the workspace found in a text about to go out, as written there. */
