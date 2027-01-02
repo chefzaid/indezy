@@ -335,6 +335,28 @@ class ApiRateLimitFilterTest {
                 .as("GET %s", heavyGet)
                 .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         }
+        for (String[] pair : new String[][] {
+            {"GET", "/invoices/1/issue"}, {"GET", "/quotes/1/send"}, {"GET", "/projects/1/portal-links"},
+            {"GET", "/projects/1/cv-versions"}, {"GET", "/network/posts/1/comments"},
+            {"GET", "/network/communities/java/posts"}, {"GET", "/network/conversations/1/messages"},
+            {"GET", "/network/conversations/1/typing"}, {"GET", "/network/posts/1/vote"},
+            {"GET", "/network/ideas/1/vote"}, {"GET", "/network/messages/1/reaction"},
+            {"GET", "/network/followers/alice"}, {"GET", "/users/onboarding/complete"},
+            {"GET", "/users/webhooks"}, {"GET", "/users/webhooks/1/deliveries"},
+            {"GET", "/clients/1"}, {"GET", "/contacts/1"}, {"GET", "/projects/1"},
+            {"POST", "/projects"}, {"PUT", "/projects/1"}, {"DELETE", "/projects/1"},
+            {"GET", "/public/health-check"}, {"GET", "/public/testimonials/tok"}, {"GET", "/public/booking/slug123"}
+        }) {
+            ApiRateLimitFilter.Tier expected = pair[1].startsWith("/public/") ?
+                ApiRateLimitFilter.Tier.PUBLIC : ApiRateLimitFilter.Tier.GENERAL;
+            assertThat(ApiRateLimitFilter.classify(request(pair[0], "/api" + pair[1], "1.2.3.4"), pair[1]))
+                .as("%s %s", pair[0], pair[1])
+                .isEqualTo(expected);
+        }
+        assertThat(ApiRateLimitFilter.redactPath(null)).isEqualTo("/");
+        assertThat(ApiRateLimitFilter.redactPath("/")).isEqualTo("/");
+        assertThat(ApiRateLimitFilter.redactPath("/a/12345")).isEqualTo("/a/...");
+        assertThat(ApiRateLimitFilter.redactPath("/a/b")).isEqualTo("/a/b");
     }
 
     @Test

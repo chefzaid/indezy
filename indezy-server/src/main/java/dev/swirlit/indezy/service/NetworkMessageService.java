@@ -32,7 +32,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -290,13 +289,20 @@ public class NetworkMessageService {
             return List.of();
         }
         String pattern = "%" + words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-        Map<Long, Optional<NetworkDtos.MemberCard>> senders = new HashMap<>();
-        return messages.search(reachable.keySet(), pattern, PageRequest.of(0, SEARCHED)).stream().map(message -> {
+        List<NetworkMessage> hits = messages.search(reachable.keySet(), pattern, PageRequest.of(0, SEARCHED));
+        List<Long> missingSenders = hits.stream()
+            .filter(message -> !message.getSenderId().equals(userId))
+            .filter(message -> reachable.get(message.getConversationId()).with() == null)
+            .map(NetworkMessage::getSenderId)
+            .filter(sender -> !listing.cards().containsKey(sender))
+            .distinct()
+            .toList();
+        Map<Long, NetworkDtos.MemberCard> extraCards = missingSenders.isEmpty() ? Map.of() : shared.cards(missingSenders);
+        return hits.stream().map(message -> {
             NetworkConversations.Seen seen = reachable.get(message.getConversationId());
             boolean own = message.getSenderId().equals(userId);
             NetworkDtos.MemberCard shown = seen.with() != null ? seen.with() : own ? null :
-                senders.computeIfAbsent(message.getSenderId(), sender -> listing.cards().containsKey(sender) ?
-                    Optional.of(listing.cards().get(sender)) : shared.card(sender)).orElse(null);
+                listing.cards().getOrDefault(message.getSenderId(), extraCards.get(message.getSenderId()));
             return new NetworkMessageDtos.Found(message.getConversationId(), seen.label(), shown, message.getId(), own,
                 NetworkConversations.excerpt(message.getText()), message.getCreatedAt());
         }).toList();
@@ -354,7 +360,12 @@ public class NetworkMessageService {
     }
 
     private List<NetworkMessageDtos.Message> views(List<NetworkMessage> shown, Long readerId) {
-        Map<Long, Optional<NetworkDtos.MemberCard>> senders = new HashMap<>();
+        List<Long> otherSenderIds = shown.stream()
+            .map(NetworkMessage::getSenderId)
+            .filter(senderId -> !senderId.equals(readerId))
+            .distinct()
+            .toList();
+        Map<Long, NetworkDtos.MemberCard> senders = otherSenderIds.isEmpty() ? Map.of() : shared.cards(otherSenderIds);
         List<Long> ids = shown.stream().map(NetworkMessage::getId).toList();
         Map<Long, List<NetworkMessageReaction>> reacted = ids.isEmpty() ? Map.of() : reactions.findByMessageIdIn(ids).stream()
             .collect(Collectors.groupingBy(NetworkMessageReaction::getMessageId));
@@ -369,7 +380,7 @@ public class NetworkMessageService {
                 original.getSenderId().equals(readerId), original.isDeleted() ? "" : NetworkConversations.excerpt(original.getText()),
                 original.isDeleted());
             boolean mine = message.getSenderId().equals(readerId);
-            NetworkDtos.MemberCard from = mine ? null : senders.computeIfAbsent(message.getSenderId(), shared::card).orElse(null);
+            NetworkDtos.MemberCard from = mine ? null : senders.get(message.getSenderId());
             return new NetworkMessageDtos.Message(message.getId(), mine, from, message.getText(), message.getCreatedAt(),
                 message.getEditedAt() != null, message.isDeleted(), mine && shared.editable(message), reply, counts(given),
                 given.stream().filter(reaction -> reaction.getUserId().equals(readerId)).map(NetworkMessageReaction::getReaction)

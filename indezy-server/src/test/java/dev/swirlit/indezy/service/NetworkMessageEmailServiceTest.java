@@ -192,8 +192,12 @@ class NetworkMessageEmailServiceTest {
             new Object[]{203L, 2L, LocalDateTime.of(2026, 11, 10, 10, 30)},
             new Object[]{204L, 1L, LocalDateTime.of(2026, 11, 10, 10, 45)}));
         when(conversations.findAllById(any())).thenReturn(List.of(conv, conv2));
-        when(shared.seen(10L, conv)).thenReturn(Optional.of(new NetworkConversations.Seen(conv, 2L, null, null)));
-        when(shared.seen(10L, conv2)).thenReturn(Optional.of(new NetworkConversations.Seen(conv2, 3L, null, null)));
+        NetworkConversations.Listing listing = new NetworkConversations.Listing(
+            10L, java.util.Set.of(), java.util.Map.of(), java.util.Map.of(),
+            java.util.Map.of(), java.util.Set.of(), java.util.Map.of());
+        when(shared.listing(eq(10L), any())).thenReturn(listing);
+        when(shared.seen(listing, conv)).thenReturn(Optional.of(new NetworkConversations.Seen(conv, 2L, null, null)));
+        when(shared.seen(listing, conv2)).thenReturn(Optional.of(new NetworkConversations.Seen(conv2, 3L, null, null)));
         Email mail = new Email("alice@example.test", "Sub", "<p>Hi</p>", "Hi", java.util.Map.of(), "key");
         when(composer.compose(any())).thenReturn(mail);
         when(participants.findAllById(any())).thenReturn(List.of(active, nullUntil));

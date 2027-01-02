@@ -94,6 +94,10 @@ public interface NetworkMessageRepository extends JpaRepository<NetworkMessage, 
 
     boolean existsByConversationIdAndSenderId(Long conversationId, Long senderId);
 
+    /** Conversation IDs among {@code ids} where {@code senderId} has already sent at least one message. */
+    @Query("select distinct m.conversationId from NetworkMessage m where m.conversationId in :ids and m.senderId = :senderId")
+    List<Long> conversationIdsSentBy(@Param("ids") Collection<Long> conversationIds, @Param("senderId") Long senderId);
+
     List<NetworkMessage> findBySenderIdOrderByCreatedAtAsc(Long senderId);
 
     @Modifying(flushAutomatically = true)

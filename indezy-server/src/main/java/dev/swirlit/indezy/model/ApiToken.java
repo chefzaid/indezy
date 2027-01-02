@@ -26,7 +26,8 @@ import java.util.Set;
 @Entity
 @Table(name = "api_tokens", indexes = {
     @Index(name = "idx_api_tokens_user", columnList = "user_id"),
-    @Index(name = "idx_api_tokens_user_revoked", columnList = "user_id, revoked_at")
+    @Index(name = "idx_api_tokens_user_revoked", columnList = "user_id, revoked_at"),
+    @Index(name = "idx_api_tokens_user_revoked_created", columnList = "user_id, revoked_at, created_at")
 })
 @Getter
 @Setter

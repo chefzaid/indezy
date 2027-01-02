@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -88,6 +89,10 @@ class NetworkMessageServiceTest {
         lenient().when(shared.now()).thenReturn(NOW_DT);
         lenient().when(shared.editable(any())).thenReturn(true);
         lenient().when(shared.card(2L)).thenReturn(Optional.of(bobCard));
+        lenient().when(shared.cards(anyCollection())).thenAnswer(inv -> {
+            Collection<Long> ids = inv.getArgument(0);
+            return ids != null && ids.contains(2L) ? Map.of(2L, bobCard) : Map.of();
+        });
         lenient().when(reactions.findByMessageIdIn(anyList())).thenReturn(List.of());
         lenient().when(files.forMessages(anyList())).thenReturn(Map.of());
         lenient().when(messages.save(any())).thenAnswer(inv -> {
@@ -445,7 +450,6 @@ class NetworkMessageServiceTest {
         NetworkMessage directHit = msg(80L, 10L, 2L, "java direct");
         NetworkMessage groupHit = msg(81L, 30L, 3L, "java group");
         NetworkMessage ownGroupHit = msg(82L, 30L, 1L, "java own");
-        when(shared.card(3L)).thenReturn(Optional.empty());
         when(messages.search(eq(Set.of(10L, 30L)), eq("%java%"), any())).thenReturn(List.of(directHit, groupHit, ownGroupHit));
         when(messages.findAllById(anyCollection())).thenReturn(List.of(directHit));
         assertThat(service.searchAll(1L, List.of("java"), 5)).singleElement().satisfies(f -> {

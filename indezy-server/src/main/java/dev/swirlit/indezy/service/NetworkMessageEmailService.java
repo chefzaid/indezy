@@ -175,6 +175,7 @@ public class NetworkMessageEmailService {
         }
         Map<Long, dev.swirlit.indezy.model.NetworkConversation> convById = conversations.findAllById(summaries.keySet()).stream()
             .collect(java.util.stream.Collectors.toMap(dev.swirlit.indezy.model.NetworkConversation::getId, c -> c));
+        NetworkConversations.Listing listing = shared.listing(userId, convById.values());
         for (NetworkConversationMember participant : active) {
             UnreadSummary summary = summaries.get(participant.getConversationId());
             if (summary == null || summary.count() == 0) {
@@ -184,7 +185,7 @@ public class NetworkMessageEmailService {
             if (conversation == null) {
                 continue;
             }
-            shared.seen(userId, conversation).ifPresent(seen -> {
+            shared.seen(listing, conversation).ifPresent(seen -> {
                 waiting.add(new NetworkMessageEmailComposer.Waiting(seen.label(), summary.count()));
                 previousUntil.put(participant.getId(), participant.getEmailedUntil());
                 participant.setEmailedUntil(summary.latest());

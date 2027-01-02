@@ -13,7 +13,10 @@ import java.time.LocalDateTime;
 /** A member of a conversation, with what is theirs alone: what they read, and whether they muted or archived it. */
 @Entity
 @Table(name = "network_conversation_members",
-    indexes = @Index(name = "idx_network_conversation_members_user", columnList = "user_id"),
+    indexes = {
+        @Index(name = "idx_network_conversation_members_user", columnList = "user_id"),
+        @Index(name = "idx_network_conv_members_user_muted", columnList = "user_id, muted")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_conversation_members", columnNames = {"conversation_id", "user_id"}))
 @Getter
 @Setter

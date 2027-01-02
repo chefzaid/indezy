@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 @Table(name = "network_post_impressions",
     uniqueConstraints = @UniqueConstraint(name = "uk_network_post_impressions", columnNames = {"post_id", "viewer_id"}), indexes = {
     @Index(name = "idx_network_post_impressions_viewer", columnList = "viewer_id"),
+    @Index(name = "idx_network_post_impressions_viewer_post", columnList = "viewer_id, post_id"),
     @Index(name = "idx_network_post_impressions_post_seen", columnList = "post_id, last_seen_at")
 })
 @Getter

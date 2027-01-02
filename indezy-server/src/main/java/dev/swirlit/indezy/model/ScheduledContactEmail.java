@@ -33,7 +33,9 @@ import java.time.Instant;
     @Index(name = "idx_scheduled_contact_emails_freelance_failed", columnList = "freelance_id, failed_at"),
     @Index(name = "idx_scheduled_contact_emails_due", columnList = "failed_at, send_at"),
     @Index(name = "idx_scheduled_contact_emails_contact_send", columnList = "contact_id, send_at"),
-    @Index(name = "idx_scheduled_contact_emails_freelance_campaign", columnList = "freelance_id, campaign_id")
+    @Index(name = "idx_scheduled_contact_emails_freelance_campaign", columnList = "freelance_id, campaign_id"),
+    @Index(name = "idx_scheduled_contact_emails_freelance_send", columnList = "freelance_id, send_at"),
+    @Index(name = "idx_scheduled_contact_emails_contact_campaign", columnList = "contact_id, campaign_id")
 })
 @Getter
 @Setter

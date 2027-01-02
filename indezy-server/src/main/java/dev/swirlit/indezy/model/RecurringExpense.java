@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 @Table(name = "recurring_expenses", indexes = {
     @Index(name = "idx_recurring_expenses_freelance", columnList = "freelance_id"),
     @Index(name = "idx_recurring_expenses_freelance_active", columnList = "freelance_id, active"),
+    @Index(name = "idx_recurring_expenses_freelance_active_label", columnList = "freelance_id, active, label"),
     @Index(name = "idx_recurring_expenses_project", columnList = "project_id")
 })
 @Getter
