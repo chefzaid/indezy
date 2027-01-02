@@ -9,7 +9,6 @@ import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.NetworkCommunity;
 import dev.swirlit.indezy.model.NetworkCommunityMember;
 import dev.swirlit.indezy.model.NetworkMember;
-import dev.swirlit.indezy.model.NetworkPost;
 import dev.swirlit.indezy.model.enums.NetworkNotificationType;
 import dev.swirlit.indezy.repository.NetworkCommunityMemberRepository;
 import dev.swirlit.indezy.repository.NetworkCommunityRepository;
@@ -17,19 +16,12 @@ import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.NetworkPostRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * The member network's communities (see docs/features.md#member-network): any member creates one, joined at will, with its
@@ -47,7 +39,7 @@ public class NetworkCommunityService {
 
     final NetworkService network;
     final NetworkPostService postService;
-    private final NetworkFeedService feed;
+    final NetworkFeedService feed;
     final NetworkCommunityRepository communities;
     final NetworkCommunityMemberRepository memberships;
     final NetworkMemberRepository members;
@@ -76,17 +68,7 @@ public class NetworkCommunityService {
     /** The communities, those the reader is in first, then the largest; those whose name holds what was typed when asked. */
     @Transactional(readOnly = true)
     public List<NetworkCommunityDtos.Community> list(Long userId, String typed) {
-        network.requireMember(userId);
-        String query = Optional.ofNullable(NetworkPost.fold(typed)).orElse("");
-        Map<Long, Integer> sizes = sizes();
-        Map<Long, NetworkCommunityMember> mine = memberships.findByUserIdAndRemovedFalse(userId).stream()
-            .collect(Collectors.toMap(NetworkCommunityMember::getCommunityId, membership -> membership));
-        return communities.findAllByOrderByNameAsc().stream()
-            .filter(community -> query.isEmpty() || NetworkPost.fold(community.getName()).contains(query) || community.getSlug().contains(query))
-            .map(community -> view(community, sizes.getOrDefault(community.getId(), 0), mine.get(community.getId())))
-            .sorted(Comparator.comparing((NetworkCommunityDtos.Community community) -> !community.joined())
-                .thenComparing(Comparator.comparingInt(NetworkCommunityDtos.Community::members).reversed()))
-            .toList();
+        return NetworkCommunityQueryHelper.list(this, userId, typed);
     }
 
     /**
@@ -120,20 +102,7 @@ public class NetworkCommunityService {
     /** A community's page: the community, its moderators, and whether the reader created it (or administers the network). */
     @Transactional(readOnly = true)
     public NetworkCommunityDtos.Page page(Long userId, String slug) {
-        network.requireMember(userId);
-        NetworkCommunity community = community(slug);
-        List<NetworkCommunityMember> in = in(community.getId());
-        NetworkCommunityMember mine = memberships.findByCommunityIdAndUserId(community.getId(), userId).orElse(null);
-        List<NetworkCommunityMember> moderating = in.stream().filter(NetworkCommunityMember::isModerator).toList();
-        Map<Long, NetworkDtos.MemberCard> moderatorCards = network.activeCards(moderating.stream().map(NetworkCommunityMember::getUserId).toList());
-        List<NetworkDtos.MemberCard> moderators = moderating.stream().map(membership -> moderatorCards.get(membership.getUserId()))
-            .filter(java.util.Objects::nonNull).toList();
-        NetworkCommunityDtos.Community view = view(community, in.size(), mine);
-        boolean administrator = admin.isAdmin(userId);
-        // The administrators have the creator's hand in every community: the last word.
-        return new NetworkCommunityDtos.Page(new NetworkCommunityDtos.Community(view.slug(), view.name(), view.description(), view.members(),
-            view.joined(), view.moderator() || administrator, view.privateCommunity(), view.requested(), view.version()), moderators,
-            community.getCreatorId().equals(userId) || administrator, community.getPinnedPostId());
+        return NetworkCommunityQueryHelper.page(this, userId, slug);
     }
 
     /** Changes a community's name and description: its moderators. */
@@ -227,40 +196,7 @@ public class NetworkCommunityService {
 
     @Transactional(readOnly = true)
     public NetworkDtos.Posts posts(Long userId, String slug, int page, String q) {
-        network.requireMember(userId);
-        NetworkCommunity community = community(slug);
-        if (!canRead(userId, community)) {
-            return new NetworkDtos.Posts(List.of(), Math.max(0, page), false);
-        }
-        List<Long> excluded = new ArrayList<>(feed.excluded(userId));
-        if (excluded.isEmpty()) {
-            excluded.add(-1L);
-        }
-        String folded = Optional.ofNullable(NetworkPost.fold(q)).orElse("").strip();
-        int pageNum = Math.max(0, page);
-        if (!folded.isEmpty()) {
-            String pattern = "%" + folded.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-            return postService.page(posts.inCommunitySearch(community.getId(), pattern, excluded,
-                PageRequest.of(pageNum, NetworkPostService.PAGE_SIZE)), userId);
-        }
-        NetworkDtos.Posts result = postService.page(posts.inCommunity(community.getId(), excluded,
-            PageRequest.of(pageNum, NetworkPostService.PAGE_SIZE)), userId);
-        Long pinnedId = community.getPinnedPostId();
-        if (pageNum == 0 && pinnedId != null) {
-            Optional<NetworkPost> pinned = posts.findById(pinnedId)
-                .filter(p -> community.getId().equals(p.getCommunityId()) && !excluded.contains(p.getAuthorId()));
-            if (pinned.isPresent()) {
-                List<NetworkDtos.Post> pinnedPosts = postService.page(
-                    new org.springframework.data.domain.PageImpl<>(List.of(pinned.get())), userId).posts();
-                if (!pinnedPosts.isEmpty()) {
-                    List<NetworkDtos.Post> reordered = new ArrayList<>();
-                    reordered.add(pinnedPosts.getFirst());
-                    result.posts().stream().filter(p -> !p.id().equals(pinnedId)).forEach(reordered::add);
-                    return new NetworkDtos.Posts(reordered, result.page(), result.more());
-                }
-            }
-        }
-        return result;
+        return NetworkCommunityQueryHelper.posts(this, userId, slug, page, q);
     }
 
     /** Posts in a community, for its members, supporting full feed composer features (files, polls, kinds, mentions). */
@@ -311,29 +247,7 @@ public class NetworkCommunityService {
     /** The members of a community, its moderators first; empty for non-members of a private community. */
     @Transactional(readOnly = true)
     public List<NetworkCommunityDtos.CommunityMember> members(Long userId, String slug) {
-        network.requireMember(userId);
-        NetworkCommunity community = community(slug);
-        if (!canRead(userId, community)) {
-            return List.of();
-        }
-        Set<Long> blocked = Set.copyOf(feed.excluded(userId));
-        List<NetworkCommunityMember> listed = in(community.getId()).stream()
-            .filter(membership -> !blocked.contains(membership.getUserId()))
-            .sorted(Comparator.comparing((NetworkCommunityMember membership) -> !membership.isModerator())).toList();
-        Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(listed.stream().map(NetworkCommunityMember::getUserId).toList());
-        return listed.stream().filter(membership -> cards.containsKey(membership.getUserId()))
-            .map(membership -> new NetworkCommunityDtos.CommunityMember(
-                cards.get(membership.getUserId()), membership.isModerator(), membership.getVersion())).toList();
-    }
-
-    /** Whether the member may read a community's posts and member roster. */
-    private boolean canRead(Long userId, NetworkCommunity community) {
-        if (!community.isPrivate() || admin.isAdmin(userId)) {
-            return true;
-        }
-        return memberships.findByCommunityIdAndUserId(community.getId(), userId)
-            .filter(membership -> !membership.isRemoved() && !membership.isPending())
-            .isPresent();
+        return NetworkCommunityQueryHelper.members(this, userId, slug);
     }
 
     /** Removes a post from a community, deleting it: its moderators or the administrators. */
@@ -399,7 +313,7 @@ public class NetworkCommunityService {
     }
 
     /** The members in a community: neither removed nor waiting for an answer, the earliest first. */
-    private List<NetworkCommunityMember> in(Long communityId) {
+    List<NetworkCommunityMember> in(Long communityId) {
         return memberships.findByCommunityIdAndRemovedFalseOrderByCreatedAtAsc(communityId).stream().filter(membership -> !membership.isPending())
             .toList();
     }
@@ -435,30 +349,13 @@ public class NetworkCommunityService {
         return membership;
     }
 
-    private Map<Long, Integer> sizes() {
-        Map<Long, Integer> sizes = new HashMap<>();
-        memberships.sizes().forEach(row -> sizes.put((Long) row[0], ((Number) row[1]).intValue()));
-        return sizes;
-    }
-
     private static NetworkCommunityDtos.Community view(NetworkCommunity community, int size, NetworkCommunityMember mine) {
-        boolean joined = mine != null && !mine.isRemoved() && !mine.isPending();
-        return new NetworkCommunityDtos.Community(community.getSlug(), community.getName(), community.getDescription(), size, joined,
-            joined && mine.isModerator(), community.isPrivate(), mine != null && mine.isPending(), community.getVersion());
+        return NetworkCommunityQueryHelper.view(community, size, mine);
     }
 
     /** A slug from the name ("Kafka à Lyon" reads "kafka-a-lyon"), made unique with a number when taken. */
     private String freeSlug(String name) {
-        String base = String.join("-", java.util.Arrays.stream(Optional.ofNullable(NetworkPost.fold(name)).orElse("").split("[^a-z0-9]++"))
-            .filter(word -> !word.isEmpty()).toList());
-        // Cut at 40 characters, without the dash a cut between two words leaves.
-        base = base.isEmpty() ? "communaute" : base.substring(0, Math.min(40, base.length()));
-        base = base.endsWith("-") ? base.substring(0, base.length() - 1) : base;
-        String slug = base;
-        for (int suffix = 2; communities.existsBySlug(slug); suffix++) {
-            slug = base + "-" + suffix;
-        }
-        return slug;
+        return NetworkCommunityQueryHelper.freeSlug(this, name);
     }
 
     private static String blankToNull(String text) {

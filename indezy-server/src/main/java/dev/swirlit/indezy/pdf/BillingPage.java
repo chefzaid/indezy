@@ -6,8 +6,6 @@ import dev.swirlit.indezy.model.InvoiceSeller;
 import dev.swirlit.indezy.model.enums.BodyBlock;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.DocumentTheme;
-import dev.swirlit.indezy.model.enums.LogoPlacement;
-import dev.swirlit.indezy.model.enums.LogoSize;
 import dev.swirlit.indezy.service.InvoiceTotals;
 
 import java.io.IOException;
@@ -40,9 +38,6 @@ abstract class BillingPage {
     private byte[] logo;
     /** Whether the logo is already drawn, in a modern band. */
     private boolean logoDrawn;
-    /** A modern band's height, and its logo's. */
-    private static final float BAND = 72;
-    private static final float BAND_LOGO = 44;
     private static final String MODERN_DEFAULT = "#1F2937";
 
     BillingPage(PdfPageWriter writer, InvoiceSeller seller, InvoiceBuyer buyer, DocumentLanguage language) {
@@ -210,16 +205,7 @@ abstract class BillingPage {
 
     /** A modern document's band across the top: the logo on its left and the title in white on its right. */
     private void band() throws IOException {
-        float top = writer.pageHeight();
-        writer.fill(0, top - BAND, writer.pageWidth(), BAND, bandColor());
-        if (logo != null) {
-            writer.image(logo, writer.left(), top - (BAND - BAND_LOGO) / 2, BAND_LOGO * 3, BAND_LOGO);
-        }
-        writer.white();
-        writer.textRight(writer.right(), top - BAND / 2 - TITLE_SIZE / 3, heading(), true, TITLE_SIZE);
-        writer.color(null);
-        writer.moveDown(writer.cursor() - (top - BAND - LINE));
-        logoDrawn = true;
+        logoDrawn = BillingPageLayoutHelper.drawBand(this, logo);
     }
 
     void sellerBlock() throws IOException {
@@ -248,23 +234,7 @@ abstract class BillingPage {
 
     /** The document's title, right-aligned, then its lines below it; without a title (in a modern band), its lines only. */
     void headingBlock(String heading, List<String> lines, String draftMark) throws IOException {
-        float right = writer.right();
-        if (heading != null) {
-            writer.moveDown(TITLE_SIZE);
-            writer.color(accent());
-            writer.textRight(right, writer.cursor(), heading, true, TITLE_SIZE);
-            writer.color(null);
-        }
-        for (String line : lines) {
-            writer.moveDown(LINE);
-            writer.textRight(right, writer.cursor(), line, false, BODY);
-        }
-        if (draftMark != null) {
-            writer.moveDown(LINE);
-            writer.color("#B71C1C");
-            writer.textRight(right, writer.cursor(), draftMark, true, BODY);
-            writer.color(null);
-        }
+        BillingPageLayoutHelper.headingBlock(this, heading, lines, draftMark);
     }
 
     void buyerBlock(String label) throws IOException {
@@ -279,63 +249,11 @@ abstract class BillingPage {
 
     /** The seller beside the document's heading, then the client below both. */
     void header(HeadingWriter heading, String buyerLabel) throws IOException {
-        float top = writer.cursor();
-        if (logo != null && !logoDrawn) {
-            LogoSize size = seller.getLogoSize() == null ? LogoSize.MEDIUM : seller.getLogoSize();
-            LogoPlacement placement = theme() == DocumentTheme.CLASSIC ? LogoPlacement.CENTER :
-                seller.getLogoPlacement() == null ? LogoPlacement.LEFT : seller.getLogoPlacement();
-            float x = switch (placement) {
-                case LEFT -> writer.left();
-                case CENTER -> writer.left() + (writer.width() - writer.imageWidth(logo, size.width(), size.height())) / 2;
-                case RIGHT -> writer.right() - writer.imageWidth(logo, size.width(), size.height());
-            };
-            float height = writer.image(logo, x, top, size.width(), size.height()) + LINE;
-            writer.moveDown(height);
-            if (placement != LogoPlacement.LEFT) {
-                // Centred or on the right, the logo sits above both the seller and the title.
-                top -= height;
-            }
-        }
-        sellerBlock();
-        float afterSeller = writer.cursor();
-        moveTo(top);
-        heading.write();
-        moveTo(Math.min(afterSeller, writer.cursor()));
-        writer.moveDown(LINE * 1.5f);
-        buyerBlock(buyerLabel);
-        writer.moveDown(LINE);
+        BillingPageLayoutHelper.header(this, logo, logoDrawn, heading, buyerLabel);
     }
 
     void lines(List<InvoiceLine> lines) throws IOException {
-        float[] columns = {0, 0.50f, 0.59f, 0.74f, 0.84f};
-        dev.swirlit.indezy.model.BlockStyle style = dev.swirlit.indezy.model.BlockStyle.of(blockStyles(), BodyBlock.LINES);
-        drawLinesHeader(columns, style);
-        int index = 0;
-        for (InvoiceLine line : lines) {
-            List<String> description = writer.wrap(line.getDescription(), false, BODY, writer.width() * (columns[1] - 0.02f));
-            if (writer.ensureSpace(ROW + LINE * (description.size() - 1))) {
-                drawLinesHeader(columns, style);
-            }
-            writer.moveDown(ROW);
-            if ((theme() == DocumentTheme.CLASSIC || style.shaded()) && index++ % 2 != 0) {
-                writer.shade(writer.left() - 4, writer.cursor() - 5 - LINE * (description.size() - 1), writer.width() + 8,
-                    ROW + LINE * (description.size() - 1) - 1);
-            }
-            String[] cells = cells(line);
-            cells[0] = description.getFirst();
-            row(columns, cells, false);
-            for (String more : description.subList(1, description.size())) {
-                writer.moveDown(LINE);
-                writer.text(writer.left(), writer.cursor(), more, false, BODY);
-            }
-        }
-        writer.color(accent());
-        writer.line(writer.left(), writer.cursor() - 6, writer.right(), writer.cursor() - 6);
-        writer.color(null);
-    }
-
-    private void drawLinesHeader(float[] columns, dev.swirlit.indezy.model.BlockStyle style) throws IOException {
-        BillingPageBlocks.drawLinesHeader(this, columns, style);
+        BillingPageLayoutHelper.lines(this, lines);
     }
 
     /** The seller's accent colour, when a valid one. */
@@ -345,20 +263,7 @@ abstract class BillingPage {
 
     /** The totals before VAT, of VAT (unless exempt) and to pay, under the lines. */
     void totals() throws IOException {
-        writer.ensureSpace(ROW * 4);
-        float labelX = writer.left() + writer.width() * 0.6f;
-        List<String[]> rows = totalRows();
-        for (int index = 0; index < rows.size(); index++) {
-            boolean last = index == rows.size() - 1;
-            if (last && theme() == DocumentTheme.MODERN) {
-                writer.fill(labelX - 8, writer.cursor() - ROW - 6, writer.right() - labelX + 12, ROW + 4, bandColor());
-                writer.white();
-                total(labelX, rows.get(index)[0], rows.get(index)[1], true);
-                writer.color(null);
-            } else {
-                total(labelX, rows.get(index)[0], rows.get(index)[1], last);
-            }
-        }
+        BillingPageLayoutHelper.totals(this);
     }
 
     boolean vatExempt() {
@@ -386,34 +291,11 @@ abstract class BillingPage {
     }
 
     private void block(String title, List<String> lines, float width) throws IOException {
-        writer.moveDown(LINE);
-        writer.text(writer.left(), writer.cursor(), writer.ellipsize(title == null ? "" : title, true, 11, width), true, 11);
-        for (String line : lines) {
-            writer.moveDown(LINE);
-            writer.text(writer.left(), writer.cursor(), writer.ellipsize(line, false, BODY, width), false, BODY);
-        }
-    }
-
-    private void total(float labelX, String label, String amount, boolean strong) throws IOException {
-        writer.moveDown(ROW);
-        writer.text(labelX, writer.cursor(), label, strong, strong ? 11 : BODY);
-        writer.textRight(writer.right(), writer.cursor(), amount, strong, strong ? 11 : BODY);
+        BillingPageLayoutHelper.block(writer, title, lines, width);
     }
 
     void row(float[] columns, String[] cells, boolean bold) throws IOException {
-        for (int index = 0; index < cells.length; index++) {
-            float x = writer.left() + writer.width() * columns[index];
-            if (index == 0) {
-                writer.text(x, writer.cursor(), cells[index], bold, BODY);
-            } else {
-                float end = index + 1 < columns.length ? writer.left() + writer.width() * columns[index + 1] - 6 : writer.right();
-                writer.textRight(end, writer.cursor(), cells[index], bold, BODY);
-            }
-        }
-    }
-
-    private void moveTo(float cursor) {
-        writer.moveDown(writer.cursor() - cursor);
+        BillingPageLayoutHelper.row(writer, columns, cells, bold);
     }
 
     String date(LocalDate date) {

@@ -8,7 +8,6 @@ import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.NetworkReview;
-import dev.swirlit.indezy.model.NetworkReviewVote;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.NetworkNotificationType;
 import dev.swirlit.indezy.model.enums.NetworkReviewKind;
@@ -33,12 +32,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -240,28 +236,7 @@ public class NetworkReviewService {
         if (networkLimits != null) {
             networkLimits.notSuspended(userId);
         }
-        NetworkReview review = reviews.findById(reviewId)
-            .filter(r -> r.getStatus() == NetworkReviewStatus.PUBLISHED)
-            .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
-        if (userId.equals(review.getAuthorId())) {
-            throw new InvalidStateException("You cannot mark your own review as helpful");
-        }
-        if (reviewVotes == null) {
-            return new NetworkReviewDtos.HelpfulVoteResult(reviewId, 0, false);
-        }
-        Optional<NetworkReviewVote> existing = reviewVotes.findByReviewIdAndUserId(reviewId, userId);
-        boolean votedByMe;
-        if (existing.isPresent()) {
-            reviewVotes.delete(existing.get());
-            votedByMe = false;
-        } else {
-            NetworkReviewVote vote = new NetworkReviewVote();
-            vote.setReviewId(reviewId);
-            vote.setUserId(userId);
-            reviewVotes.save(vote);
-            votedByMe = true;
-        }
-        return new NetworkReviewDtos.HelpfulVoteResult(reviewId, reviewVotes.countByReviewId(reviewId), votedByMe);
+        return NetworkReviewVerificationHelper.toggleHelpful(reviews, reviewVotes, userId, reviewId);
     }
 
     /** Contextual review nudges: eligible clients/ESNs after paid billing, 3+ months on mission, or post-interview close. */
@@ -273,33 +248,7 @@ public class NetworkReviewService {
     /** Migrates legacy {@code name:<folded>} reviews for {@code client} to {@code siren:<siren>} once a SIREN is added. */
     @Transactional
     public void migrateNameKeyToSiren(Client client) {
-        String sirenKey = key(client);
-        if (!sirenKey.startsWith("siren:")) {
-            return;
-        }
-        String nameKey = nameKey(client);
-        if (nameKey == null) {
-            return;
-        }
-        List<NetworkReview> legacyReviews = reviews.findByCompanyKey(nameKey);
-        if (legacyReviews.isEmpty()) {
-            return;
-        }
-        Set<String> existing = new HashSet<>();
-        for (NetworkReview current : reviews.findByCompanyKey(sirenKey)) {
-            existing.add(current.getAuthorId() + ":" + safeTrack(current).name());
-        }
-        List<NetworkReview> toMigrate = new ArrayList<>();
-        for (NetworkReview legacy : legacyReviews) {
-            String marker = legacy.getAuthorId() + ":" + safeTrack(legacy).name();
-            if (existing.add(marker)) {
-                legacy.setCompanyKey(sirenKey);
-                toMigrate.add(legacy);
-            }
-        }
-        if (!toMigrate.isEmpty()) {
-            reviews.saveAll(toMigrate);
-        }
+        NetworkReviewVerificationHelper.migrateNameKeyToSiren(reviews, client);
     }
 
     /** A published review a member can read, to report it. */
@@ -361,19 +310,11 @@ public class NetworkReviewService {
     }
 
     private boolean hasVerifiedBilling(Long freelanceId, Long clientId) {
-        boolean paidInvoice = invoices != null && invoices.existsPaidWithClient(freelanceId, clientId);
-        boolean validatedCra = activityReports != null && activityReports.existsValidatedWithClient(freelanceId, clientId);
-        return paidInvoice || validatedCra;
+        return NetworkReviewVerificationHelper.hasVerifiedBilling(invoices, activityReports, freelanceId, clientId);
     }
 
     private boolean hasVerifiedSiret(Long userId) {
-        return networkMembers != null && networkMembers.findByUserId(userId)
-            .map(m -> m.getVerifiedSiret() != null && !m.getVerifiedSiret().isBlank())
-            .orElse(false);
-    }
-
-    private static String nameKey(Client client) {
-        return CompanyKeys.nameKey(client.getCompanyName());
+        return NetworkReviewVerificationHelper.hasVerifiedSiret(networkMembers, userId);
     }
 
     private static List<String> lookupKeys(Client client) {

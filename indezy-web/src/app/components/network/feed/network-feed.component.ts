@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, inject, ViewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -30,16 +28,21 @@ import {
   dismissFeedPostWithUndo,
   followSuggestedMember,
   preferredFeedScrollBehavior,
-  readAndClearSharedDraft,
-  resolveFeedPageRequest
+  readAndClearSharedDraft
 } from './network-feed-stream.helper';
 import {
-  buildComposerDraftPayload,
   fetchFeedBoardOffers,
   fetchUnmatchedMissionScores,
   subscribeFeedSideData
 } from './network-feed-composer-ui.helper';
-import { runKeepFeedDraft, runPublishFeedPost } from './network-feed-publishing.helper';
+import {
+  FeedComposerHost,
+  FeedStreamHost,
+  checkNewerFeedPosts,
+  keepFeedComposerDraft,
+  loadFeedPage,
+  publishFeedComposerPost
+} from './network-feed-missions.helper';
 import { CapabilitiesService } from '../../../services/admin/capabilities.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
@@ -344,21 +347,62 @@ export class NetworkFeedComponent implements OnInit {
     }
   }
 
+  private streamHost(): FeedStreamHost {
+    const component = this;
+    return {
+      network: this.network,
+      notifications: this.notifications,
+      changes: this.changes,
+      destroyRef: this.destroyRef,
+      get tab(): FeedTab { return component.tab; },
+      missionFilterValues: () => this.missionFilters.getRawValue(),
+      get posts(): NetworkPost[] { return component.posts; },
+      set posts(value: NetworkPost[]) { component.posts = value; },
+      get page(): number { return component.page; },
+      set page(value: number) { component.page = value; },
+      get more(): boolean { return component.more; },
+      set more(value: boolean) { component.more = value; },
+      get loading(): boolean { return component.loading; },
+      set loading(value: boolean) { component.loading = value; },
+      get loadFailed(): boolean { return component.loadFailed; },
+      set loadFailed(value: boolean) { component.loadFailed = value; },
+      get loadingMore(): boolean { return component.loadingMore; },
+      set loadingMore(value: boolean) { component.loadingMore = value; },
+      get notMember(): boolean { return component.notMember; },
+      set notMember(value: boolean) { component.notMember = value; },
+      get newer(): number { return component.newer; },
+      set newer(value: number) { component.newer = value; },
+      get feedSub(): import('rxjs').Subscription | undefined { return component.feedSub; },
+      set feedSub(value: import('rxjs').Subscription | undefined) { component.feedSub = value; },
+      get newerSub(): import('rxjs').Subscription | undefined { return component.newerSub; },
+      set newerSub(value: import('rxjs').Subscription | undefined) { component.newerSub = value; },
+      loadBoardOffers: () => this.loadBoardOffers(),
+      loadMatches: shown => this.loadMatches(shown)
+    };
+  }
+
+  private composerHost(): FeedComposerHost {
+    const component = this;
+    return {
+      confidentiality: this.confidentiality,
+      network: this.network,
+      notifications: this.notifications,
+      draft: this.draft,
+      scheduleAt: this.scheduleAt,
+      kindFields: this.kindFields,
+      filePicker: this.filePicker,
+      get isPosting(): boolean { return component.isPosting; },
+      set isPosting(value: boolean) { component.isPosting = value; },
+      get scheduling(): boolean { return component.scheduling; },
+      set scheduling(value: boolean) { component.scheduling = value; },
+      prependPost: (post: NetworkPost): void => { this.posts = [post, ...this.posts]; },
+      closeComposer: () => this.closeComposer()
+    };
+  }
+
   /** Asks whether newer posts reached the Following tab, while the page is seen. */
   checkNewer(): void {
-    if (this.tab !== 'following' || this.loading || this.posts.length === 0 || document.hidden) {
-      return;
-    }
-    this.newerSub?.unsubscribe();
-    this.newerSub = this.network.newerCount(this.posts[0].createdAt).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: count => {
-        if (this.tab === 'following') {
-          this.newer = count;
-          this.changes.markForCheck();
-        }
-      },
-      error: () => this.newer = 0
-    });
+    checkNewerFeedPosts(this.streamHost());
   }
 
   /** Reads the feed again from the top, with the newer posts. */
@@ -369,74 +413,11 @@ export class NetworkFeedComponent implements OnInit {
   }
 
   load(page: number): void {
-    this.feedSub?.unsubscribe();
-    this.newerSub?.unsubscribe();
-    const activeTab = this.tab;
-    this.loadingMore = page > 0;
-    if (page === 0) {
-      this.loadFailed = false;
-    }
-    if (activeTab === 'missions' && page === 0) {
-      this.loadBoardOffers();
-    }
-    const req$ = resolveFeedPageRequest(this.network, activeTab, page, this.missionFilters.getRawValue());
-    this.feedSub = req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: found => {
-        if (this.tab !== activeTab) {
-          return;
-        }
-        this.posts = page === 0 ? found.posts : [...this.posts, ...found.posts];
-        if (activeTab === 'missions') {
-          this.loadMatches(found.posts);
-        }
-        this.page = found.page;
-        this.more = found.more;
-        this.loading = false;
-        this.loadingMore = false;
-        this.loadFailed = false;
-        this.changes.markForCheck();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.loading = false;
-        this.loadingMore = false;
-        this.notMember = error.status === 409;
-        if (!this.notMember) {
-          if (page === 0 && this.posts.length === 0) {
-            this.loadFailed = true;
-          }
-          this.notifications.error('network.feed.loadError');
-        }
-        this.changes.markForCheck();
-      }
-    });
+    loadFeedPage(this.streamHost(), page);
   }
 
   publish(): void {
-    const text = this.draft.value.trim();
-    if (!text || this.draft.invalid || this.isPosting || (this.kindFields && !this.kindFields.valid) || (this.filePicker && !this.filePicker.valid)) {
-      this.draft.markAsTouched();
-      return;
-    }
-    this.isPosting = true;
-    runPublishFeedPost(
-      this.confidentiality,
-      this.network,
-      this.notifications,
-      buildComposerDraftPayload(text, this.kindFields, this.filePicker),
-      {
-        onAnonymized: anonymized => this.draft.setValue(anonymized),
-        onPosted: post => {
-          this.draft.reset('');
-          this.kindFields?.reset();
-          this.filePicker?.clear();
-          if (post) {
-            this.posts = [post, ...this.posts];
-          }
-          this.closeComposer();
-        },
-        onFinished: () => this.isPosting = false
-      }
-    );
+    publishFeedComposerPost(this.composerHost());
   }
 
   /** The time chosen to publish the post on its own, as a local date and time; none to post now or keep a draft. */
@@ -444,28 +425,7 @@ export class NetworkFeedComponent implements OnInit {
 
   /** Keeps the text (plus any kind, structured details, poll and files) as a draft, scheduled when a time is chosen. */
   keep(): void {
-    const text = this.draft.value.trim();
-    if (!text || this.isPosting || (this.kindFields && !this.kindFields.valid) || (this.filePicker && !this.filePicker.valid)) {
-      return;
-    }
-    this.isPosting = true;
-    runKeepFeedDraft(
-      this.network,
-      this.notifications,
-      buildComposerDraftPayload(text, this.kindFields, this.filePicker),
-      this.scheduleAt.value,
-      {
-        onSaved: () => {
-          this.draft.reset('');
-          this.kindFields?.reset();
-          this.filePicker?.clear();
-          this.scheduleAt.reset('');
-          this.scheduling = false;
-          this.closeComposer();
-        },
-        onFinished: () => this.isPosting = false
-      }
-    );
+    keepFeedComposerDraft(this.composerHost());
   }
 
   remove(post: NetworkPost): void {

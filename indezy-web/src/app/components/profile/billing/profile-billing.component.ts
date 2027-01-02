@@ -1,8 +1,7 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnDestroy, OnInit, Output, ViewChild, inject, forwardRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
+import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,20 +11,30 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Subject, Subscription, debounceTime, forkJoin, map, merge, of, switchMap } from 'rxjs';
+import { Subject, Subscription, debounceTime, merge } from 'rxjs';
 import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
 
 
 
-import { BillingIdentity, BlockStyle, BodyBlock, DeclarationFrequency, VatRegime, LEGAL_FORMS, LegalForm, MICRO_ACTIVITIES, MicroActivity, STYLED_BLOCKS, USUAL_BLOCK_STYLE,
+import { BillingIdentity, BlockStyle, BodyBlock, DeclarationFrequency, VatRegime, LEGAL_FORMS, LegalForm, MICRO_ACTIVITIES, MicroActivity, STYLED_BLOCKS,
   USUAL_BODY_BLOCKS } from '../../../models';
-import { BillingService, PreviewPage } from '../../../services/billing/billing.service';
+import { BillingService } from '../../../services/billing/billing.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { billingId } from '../../../shared/utils/billing-validators';
 import { fieldError } from '../../../shared/utils/form-errors';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { countKey } from '../../../shared/utils/count-key';
 import { contrastOnWhite, identityToFormValues, toBillingIdentity } from './profile-billing-mapper';
+import {
+  BillingPreviewHost,
+  BillingSaveHost,
+  insertZonePlaceholder,
+  moveBodyBlock,
+  reorderBodyBlocks,
+  resolveBlockStyle,
+  runBillingStylePreview,
+  runSaveBillingIdentity
+} from './billing-design-and-preview.helper';
 import { BillingAssetsSectionComponent } from './billing-assets-section.component';
 import { BillingDocumentStyleSectionComponent } from './billing-document-style-section.component';
 
@@ -300,29 +309,16 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
 
   /** Inserts a placeholder in the last zone focused, where its caret was, then puts the caret after it. */
   insertPlaceholder(placeholder: string): void {
-    const control = this.form.get(this.zone.name)!;
-    const value: string = control.value ?? '';
-    const input = this.zone.input;
-    const start = input?.selectionStart ?? value.length;
-    const end = input?.selectionEnd ?? value.length;
-    const next = (value.slice(0, start) + placeholder + value.slice(end)).slice(0, 200);
-    control.setValue(next);
-    control.markAsDirty();
-    if (input) {
-      const caret = Math.min(start + placeholder.length, next.length);
-      input.focus();
-      input.setSelectionRange(caret, caret);
-    }
+    insertZonePlaceholder(this.form.get(this.zone.name)!, this.zone.input, placeholder);
   }
 
   /** Moves a block of the body where it was dropped. */
   dropBlock(event: CdkDragDrop<unknown>): void {
-    if (event.previousIndex === event.currentIndex) {
+    const next = reorderBodyBlocks(this.blocks, event);
+    if (!next) {
       return;
     }
-    const blocks = [...this.blocks];
-    moveItemInArray(blocks, event.previousIndex, event.currentIndex);
-    this.blocks = blocks;
+    this.blocks = next;
     this.form.markAsDirty();
     this.designChanges.next();
   }
@@ -342,7 +338,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   readonly blockFamilies: BlockStyle['family'][] = ['DOCUMENT', 'SANS', 'SERIF'];
 
   styleOf(block: BodyBlock): BlockStyle {
-    return this.blockStyles[block] ?? (block === 'SIGNATURE' ? { ...USUAL_BLOCK_STYLE, align: 'RIGHT' } : USUAL_BLOCK_STYLE);
+    return resolveBlockStyle(this.blockStyles, block);
   }
 
   /** Changes one part of a block's style. */
@@ -354,13 +350,11 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
 
   /** Moves a block of the body up (-1) or down (1). */
   moveBlock(index: number, delta: number): void {
-    const to = index + delta;
-    if (to < 0 || to >= this.blocks.length) {
+    const next = moveBodyBlock(this.blocks, index, delta);
+    if (!next) {
       return;
     }
-    const blocks = [...this.blocks];
-    [blocks[index], blocks[to]] = [blocks[to], blocks[index]];
-    this.blocks = blocks;
+    this.blocks = next;
     this.form.markAsDirty();
     this.designChanges.next();
   }
@@ -376,72 +370,61 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     return this.form.dirty;
   }
 
+  private saveHost(): BillingSaveHost {
+    const component = this;
+    return {
+      billing: this.billing,
+      notifications: this.notifications,
+      destroyRef: this.destroyRef,
+      formDisabled: this.form.disabled,
+      formInvalid: this.form.invalid,
+      accentTooPale: this.accentTooPale,
+      quoteAccentTooPale: this.quoteAccentTooPale,
+      get saving(): boolean { return component.saving; },
+      set saving(value: boolean) { component.saving = value; },
+      markAllAsTouched: () => this.form.markAllAsTouched(),
+      formIdentity: () => this.formIdentity(),
+      show: identity => this.show(identity),
+      emitUserMutated: () => this.userMutated.emit()
+    };
+  }
+
+  private previewHost(): BillingPreviewHost {
+    const component = this;
+    return {
+      billing: this.billing,
+      notifications: this.notifications,
+      destroyRef: this.destroyRef,
+      get formDisabled(): boolean { return component.form.disabled; },
+      get formInvalid(): boolean { return component.form.invalid; },
+      get formValid(): boolean { return component.form.valid; },
+      get destroyed(): boolean { return component.destroyed; },
+      maxPages: PREVIEW_MAX_PAGES,
+      get previewing(): boolean { return component.previewing; },
+      set previewing(value: boolean) { component.previewing = value; },
+      get previewQuote(): boolean | null { return component.previewQuote; },
+      set previewQuote(value: boolean | null) { component.previewQuote = value; },
+      get previewPending(): boolean { return component.previewPending; },
+      set previewPending(value: boolean) { component.previewPending = value; },
+      get previewPages(): number { return component.previewPages; },
+      set previewPages(value: number) { component.previewPages = value; },
+      get previewUrls(): string[] { return component.previewUrls; },
+      set previewUrls(value: string[]) { component.previewUrls = value; },
+      get previewSub(): Subscription | undefined { return component.previewSub; },
+      set previewSub(value: Subscription | undefined) { component.previewSub = value; },
+      markAllAsTouched: () => this.form.markAllAsTouched(),
+      formIdentity: () => this.formIdentity(),
+      revokePreview: () => this.revokePreview()
+    };
+  }
+
   save(): void {
-    if (this.form.disabled) {
-      return;
-    }
-    if (this.form.invalid || this.saving || this.accentTooPale || this.quoteAccentTooPale) {
-      this.form.markAllAsTouched();
-      return;
-    }
-    const identity = this.formIdentity();
-    this.saving = true;
-    this.billing.saveIdentity(identity).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: saved => {
-        this.show(saved);
-        this.saving = false;
-        this.userMutated.emit();
-        this.notifications.success('profile.billing.saved');
-      },
-      error: (error: unknown) => {
-        this.saving = false;
-        if (error instanceof HttpErrorResponse && error.status === 409 && typeof this.notifications.errorWithAction === 'function') {
-          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => {
-              this.billing.identity().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: refreshed => this.show(refreshed), error: () => undefined });
-            });
-          return;
-        }
-        this.notifications.error('profile.billing.saveError');
-      }
-    });
+    runSaveBillingIdentity(this.saveHost());
   }
 
   /** Draws the pages of an invoice, or of a quote, as the form holds it, before it is saved; drawn again as the form changes. */
   preview(quote = false): void {
-    if (this.form.disabled || this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-    this.previewing = true;
-    this.previewQuote = quote;
-    this.previewSub?.unsubscribe();
-    const identity = this.formIdentity();
-    this.previewSub = this.billing.stylePreview(identity, quote, 1).pipe(switchMap(first => {
-      const more = Array.from({ length: Math.min(first.pages, PREVIEW_MAX_PAGES) - 1 }, (_, index) => index + 2);
-      return more.length ? forkJoin(more.map(page => this.billing.stylePreview(identity, quote, page)))
-        .pipe(map(rest => [first, ...rest])) : of([first]);
-    })).subscribe({
-      next: (pages: PreviewPage[]) => {
-        this.previewing = false;
-        if (this.destroyed) {
-          return;
-        }
-        this.revokePreview();
-        this.previewPages = pages[0].pages;
-        this.previewUrls = pages.map(page => URL.createObjectURL(page.image));
-        if (this.previewPending && this.previewQuote !== null && this.form.valid) {
-          this.previewPending = false;
-          this.preview(this.previewQuote);
-        }
-      },
-      error: () => {
-        this.previewing = false;
-        this.previewPending = false;
-        this.notifications.error('profile.billing.previewError');
-      }
-    });
+    runBillingStylePreview(this.previewHost(), quote);
   }
 
   private revokePreview(): void {

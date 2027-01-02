@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, merge, of } from 'rxjs';
+import { merge } from 'rxjs';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -18,7 +18,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   EXPENSE_CATEGORY_GROUPS, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseReceiptReading, MAX_DISTANCE_KM,
   MEAL_DAILY_CAP_2026, MEAL_HOME_VALUE_2026, ProjectDto, RECEIPT_TYPES, ScaleCar, USUAL_VAT_RATES,
-  VAT_RATES, mealDeductible2026, mileageAmount, needsReceipt, scaleFirstBand, scaleHorsepower, vatOf
+  VAT_RATES, mealDeductible2026, needsReceipt, scaleFirstBand, scaleHorsepower, vatOf
 } from '../../../models';
 import { ActivityReportService } from '../../../services/activity-report/activity-report.service';
 import { CommuteService } from '../../../services/commute/commute.service';
@@ -26,6 +26,17 @@ import { ExpenseService } from '../../../services/expense/expense.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { AttachmentPreviewDialogComponent } from '../../projects/project-attachments/attachment-preview-dialog.component';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
+import {
+  MissionTripInfo,
+  computeMileageEstimate,
+  loadMissionTripInfo,
+  matchingVatRate,
+  prefillExpenseFromReading,
+  resolveCarLabel,
+  resolveEffectiveCar,
+  resolveSavedVat,
+  transcodeWebpReceiptToPng
+} from './expense-dialog-mileage-and-vat.helper';
 
 export interface ExpenseDialogData {
   projects: ProjectDto[];
@@ -115,7 +126,7 @@ export class ExpenseDialogComponent implements OnInit {
    * The mission picked for a mileage allowance: its round trip by car in kilometres (estimated without a road looked up),
    * and its days on site per month of its activity reports, to offer as the distance. Null until read, or without a trip.
    */
-  missionTrip: { projectId: number; roundTripKm: number; estimated: boolean; onsiteDays: Record<string, number> } | null = null;
+  missionTrip: MissionTripInfo | null = null;
   /** Saving was tried: a receipt still missing is said. */
   triedSaving = false;
 
@@ -192,21 +203,14 @@ export class ExpenseDialogComponent implements OnInit {
       return;
     }
     this.missionTrip = null;
-    forkJoin({
-      commute: this.commutes.getProjectCommute(projectId).pipe(catchError(() => of([]))),
-      reports: this.activityReports.getReports(projectId).pipe(catchError(() => of([])))
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ commute, reports }) => {
-      const byCar = commute.find(trip => trip.travelMode === 'DRIVING');
-      const metres = byCar?.distanceInMeters;
-      if (this.form.controls.projectId.value !== projectId || !metres || metres <= 0) {
-        return;
-      }
-      const onsiteDays: Record<string, number> = {};
-      for (const report of reports) {
-        onsiteDays[`${report.year}-${String(report.month).padStart(2, '0')}`] = report.onsiteDays;
-      }
-      this.missionTrip = { projectId, roundTripKm: Math.max(1, Math.round(2 * metres / 1000)), estimated: !!byCar.estimated, onsiteDays };
-    });
+    loadMissionTripInfo(
+      this.commutes,
+      this.activityReports,
+      projectId,
+      this.destroyRef,
+      () => this.form.controls.projectId.value === projectId,
+      trip => { this.missionTrip = trip; }
+    );
   }
 
   /** The days on site of the allowance's month in the mission's activity report; 0 without one. */
@@ -230,12 +234,7 @@ export class ExpenseDialogComponent implements OnInit {
 
   /** The vehicle used for pricing: the expense's recorded vehicle when editing an existing mileage allowance, else the profile's vehicle. */
   get effectiveCar(): ScaleCar | null {
-    const existing = this.data.expense;
-    if (existing?.category === 'MILEAGE' && existing.distanceKm !== null &&
-        (existing.vehicleType !== undefined || existing.vehicleHorsepower !== null)) {
-      return { type: existing.vehicleType ?? 'CAR', horsepower: existing.vehicleHorsepower, electric: existing.vehicleElectric };
-    }
-    return this.data.car ?? null;
+    return resolveEffectiveCar(this.data.expense, this.data.car);
   }
 
   /** The vehicle's horsepower as the scale reads it: a car's 3 to 7, a motorcycle's band; null for a moped or without a vehicle. */
@@ -246,16 +245,7 @@ export class ExpenseDialogComponent implements OnInit {
 
   /** The vehicle as the hint names it, as a translation key and its parameters. */
   get carLabel(): { key: string; params?: Record<string, string> } | null {
-    const car = this.effectiveCar;
-    if (!car) {
-      return null;
-    }
-    if (car.type === 'MOPED') {
-      return { key: 'profile.vehicleTypes.MOPED' };
-    }
-    return car.type === 'MOTORCYCLE' ?
-      { key: 'expenses.mileageMotorcycle', params: { power: this.translate.instant('profile.motorcycleHorsepower.' + this.carHorsepower) } } :
-      { key: 'profile.horsepower.' + this.carHorsepower };
+    return resolveCarLabel(this.effectiveCar, this.carHorsepower, this.translate);
   }
 
   /** The distance past which the vehicle's rate per kilometre falls, as the language writes it. */
@@ -268,20 +258,14 @@ export class ExpenseDialogComponent implements OnInit {
    * prices it again on saving, with the year's other allowances. Null without a car or a distance.
    */
   get mileageEstimate(): number | null {
-    const car = this.effectiveCar;
-    const distance = Number(this.form.controls.distanceKm.value);
-    if (!car || !distance || distance < 1 || distance > MAX_DISTANCE_KM) {
-      return null;
-    }
-    const spentOn = this.form.controls.spentOn.value ?? '';
-    const id = this.data.expense?.id;
-    const before = (this.data.yearExpenses ?? [])
-      .filter(other => other.id !== id && other.category === 'MILEAGE' && other.distanceKm !== null && (other.vehicleType ?? 'CAR') === (car.type ?? 'CAR') &&
-        other.vehicleHorsepower === this.carHorsepower &&
-        other.vehicleElectric === car.electric && other.spentOn.slice(0, 4) === spentOn.slice(0, 4) &&
-        (other.spentOn < spentOn || (other.spentOn === spentOn && (id === undefined || other.id < id))))
-      .reduce((sum, other) => sum + other.distanceKm!, 0);
-    return mileageAmount(car, before, Math.round(distance));
+    return computeMileageEstimate(
+      this.effectiveCar,
+      this.carHorsepower,
+      Number(this.form.controls.distanceKm.value),
+      this.form.controls.spentOn.value ?? '',
+      this.data.expense?.id,
+      this.data.yearExpenses ?? []
+    );
   }
 
   /** Whether the category asks for a receipt: every one but a mileage allowance. */
@@ -327,27 +311,7 @@ export class ExpenseDialogComponent implements OnInit {
   }
 
   private async transcodeWebp(file: File): Promise<File> {
-    try {
-      const bitmap = await createImageBitmap(file);
-      const canvas = document.createElement('canvas');
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        bitmap.close();
-        return file;
-      }
-      ctx.drawImage(bitmap, 0, 0);
-      bitmap.close();
-      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) {
-        return file;
-      }
-      const pngName = file.name.replace(/\.webp$/i, '.png') || 'receipt.png';
-      return new File([blob], pngName, { type: 'image/png' });
-    } catch {
-      return file;
-    }
+    return transcodeWebpReceiptToPng(file);
   }
 
   /**
@@ -372,37 +336,7 @@ export class ExpenseDialogComponent implements OnInit {
   }
 
   private prefill(reading: ExpenseReceiptReading): boolean {
-    const { spentOn, category, amount, vatRate, vat, notes } = this.form.controls;
-    let filled = false;
-    if (typeof reading.spentOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(reading.spentOn) && !spentOn.dirty) {
-      spentOn.setValue(reading.spentOn);
-      filled = true;
-    }
-    if (typeof reading.category === 'string' && category.value === null) {
-      category.setValue(reading.category);
-      filled = true;
-    }
-    if (this.driven) {
-      return filled;
-    }
-    if (typeof reading.amount === 'number' && reading.amount > 0 && amount.value === null) {
-      amount.setValue(reading.amount);
-      filled = true;
-    }
-    const rate = typeof reading.vatRate === 'number' && (VAT_RATES as readonly number[]).includes(reading.vatRate) ? reading.vatRate : null;
-    if (!vatRate.dirty && rate !== null) {
-      vatRate.setValue(rate);
-      filled = true;
-    } else if (!vatRate.dirty && typeof reading.vat === 'number' && typeof reading.vatRate !== 'number') {
-      vatRate.setValue('other');
-      vat.setValue(reading.vat);
-      filled = true;
-    }
-    if (typeof reading.merchant === 'string' && reading.merchant.trim() && !notes.value?.trim()) {
-      notes.setValue(reading.merchant.slice(0, 500));
-      filled = true;
-    }
-    return filled;
+    return prefillExpenseFromReading(this.form.controls, reading, () => this.driven);
   }
 
   viewReceipt(): void {
@@ -413,7 +347,7 @@ export class ExpenseDialogComponent implements OnInit {
 
   /** An expense written before the rates: the rate its VAT was computed at, when one gives it to the cent; else typed. */
   private rateMatching(amount: number, vat: number | null): VatRateChoice {
-    return VAT_RATES.find(rate => vatOf(amount, rate) === (vat ?? 0)) ?? 'other';
+    return matchingVatRate(amount, vat);
   }
 
   /** The VAT typed rather than computed from a rate. */
@@ -421,13 +355,9 @@ export class ExpenseDialogComponent implements OnInit {
     return this.form.controls.vatRate.value === 'other';
   }
 
-  /** The VAT the amount holds at the rate picked; null until there is an amount. */
   /** The VAT saved: the amount typed when the rate is another one, otherwise the VAT the rate gives. */
   private savedVat(typed: boolean, vat: number | null | undefined): number | null {
-    if (!typed) {
-      return this.computedVat;
-    }
-    return vat === null || vat === undefined ? null : Number(vat);
+    return resolveSavedVat(typed, vat, this.computedVat);
   }
 
   get computedVat(): number | null {

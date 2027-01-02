@@ -3,7 +3,6 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.dto.CareerDtos;
 import dev.swirlit.indezy.dto.CvProfileDtos;
 import dev.swirlit.indezy.dto.DossierDto;
-import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.CvProfile;
 import dev.swirlit.indezy.model.CvProfileRevision;
@@ -36,18 +35,18 @@ public class CvProfileService {
     static final String LIMIT_REACHED = "You already keep " + PROFILES_MAX + " CV profiles: delete or archive one first";
 
     final CvProfileRepository profiles;
-    private final CvProfileRevisionRepository revisions;
-    private final dev.swirlit.indezy.repository.ContactInteractionRepository interactions;
-    private final dev.swirlit.indezy.repository.ProjectAttachmentRepository attachments;
+    final CvProfileRevisionRepository revisions;
+    final dev.swirlit.indezy.repository.ContactInteractionRepository interactions;
+    final dev.swirlit.indezy.repository.ProjectAttachmentRepository attachments;
     final DossierService dossiers;
     final CareerService career;
-    private final dev.swirlit.indezy.repository.CvShareRepository shares;
+    final dev.swirlit.indezy.repository.CvShareRepository shares;
     private final dev.swirlit.indezy.repository.JobOfferRepository offers;
-    private final dev.swirlit.indezy.repository.UserRepository users;
+    final dev.swirlit.indezy.repository.UserRepository users;
     final Transactions transactions;
     final CvProfileTwinService twins = new CvProfileTwinService();
     private dev.swirlit.indezy.repository.ProjectRepository projectRepository;
-    private dev.swirlit.indezy.repository.ScheduledContactEmailRepository scheduledEmails;
+    dev.swirlit.indezy.repository.ScheduledContactEmailRepository scheduledEmails;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setProjectRepository(dev.swirlit.indezy.repository.ProjectRepository repo) {
@@ -118,37 +117,18 @@ public class CvProfileService {
     /** A new profile; the first one is the default. */
     @Transactional
     public CvProfileDtos.Profile create(Long userId, Long freelanceId, CvProfileDtos.Details details) {
-        if (profiles.countByFreelanceIdAndArchivedFalse(freelanceId) >= PROFILES_MAX) {
-            throw new InvalidStateException(LIMIT_REACHED);
-        }
-        CvProfile profile = new CvProfile();
-        profile.setFreelanceId(freelanceId);
-        profile.setDefaultProfile(profiles.findFirstByFreelanceIdAndDefaultProfileTrue(freelanceId).isEmpty());
-        write(profile, details);
-        stamp(profile, facts(userId, freelanceId));
-        return dto(profiles.save(profile));
+        return CvProfileLifecycleHelper.create(this, userId, freelanceId, details);
     }
 
     /** Creates an already-archived profile (for GDPR workspace import without counting against the active cap). */
     @Transactional
     CvProfileDtos.Profile createArchived(Long userId, Long freelanceId, CvProfileDtos.Details details) {
-        CvProfile profile = new CvProfile();
-        profile.setFreelanceId(freelanceId);
-        profile.setDefaultProfile(false);
-        profile.setArchived(true);
-        write(profile, details);
-        stamp(profile, facts(userId, freelanceId));
-        return dto(profiles.save(profile));
+        return CvProfileLifecycleHelper.createArchived(this, userId, freelanceId, details);
     }
 
     @Transactional
     public CvProfileDtos.Profile update(Long userId, Long freelanceId, Long id, CvProfileDtos.Details details) {
-        CvProfile profile = owned(freelanceId, id);
-        OptimisticLocks.check(CvProfile.class, id, details.version(), profile.getVersion());
-        keep(profile, CvProfileRevision.Kind.EDIT, details);
-        write(profile, details);
-        stamp(profile, facts(userId, freelanceId));
-        return dto(profiles.saveAndFlush(profile));
+        return CvProfileLifecycleHelper.update(this, userId, freelanceId, id, details);
     }
 
     /**
@@ -157,25 +137,7 @@ public class CvProfileService {
      */
     @Transactional
     public void delete(Long freelanceId, Long id) {
-        CvProfile profile = owned(freelanceId, id);
-        if (interactions.existsByCvProfileId(id) || attachments.existsByCvProfileId(id)) {
-            throw new dev.swirlit.indezy.exception.ResourceInUseException("This CV profile went out with emails or applications: archive it instead");
-        }
-        if (profile.getTwinId() != null) {
-            profiles.findByIdAndFreelanceId(profile.getTwinId(), freelanceId).ifPresent(twin -> twin.setTwinId(null));
-        }
-        users.unlinkPublicCvProfile(profile.getId());
-        if (scheduledEmails != null) {
-            scheduledEmails.clearCvProfile(profile.getId());
-        }
-        shares.deleteByProfileId(profile.getId());
-        revisions.deleteByProfileId(profile.getId());
-        profiles.delete(profile);
-        profiles.flush();
-        if (profile.isDefaultProfile()) {
-            profiles.findByFreelanceIdOrderByCreatedAtAscIdAsc(freelanceId).stream().filter(next -> !next.isArchived()).findFirst()
-                .ifPresent(next -> next.setDefaultProfile(true));
-        }
+        CvProfileLifecycleHelper.delete(this, freelanceId, id);
     }
 
     /** A copy of the profile, named "… (copy)", to change on its own: not the default, without a twin. */
@@ -210,23 +172,7 @@ public class CvProfileService {
 
     @Transactional
     public CvProfileDtos.Profile archive(Long freelanceId, Long id, boolean archived, Long version) {
-        CvProfile profile = owned(freelanceId, id);
-        OptimisticLocks.check(CvProfile.class, id, version, profile.getVersion());
-        if (archived == profile.isArchived()) {
-            return dto(profile);
-        }
-        if (!archived && profiles.countByFreelanceIdAndArchivedFalse(freelanceId) >= PROFILES_MAX) {
-            throw new InvalidStateException(LIMIT_REACHED);
-        }
-        profile.setArchived(archived);
-        if (archived && profile.isDefaultProfile()) {
-            profile.setDefaultProfile(false);
-            profiles.findByFreelanceIdOrderByCreatedAtAscIdAsc(freelanceId).stream().filter(other -> !other.isArchived()).findFirst()
-                .ifPresent(next -> next.setDefaultProfile(true));
-        } else if (!archived && profiles.findFirstByFreelanceIdAndDefaultProfileTrue(freelanceId).isEmpty()) {
-            profile.setDefaultProfile(true);
-        }
-        return dto(profiles.saveAndFlush(profile));
+        return CvProfileLifecycleHelper.archive(this, freelanceId, id, archived, version);
     }
 
     @Transactional
@@ -236,13 +182,7 @@ public class CvProfileService {
 
     @Transactional
     public CvProfileDtos.Profile makeDefault(Long freelanceId, Long id, Long version) {
-        CvProfile chosen = owned(freelanceId, id);
-        OptimisticLocks.check(CvProfile.class, id, version, chosen.getVersion());
-        if (chosen.isArchived()) {
-            throw new InvalidStateException("Bring the CV profile back from the archive first");
-        }
-        profiles.findByFreelanceIdOrderByCreatedAtAscIdAsc(freelanceId).forEach(profile -> profile.setDefaultProfile(profile == chosen));
-        return dto(profiles.saveAndFlush(chosen));
+        return CvProfileLifecycleHelper.makeDefault(this, freelanceId, id, version);
     }
 
     /** The profile's headline, summary, skills, won missions and past positions, to pick from and word. */
@@ -385,7 +325,7 @@ public class CvProfileService {
     /** A profile keeps at most this many revisions, the oldest dropped first. */
     static final int REVISIONS_MAX = CvProfileRevisionService.REVISIONS_MAX;
 
-    private CvProfileRevisionService revisionService() {
+    CvProfileRevisionService revisionService() {
         return new CvProfileRevisionService(revisions);
     }
 
@@ -424,13 +364,7 @@ public class CvProfileService {
     /** The profile set back as a revision has it; the profile as it was is kept as a revision itself. */
     @Transactional
     public CvProfileDtos.Profile restore(Long userId, Long freelanceId, Long id, Long revisionId, Long version) {
-        CvProfile profile = owned(freelanceId, id);
-        OptimisticLocks.check(CvProfile.class, id, version, profile.getVersion());
-        CvProfileDtos.Details details = revisionService().loadRevisionDetails(id, revisionId);
-        keep(profile, CvProfileRevision.Kind.RESTORE, details);
-        write(profile, details);
-        stamp(profile, facts(userId, freelanceId));
-        return dto(profiles.saveAndFlush(profile));
+        return CvProfileLifecycleHelper.restore(this, userId, freelanceId, id, revisionId, version);
     }
 
     CvProfile owned(Long freelanceId, Long id) {

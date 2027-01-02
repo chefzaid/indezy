@@ -1,0 +1,76 @@
+@if (queue && (triaged.length || drafts.length || packs.length)) {
+  <section class="autopilot" id="autopilot" data-autopilot-queue aria-labelledby="autopilot-title">
+    <h3 id="autopilot-title"><mat-icon aria-hidden="true">auto_awesome</mat-icon>{{ 'dashboard.autopilot.title' | translate }}</h3>
+    <p data-autopilot-summary>{{ (queue.on ? 'dashboard.autopilot.summary' : countKey('dashboard.autopilot.summaryDrafts', drafts.length)) |
+      translate:{ count: triaged.length, fit: fit, drafts: drafts.length, packs: packs.length } }}</p>
+    <ul>
+      @for (offer of shown; track offer.offerId) {
+        <li [attr.data-autopilot-offer]="offer.offerId" [class.fit]="offer.goodFit">
+          <a [routerLink]="['/offers', offer.offerId]">{{ offer.title }}@if (offer.company) { · {{ offer.company }} }</a>
+          <span class="verdict">{{ offer.verdict }}</span>
+          @if (offer.dealBreakers.length) {
+            <span class="breakers">{{ offer.dealBreakers.join(' · ') }}</span>
+          }
+        </li>
+      }
+    </ul>
+    @if (packs.length) {
+      <ul class="drafts">
+        @for (pack of packs; track pack.id) {
+          <li [attr.data-autopilot-pack]="pack.id">
+            <details>
+              <summary>{{ 'dashboard.autopilot.packFor' | translate:{ title: pack.title } }}@if (pack.company) { · {{ pack.company }} }</summary>
+              @if (pack.subject) {
+                <p class="subject">{{ pack.subject }}</p>
+              }
+              <p class="body">{{ pack.message }}</p>
+              @if (pack.screening.length) {
+                <ul class="screening">
+                  @for (line of pack.screening; track $index) {
+                    <li>{{ line }}</li>
+                  }
+                </ul>
+              }
+              @if (pack.rate) {
+                <p class="rate" data-autopilot-pack-rate>{{ 'dashboard.autopilot.rate' | translate:{ rate: pack.rate } }}</p>
+              }
+            </details>
+            <div class="actions">
+              <button mat-flat-button color="primary" type="button" (click)="addPackToPipeline(pack)" [disabled]="importingPacks.has(pack.id)"
+                [attr.data-autopilot-pack-add]="pack.id">{{ 'dashboard.autopilot.addPackToPipeline' | translate }}</button>
+              <button mat-button type="button" (click)="copyPack(pack)" data-autopilot-pack-copy>{{ 'dashboard.autopilot.copy' | translate }}</button>
+              <a mat-button [routerLink]="['/offers', pack.offerId]">{{ 'dashboard.autopilot.openOffer' | translate }}</a>
+              <button mat-button type="button" (click)="dismissPack(pack)" [disabled]="dismissingPacks.has(pack.id)" data-autopilot-pack-dismiss>{{ 'dashboard.autopilot.dismiss' | translate }}</button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+    @if (drafts.length) {
+      <ul class="drafts">
+        @for (draft of drafts; track draft.id) {
+          <li [attr.data-autopilot-draft]="draft.id">
+            <details>
+              <summary>{{ (draft.answer ? 'dashboard.autopilot.answerFor' : 'dashboard.autopilot.draftFor') | translate:{ contact: draft.contact } }}@if (draft.company) { · {{ draft.company }} }</summary>
+              @if (draft.subject) {
+                <p class="subject">{{ draft.subject }}</p>
+              }
+              <p class="body">{{ draft.body }}</p>
+            </details>
+            <div class="actions">
+              <button mat-flat-button color="primary" type="button" (click)="send(draft)" [disabled]="sending.has(draft.id)"
+                [attr.data-autopilot-send]="draft.id">{{ 'dashboard.autopilot.send' | translate }}</button>
+              <button mat-stroked-button type="button" (click)="editAndSend(draft)" [disabled]="sending.has(draft.id)"
+                [attr.data-autopilot-edit]="draft.id">{{ 'dashboard.autopilot.editAndSend' | translate }}</button>
+              <button mat-button type="button" (click)="copy(draft)" data-autopilot-copy>{{ 'dashboard.autopilot.copy' | translate }}</button>
+              @if (draft.projectId) {
+                <a mat-button [routerLink]="['/projects', draft.projectId]">{{ 'dashboard.autopilot.openOpportunity' | translate }}</a>
+              }
+              <button mat-button type="button" (click)="dismiss(draft)" [disabled]="dismissingDrafts.has(draft.id)" data-autopilot-dismiss>{{ 'dashboard.autopilot.dismiss' | translate }}</button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}

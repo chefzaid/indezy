@@ -1,26 +1,21 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.constants.ErrorMessages;
-import dev.swirlit.indezy.dto.OfferCommuteDto;
 import dev.swirlit.indezy.dto.OfferCopyDto;
 import dev.swirlit.indezy.dto.OfferDto;
-import dev.swirlit.indezy.dto.OfferMatchDto;
-import dev.swirlit.indezy.dto.OfferHistoryDto;
 import dev.swirlit.indezy.dto.OfferFacetDto;
+import dev.swirlit.indezy.dto.OfferHistoryDto;
 import dev.swirlit.indezy.dto.OfferPageDto;
 import dev.swirlit.indezy.dto.OfferPublisherSpreadDto;
-import dev.swirlit.indezy.dto.OfferRelationDto;
 import dev.swirlit.indezy.dto.OfferRegionDto;
+import dev.swirlit.indezy.dto.OfferRelationDto;
 import dev.swirlit.indezy.dto.OfferSearchRequest;
 import dev.swirlit.indezy.dto.OfferSiteDto;
 import dev.swirlit.indezy.dto.OfferStateDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.JobOffer;
-import dev.swirlit.indezy.model.OfferSiteStatus;
 import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
-import dev.swirlit.indezy.model.enums.OfferSuspicion;
-import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.JobOfferRepository;
 import dev.swirlit.indezy.repository.JobOfferSpecifications;
@@ -32,12 +27,11 @@ import dev.swirlit.indezy.repository.OfferSiteStatusRepository;
 import dev.swirlit.indezy.repository.OfferVerdictRepository;
 import dev.swirlit.indezy.scraping.GeoLocator;
 import dev.swirlit.indezy.util.ExpiringValue;
-import dev.swirlit.indezy.util.FrenchGeography;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -45,20 +39,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Reads the offer feed. Deliberately without a transaction of its own: locating the profile's city may
@@ -72,7 +59,6 @@ public class OfferSearchService {
     private static final int TOP_SKILLS = 20;
     /** How long the open offers per site and per skill are kept in memory: every feed asks them, and they move slowly. */
     static final Duration FACETS_KEEP_FOR = Duration.ofMinutes(1);
-    private static final double EARTH_RADIUS_KM = 6371.0;
     /** Where "today" is read, against the profile's availability date. */
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     /** How much longer than the longest commute a reachable offer may take. */
@@ -186,19 +172,9 @@ public class OfferSearchService {
 
     /** Same as {@link #sites(Long)}, scoped to {@code pricingKind} (REGIE or FORFAIT) when supplied. */
     public List<OfferSiteDto> sites(Long freelanceId, OfferPricingKind pricingKind) {
-        Set<OfferSite> excluded = excludedSites(freelanceId);
-        Map<OfferSite, OfferSiteStatus> byStatus = statuses.findAll().stream()
-            .collect(Collectors.toMap(OfferSiteStatus::getSite, Function.identity()));
         Map<OfferSite, Long> open = pricingKind == null ? openBySite.get(clock.instant()) :
             openBySiteAndKind.get(pricingKind).get(clock.instant());
-        return Arrays.stream(OfferSite.values())
-            .map(site -> {
-                OfferSiteStatus status = byStatus.get(site);
-                return new OfferSiteDto(site, site.getDisplayName(), site.getHomeUrl(), open.getOrDefault(site, 0L),
-                    status == null ? null : status.getLastSuccessAt(), status != null && status.getConsecutiveFailures() > 0,
-                    excluded.contains(site));
-            })
-            .toList();
+        return OfferSearchResultAssembler.sites(statuses, excludedSites(freelanceId), open);
     }
 
     /** The open offers' most frequent skills starting with {@code prefix}, case aside. */
@@ -237,11 +213,7 @@ public class OfferSearchService {
 
     /** French regions with their departments, for the location filter. */
     public List<OfferRegionDto> regions() {
-        return FrenchGeography.regions().stream()
-            .map(region -> new OfferRegionDto(region.code(), region.name(), FrenchGeography.departmentsOf(region.code()).stream()
-                .map(department -> new OfferRegionDto.Department(department.code(), department.name()))
-                .toList()))
-            .toList();
+        return OfferSearchResultAssembler.regions();
     }
 
     /** The profile a search runs with (none without a workspace); a distance filter needs its city. */
@@ -259,20 +231,7 @@ public class OfferSearchService {
      * read with other filters, the notes then being asked of each offer ({@code null}).
      */
     public JobOfferSpecifications.NoteMatches notesNaming(Long freelanceId, OfferSearchRequest request) {
-        List<String> words = JobOfferSpecifications.searchWords(request.getQ());
-        if (freelanceId == null || words.isEmpty()) {
-            return JobOfferSpecifications.NoteMatches.NONE;
-        }
-        if (JobOfferSpecifications.narrowed(request)) {
-            return null;
-        }
-        Map<String, JobOfferSpecifications.Noted> byTerm = new java.util.HashMap<>();
-        for (String word : words) {
-            List<Object[]> rows = states.findNoted(freelanceId, "%" + JobOfferSpecifications.escapeLike(word) + "%");
-            byTerm.put(word, new JobOfferSpecifications.Noted(rows.stream().map(row -> (Long) row[0]).collect(java.util.stream.Collectors.toSet()),
-                rows.stream().map(row -> (Long) row[1]).filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet())));
-        }
-        return new JobOfferSpecifications.NoteMatches(byTerm);
+        return OfferSearchResultAssembler.notesNaming(states, freelanceId, request);
     }
 
     /** What the workspace's offers are measured against: the profile's skills, target daily rate, city and availability. */
@@ -317,13 +276,7 @@ public class OfferSearchService {
     }
 
     private Map<Long, List<String>> skillsOf(List<Long> ids) {
-        Map<Long, List<String>> skills = new HashMap<>();
-        if (!ids.isEmpty()) {
-            for (Object[] row : offers.findSkillsOf(ids)) {
-                skills.computeIfAbsent((Long) row[0], id -> new ArrayList<>()).add((String) row[1]);
-            }
-        }
-        return skills;
+        return OfferSearchResultAssembler.skillsOf(offers, ids);
     }
 
     /** The workspace's relations to the feed's publishers; none without a workspace. */
@@ -337,31 +290,12 @@ public class OfferSearchService {
     }
 
     static OfferRelationDto relation(Map<String, OfferRelationDto> publishers, JobOffer offer, List<String> endClients) {
-        String key = offer.getCompanyKey() != null ? offer.getCompanyKey() : JobOffer.companyKeyOf(offer.getCompany());
-        OfferRelationDto known = key == null ? null : publishers.get(key);
-        String endClient = OfferRelationService.guessEndClient(offer, endClients);
-        if (endClient == null) {
-            return known;
-        }
-        return (known == null ? new OfferRelationDto(false, null, null) : known).endClient(endClient);
+        return OfferSearchResultAssembler.relation(publishers, offer, endClients);
     }
 
     /** The other offers of each offer's copy group, keyed by the offer. */
     private Map<Long, List<JobOffer>> copiesOf(List<JobOffer> found) {
-        Set<Long> groups = found.stream().map(JobOffer::getCopyGroup).filter(Objects::nonNull).collect(Collectors.toSet());
-        if (groups.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, List<JobOffer>> members = offers.findByCopyGroupIn(groups).stream().collect(Collectors.groupingBy(JobOffer::getCopyGroup));
-        Map<Long, List<JobOffer>> copies = new HashMap<>();
-        for (JobOffer offer : found) {
-            if (offer.getCopyGroup() != null) {
-                copies.put(offer.getId(), members.getOrDefault(offer.getCopyGroup(), List.of()).stream()
-                    .filter(member -> !member.getId().equals(offer.getId()))
-                    .toList());
-            }
-        }
-        return copies;
+        return OfferSearchResultAssembler.copiesOf(offers, found);
     }
 
     /**
@@ -399,25 +333,7 @@ public class OfferSearchService {
 
     /** The workspace's state of each offer, merged with its copies' (see {@link OfferStateDto#merged}). */
     private Map<Long, OfferStateDto> statesOf(Long freelanceId, List<JobOffer> found, Map<Long, List<JobOffer>> copies) {
-        if (freelanceId == null || found.isEmpty()) {
-            return Map.of();
-        }
-        List<Long> ids = new ArrayList<>(found.stream().map(JobOffer::getId).toList());
-        copies.values().forEach(group -> group.forEach(copy -> ids.add(copy.getId())));
-        Map<Long, OfferStateDto> byOffer = states.findStates(freelanceId, ids).stream()
-            .collect(Collectors.toMap(OfferStateDto::offerId, Function.identity(), (a, b) -> a));
-        Map<Long, OfferStateDto> merged = new HashMap<>();
-        for (JobOffer offer : found) {
-            List<OfferStateDto> group = new ArrayList<>();
-            Stream.concat(Stream.of(offer), copies.getOrDefault(offer.getId(), List.of()).stream())
-                .map(member -> byOffer.get(member.getId()))
-                .filter(Objects::nonNull)
-                .forEach(group::add);
-            if (!group.isEmpty()) {
-                merged.put(offer.getId(), OfferStateDto.merged(offer.getId(), group));
-            }
-        }
-        return merged;
+        return OfferSearchResultAssembler.statesOf(states, freelanceId, found, copies);
     }
 
     /** Stored AI verdicts for each offer (aggregated across copy-group siblings), flagging stale verdicts after offer changes. */
@@ -428,29 +344,8 @@ public class OfferSearchService {
 
     private OfferDto toDto(JobOffer offer, List<String> skills, OfferStateDto state, Related related, OfferMatch.Profile profile,
                            Instant now, boolean full) {
-        Origin origin = profile.origin();
-        Double straightKm = origin == null || offer.getLatitude() == null || offer.getLongitude() == null ? null :
-            distanceKm(origin.latitude(), origin.longitude(), offer.getLatitude(), offer.getLongitude());
-        Integer distance = straightKm == null ? null : (int) Math.round(straightKm);
-        OfferCommuteDto commute = straightKm == null || offer.getWorkMode() == WorkMode.REMOTE ? null :
-            CommuteService.offerCommute(straightKm, offer.getDepartmentCode(), profile.homeIleDeFrance());
-        OfferMatchDto match = OfferMatch.score(offer, skills, profile);
-        return new OfferDto(
-            offer.getId(), offer.getSite(), offer.getSite().getDisplayName(), offer.getUrl(), offer.getTitle(),
-            offer.getCompany(), excerpt(offer.getDescription()), full ? offer.getDescription() : null,
-            offer.getRateMin(), offer.getRateMax(), offer.getCity(), offer.getPostalCode(), offer.getDepartmentCode(),
-            FrenchGeography.department(offer.getDepartmentCode()).map(FrenchGeography.Department::name).orElse(null),
-            FrenchGeography.region(offer.getRegionCode()).map(FrenchGeography.Region::name).orElse(null),
-            offer.getCountryCode(), distance, offer.getWorkMode(), offer.getRemoteDaysPerWeek(), offer.getDurationMonths(),
-            offer.getStartDate(), offer.getStartAsap(), offer.getSeniority(), skills, offer.getPublishedAt(),
-            offer.getDatePrecision(), offer.getExpiresAt(), offer.getExpiresAt() != null && !offer.getExpiresAt().isAfter(now),
-            state != null && state.saved(), state != null && state.hidden(), state != null && state.seen(),
-            state == null ? null : state.importedProjectId(), related.alsoOn(), match,
-            state == null ? null : state.note(), state == null ? null : state.application(), benchmarks.compare(offer, skills),
-            OfferSuspicion.of(offer.getSuspicion()), related.spread(), related.history(), commute, related.relation(),
-            dev.swirlit.indezy.model.enums.OfferDealBreaker.of(offer, match),
-            offer.getPricingKind() == null ? dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE : offer.getPricingKind(),
-            offer.getBudgetMin(), offer.getBudgetMax(), offer.getBudgetCurrency(), related.verdict(), related.cluster());
+        return OfferSearchResultAssembler.toDto(offer, skills,
+            new OfferSearchResultAssembler.DtoInputs(state, related, profile, benchmarks, now, full));
     }
 
     /** The description's beginning on one line, cut at a word and ended with an ellipsis. */
