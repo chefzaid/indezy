@@ -24,7 +24,7 @@
         @for (block of blocks; track block.id) {
           <li [attr.data-block]="block.name">
             <span class="name">{{ block.name }}</span>
-            <button mat-icon-button type="button" (click)="remove(block)"
+            <button mat-icon-button type="button" [disabled]="removingIds.has(block.id)" (click)="remove(block)"
               [attr.aria-label]="'profile.blockedPublishers.remove' | translate: { publisher: block.name }">
               <mat-icon>close</mat-icon>
             </button>

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -106,13 +107,14 @@ export class PostingDossierDialogComponent {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly dialogRef = inject<MatDialogRef<PostingDossierDialogComponent, PostingReview | PostingKeptReview>>(MatDialogRef);
   private readonly cvFiles = inject(ProfileCvService);
+  private readonly destroyRef = inject(DestroyRef);
   /** The CV file kept in the profile, to draw details from; none kept, none offered. */
   keptFile: string | null = null;
   fromFile = false;
 
   constructor() {
     askBeforeClosing(this.dialogRef, () => !this.making && this.text.value.trim().length > 0);
-    this.cvFiles.info().subscribe({
+    this.cvFiles.info().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: cv => {
         this.keptFile = cv?.fileName ?? null;
         this.changes.markForCheck();
@@ -143,7 +145,7 @@ export class PostingDossierDialogComponent {
     }
     this.loadingPdf = true;
     this.errorKey = null;
-    this.ai.postingPdfText(file).subscribe({
+    this.ai.postingPdfText(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ text, cut }) => {
         this.loadingPdf = false;
         this.pdfCut = cut;
@@ -181,7 +183,7 @@ export class PostingDossierDialogComponent {
     }
     this.making = true;
     this.errorKey = null;
-    this.ai.reviewKeptCv({ posting: text }).subscribe({
+    this.ai.reviewKeptCv({ posting: text }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: kept => this.dialogRef.close({ kept }),
       error: (error: HttpErrorResponse) => {
         this.making = false;
@@ -199,7 +201,7 @@ export class PostingDossierDialogComponent {
     this.making = true;
     this.errorKey = null;
     const language = this.language;
-    this.ai.reviewPostingDossier(text, language, this.fromFile && !!this.keptFile).subscribe({
+    this.ai.reviewPostingDossier(text, language, this.fromFile && !!this.keptFile).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: rewrite => this.dialogRef.close({ rewrite, language }),
       error: (error: HttpErrorResponse) => {
         this.making = false;

@@ -8,7 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, Subject, of, switchMap, takeUntil } from 'rxjs';
+import { Observable, Subject, Subscription, of, switchMap, takeUntil } from 'rxjs';
 
 import { HeldItem, HeldReview, ModerationQueue, NetworkReport, ReportOutcome, ReportParty, ReportsDashboard, SanctionedMember } from '../../models';
 import { AdminService } from '../../services/admin/admin.service';
@@ -40,6 +40,9 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly destroy$ = new Subject<void>();
+  private reportsSub?: Subscription;
+  private dashboardSub?: Subscription;
+  private sanctionedSub?: Subscription;
 
   queue: ModerationQueue | null = null;
   loading = true;
@@ -61,7 +64,8 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
   load(): void {
     this.loading = true;
     this.loadFailed = false;
-    this.admin.reports().pipe(takeUntil(this.destroy$)).subscribe({
+    this.reportsSub?.unsubscribe();
+    this.reportsSub = this.admin.reports().pipe(takeUntil(this.destroy$)).subscribe({
       next: queue => {
         this.queue = queue;
         this.loading = false;
@@ -74,9 +78,17 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
       }
     });
     // The dashboard and sanctioned list are loaded beside the queue.
-    this.admin.reportsDashboard().pipe(takeUntil(this.destroy$)).subscribe({ next: dashboard => this.dashboard = dashboard, error: () => undefined });
+    this.dashboardSub?.unsubscribe();
+    this.dashboardSub = this.admin.reportsDashboard().pipe(takeUntil(this.destroy$)).subscribe({
+      next: dashboard => this.dashboard = dashboard,
+      error: () => undefined
+    });
     if (typeof this.admin.sanctioned === 'function') {
-      this.admin.sanctioned().pipe(takeUntil(this.destroy$)).subscribe({ next: list => this.sanctioned = list, error: () => undefined });
+      this.sanctionedSub?.unsubscribe();
+      this.sanctionedSub = this.admin.sanctioned().pipe(takeUntil(this.destroy$)).subscribe({
+        next: list => this.sanctioned = list,
+        error: () => undefined
+      });
     }
   }
 
@@ -84,16 +96,38 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
     if (this.lifting !== null) {
       return;
     }
-    this.lifting = member.accountId;
-    this.admin.liftSanction(member.accountId).pipe(takeUntil(this.destroy$)).subscribe({
+    const label = member.handle ? `@${member.handle}` : (member.name ?? `#${member.accountId}`);
+    this.confirm.confirm({
+      messageKey: 'admin.moderation.liftSanctionConfirm',
+      messageParams: { who: label },
+      confirmKey: member.banned ? 'admin.moderation.unban' : 'admin.moderation.liftSuspension'
+    }).pipe(
+      switchMap(confirmed => {
+        if (!confirmed || this.lifting !== null) {
+          return of(null);
+        }
+        this.lifting = member.accountId;
+        return member.version !== undefined
+          ? this.admin.liftSanction(member.accountId, member.version)
+          : this.admin.liftSanction(member.accountId);
+      }),
+      takeUntil(this.destroy$)
+    ).subscribe({
       next: list => {
         this.lifting = null;
-        this.sanctioned = list;
-        this.notifications.success('admin.moderation.sanctionLifted');
+        if (list) {
+          this.sanctioned = list;
+          this.notifications.success('admin.moderation.sanctionLifted');
+        }
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.lifting = null;
-        this.notifications.error('admin.saveError');
+        if (error?.status === 409) {
+          this.notifications.error('admin.moderation.stale');
+          this.load();
+        } else {
+          this.notifications.error('admin.saveError');
+        }
       }
     });
   }
@@ -152,7 +186,11 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
           return of(null);
         }
         this.deciding = report.id;
-        return this.admin.decide(report.id, outcome, this.notes[report.id]?.trim() || null, outcome === 'SUSPENDED' ? days : null);
+        const note = this.notes[report.id]?.trim() || null;
+        const suspensionDays = outcome === 'SUSPENDED' ? days : null;
+        return report.version !== undefined
+          ? this.admin.decide(report.id, outcome, note, suspensionDays, report.version)
+          : this.admin.decide(report.id, outcome, note, suspensionDays);
       }),
       takeUntil(this.destroy$)
     ).subscribe({
@@ -163,9 +201,14 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
           this.notifications.success('admin.moderation.decided');
         }
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.deciding = null;
-        this.notifications.error('admin.saveError');
+        if (error?.status === 409) {
+          this.notifications.error('admin.moderation.stale');
+          this.load();
+        } else {
+          this.notifications.error('admin.saveError');
+        }
       }
     });
   }
@@ -176,7 +219,10 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
       return;
     }
     this.releasing = item.id;
-    this.admin.release(item.id, publish).pipe(takeUntil(this.destroy$)).subscribe({
+    const req$ = item.version !== undefined
+      ? this.admin.release(item.id, publish, item.version)
+      : this.admin.release(item.id, publish);
+    req$.pipe(takeUntil(this.destroy$)).subscribe({
       next: queue => {
         this.releasing = null;
         this.queue = queue;
@@ -184,7 +230,12 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
       },
       error: (error: HttpErrorResponse) => {
         this.releasing = null;
-        this.notifications.error(error.status === 409 ? 'admin.moderation.stale' : 'admin.saveError');
+        if (error?.status === 409) {
+          this.notifications.error('admin.moderation.stale');
+          this.load();
+        } else {
+          this.notifications.error('admin.saveError');
+        }
       }
     });
   }
@@ -224,9 +275,11 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
       cons: sec.cons !== undefined ? sec.cons.trim() : null,
       advice: sec.advice !== undefined ? sec.advice.trim() : null
     } : undefined;
-    const req$ = sections
-      ? this.admin.releaseReview(item.id, publish, text, sections)
-      : this.admin.releaseReview(item.id, publish, text);
+    const req$ = item.version !== undefined
+      ? this.admin.releaseReview(item.id, publish, text, sections, item.version)
+      : sections
+        ? this.admin.releaseReview(item.id, publish, text, sections)
+        : this.admin.releaseReview(item.id, publish, text);
     req$.pipe(takeUntil(this.destroy$)).subscribe({
       next: queue => {
         this.releasingReview = null;
@@ -235,7 +288,12 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
       },
       error: (error: HttpErrorResponse) => {
         this.releasingReview = null;
-        this.notifications.error(error.status === 404 ? 'admin.moderation.stale' : 'admin.saveError');
+        if (error?.status === 404 || error?.status === 409) {
+          this.notifications.error('admin.moderation.stale');
+          this.load();
+        } else {
+          this.notifications.error('admin.saveError');
+        }
       }
     });
   }

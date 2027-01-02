@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { FormsModule } from '@angular/forms';
@@ -100,6 +101,7 @@ export class AiCvRewriteDialogComponent {
   private readonly auth = inject(AuthService);
   private readonly projects = inject(ProjectService);
   private readonly dialog = inject(MatDialog);
+  private readonly destroyRef = inject(DestroyRef);
   /** The name to save the review under as a CV profile. */
   profileName = '';
   savingProfile = false;
@@ -141,7 +143,7 @@ export class AiCvRewriteDialogComponent {
       this.show(this.data.tailored.rewrite);
       this.loadOpportunities();
     } else {
-      this.cvFiles.info().subscribe({
+      this.cvFiles.info().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: cv => {
           this.keptFile = cv?.fileName ?? null;
           this.changes.markForCheck();
@@ -154,7 +156,7 @@ export class AiCvRewriteDialogComponent {
   start(): void {
     this.rewriting = true;
     this.errorKey = null;
-    this.ai.rewriteCv(this.positioning.trim(), this.style, this.language, this.fromFile && !!this.keptFile).subscribe({
+    this.ai.rewriteCv(this.positioning.trim(), this.style, this.language, this.fromFile && !!this.keptFile).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: rewrite => {
         this.rewriting = false;
         this.profileName = this.profileName || this.positioning.trim().slice(0, 80);
@@ -178,7 +180,7 @@ export class AiCvRewriteDialogComponent {
   rewordKept(): void {
     this.rewriting = true;
     this.errorKey = null;
-    this.ai.reviewKeptCv({ positioning: this.positioning.trim() }).subscribe({
+    this.ai.reviewKeptCv({ positioning: this.positioning.trim() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: review => {
         this.dialogRef.close();
         this.dialog.open(KeptCvReviewDialogComponent, { data: { review }, width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
@@ -235,7 +237,7 @@ export class AiCvRewriteDialogComponent {
       return;
     }
     this.asking = true;
-    this.ai.cvQuestions(blocks, this.language).subscribe({
+    this.ai.cvQuestions(blocks, this.language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: questions => {
         this.asking = false;
         for (const { key, question } of questions) {
@@ -294,7 +296,7 @@ export class AiCvRewriteDialogComponent {
     }
     block.refining = true;
     this.ai.refineCv({ text, refinement, focus: refinement === 'HIGHLIGHT' ? this.focus.trim() || null : null,
-      ...(answer ? { answer } : {}), locked: this.lockedPhrases, language: this.language }).subscribe({
+      ...(answer ? { answer } : {}), locked: this.lockedPhrases, language: this.language }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ text: refined }) => {
         block.refining = false;
         block.text = refined.slice(0, block.max);
@@ -326,7 +328,7 @@ export class AiCvRewriteDialogComponent {
   download(layout: 'NAMED' | 'ANONYMOUS', format: 'PDF' | 'DOCX' = 'PDF'): void {
     this.downloading = true;
     const wording = this.reviewed();
-    this.ai.rewrittenCv(wording, layout, this.language, format).subscribe({
+    this.ai.rewrittenCv(wording, layout, this.language, format).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: file => {
         this.downloading = false;
         const name = `${this.language === 'EN' ? 'skills-profile' : 'dossier-competences'}${layout === 'ANONYMOUS' ? '-anonymous' : ''}` +
@@ -350,7 +352,7 @@ export class AiCvRewriteDialogComponent {
       headline: this.kept('headline'),
       summary: this.kept('summary'),
       positions: this.keptItems('position').filter(({ item }) => item.id !== null).map(({ item, description }) => ({ id: item.id!, description }))
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.approving = false;
         this.notifications.success('ai.cv.approved');
@@ -381,7 +383,7 @@ export class AiCvRewriteDialogComponent {
     this.savingProfile = true;
     this.cvProfiles.create({ name, language: this.language, headline: this.kept('headline'), summary: this.kept('summary'),
       skills: this.keepSkills ? rewrite.skills : null, missions: items('mission', rewrite.missions), positions: items('position', rewrite.positions)
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.savingProfile = false;
         this.notifications.success('ai.cv.profileSaved', undefined, { name });
@@ -411,7 +413,7 @@ export class AiCvRewriteDialogComponent {
     if (this.projectId !== null || !freelanceId) {
       return;
     }
-    this.projects.getByFreelanceId(freelanceId, true).subscribe({
+    this.projects.getByFreelanceId(freelanceId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: projects => {
         this.opportunities = projects.filter(project => !project.archivedAt && project.id !== undefined);
         this.changes.markForCheck();
@@ -438,7 +440,7 @@ export class AiCvRewriteDialogComponent {
       return;
     }
     this.savingVersion = true;
-    this.versions.create(projectId, this.reviewed(), this.language, this.versionLabel.trim() || null).subscribe({
+    this.versions.create(projectId, this.reviewed(), this.language, this.versionLabel.trim() || null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.savingVersion = false;
         this.notifications.success(this.projectId === null ? 'cvVersions.savedWith' : 'cvVersions.saved');

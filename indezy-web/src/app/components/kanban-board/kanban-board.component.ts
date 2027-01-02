@@ -13,7 +13,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog } from '@angular/material/dialog';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { DragDropModule, CdkDragDrop, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { ProjectService } from '../../services/project/project.service';
@@ -82,6 +82,8 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   selectedIds: number[] = [];
 
   private readonly destroy$ = new Subject<void>();
+  private commutesSub?: Subscription;
+  private clausesSub?: Subscription;
   private readonly locale = inject(LOCALE_ID);
   private readonly translate = inject(TranslateService);
   private readonly commuteService = inject(CommuteService);
@@ -163,7 +165,8 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
 
   /** The drive to each opportunity, for its card's chips; a failed lookup leaves the cards without it. */
   loadCommutes(): void {
-    this.commuteService.getProjectsSortedByCommute(this.currentUserId!, 'DRIVING').pipe(takeUntil(this.destroy$)).subscribe({
+    this.commutesSub?.unsubscribe();
+    this.commutesSub = this.commuteService.getProjectsSortedByCommute(this.currentUserId!, 'DRIVING').pipe(takeUntil(this.destroy$)).subscribe({
       next: results => {
         this.commutes = new Map(results
           .filter(result => result.project.id !== undefined)
@@ -181,7 +184,8 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
 
   /** The non-solicitation clauses covering cards; a failed read leaves the cards unmarked. */
   loadClauses(): void {
-    this.projectService.getNonSolicitations(this.currentUserId!).pipe(takeUntil(this.destroy$)).subscribe({
+    this.clausesSub?.unsubscribe();
+    this.clausesSub = this.projectService.getNonSolicitations(this.currentUserId!).pipe(takeUntil(this.destroy$)).subscribe({
       next: clauses => {
         this.clauses = new Map(clauses.map(clause => [clause.projectId, clause] as const));
       },

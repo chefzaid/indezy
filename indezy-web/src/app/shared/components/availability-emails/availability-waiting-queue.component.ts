@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslateModule } from '@ngx-translate/core';
 import { ScheduledEmail } from '../../../models';
@@ -25,6 +26,7 @@ export class AvailabilityWaitingQueueComponent {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   @Output() readonly campaignsChanged = new EventEmitter<void>();
 
@@ -32,7 +34,8 @@ export class AvailabilityWaitingQueueComponent {
   readonly busyEmails = new Set<number>();
 
   load(): void {
-    this.contacts.scheduledEmails().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.contacts.scheduledEmails().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: waiting => {
         this.waiting = Array.isArray(waiting) ? waiting : [];
         this.changes.markForCheck();

@@ -63,6 +63,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   private observer?: IntersectionObserver;
   private likersSub?: Subscription;
   private versionsSub?: Subscription;
+  private refreshSub?: Subscription;
   @ViewChild('editKindFields') editKindFields?: PostKindFieldsComponent;
   /** The post's analytics, for its author, once asked for. */
   insights: PostStats | null = null;
@@ -144,7 +145,8 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   }
 
   refreshPost(full = false): void {
-    this.network.onePost(this.post.id, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.refreshSub?.unsubscribe();
+    this.refreshSub = this.network.onePost(this.post.id, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: fresh => {
         this.post = postEngage.mergeRefreshedPost(this.post, fresh, full);
         if (full) {
@@ -210,14 +212,24 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     }
     this.togglingClosed = true;
     const closed = !this.post.commentsClosed;
-    this.network.closeComments(this.post.id, closed).pipe(
+    const req$ = this.post.version !== undefined
+      ? this.network.closeComments(this.post.id, closed, this.post.version)
+      : this.network.closeComments(this.post.id, closed);
+    req$.pipe(
       finalize(() => this.togglingClosed = false),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => {
         this.post = postEngage.applyPostCommentsClosedPatch(this.post, closed);
       },
-      error: () => this.notifications.error('network.post.commentError')
+      error: (error: HttpErrorResponse) => {
+        if (error?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.refreshPost(true);
+        } else {
+          this.notifications.error('network.post.commentError');
+        }
+      }
     });
   }
 
@@ -317,12 +329,22 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.togglingRepostsOff = true;
-    this.network.repostsOff(this.post.id, !this.post.repostsOff).pipe(
+    const req$ = this.post.version !== undefined
+      ? this.network.repostsOff(this.post.id, !this.post.repostsOff, this.post.version)
+      : this.network.repostsOff(this.post.id, !this.post.repostsOff);
+    req$.pipe(
       finalize(() => this.togglingRepostsOff = false),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: post => this.post = post,
-      error: () => this.notifications.error('network.post.editError')
+      error: (error: HttpErrorResponse) => {
+        if (error?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.refreshPost(true);
+        } else {
+          this.notifications.error('network.post.editError');
+        }
+      }
     });
   }
 
@@ -381,14 +403,22 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
         return;
       }
       this.isVoting = true;
-      this.network.closePoll(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      const req$ = this.post.version !== undefined
+        ? this.network.closePoll(this.post.id, this.post.version)
+        : this.network.closePoll(this.post.id);
+      req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: updated => {
           this.isVoting = false;
           this.post = updated;
         },
-        error: () => {
+        error: (error: HttpErrorResponse) => {
           this.isVoting = false;
-          this.notifications.error('network.poll.voteError');
+          if (error?.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.refreshPost(true);
+          } else {
+            this.notifications.error('network.poll.voteError');
+          }
         }
       });
     });

@@ -4117,6 +4117,7 @@
       "daysInvalid": "Une suspension dure de 1 à 90 jours",
       "decided": "Décision enregistrée",
       "banConfirm": "Exclure définitivement {{who}} du réseau ? Ce compte ne pourra plus le rejoindre.",
+      "liftSanctionConfirm": "Lever la sanction réseau de {{who}} et rétablir son accès ?",
       "targets": {
         "POST": "Publication",
         "COMMENT": "Commentaire",
@@ -7805,7 +7806,7 @@
       "title": "Scénarios rapides :",
       "microAcre": "Micro + ACRE",
       "sasuAre": "SASU + Maintien ARE",
-      "sasuArce": "SASU + ARCE 60%",
+      "sasuArce": "SASU + ARCE 60 %",
       "eurlMadelin": "EURL + Madelin",
       "portageMayPee": "Portage + May + PEE",
       "sasuSpouse": "SASU + Conjoint salarié",

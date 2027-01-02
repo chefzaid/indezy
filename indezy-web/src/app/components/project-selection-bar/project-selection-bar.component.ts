@@ -1,6 +1,7 @@
 import {
-  ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Injector, Input, OnInit, Output, ViewChild, afterNextRender, inject
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, EventEmitter, Injector, Input, OnInit, Output, ViewChild, afterNextRender, inject
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -55,6 +56,7 @@ export class ProjectSelectionBarComponent implements OnInit {
   @ViewChild('tagInput') tagInput?: ElementRef<HTMLInputElement>;
   private readonly injector = inject(Injector);
   private readonly seasonService = inject(SeasonService, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(
     private readonly projectService: ProjectService,
@@ -69,11 +71,11 @@ export class ProjectSelectionBarComponent implements OnInit {
   ngOnInit(): void {
     const freelanceId = this.authService.getUser()?.id;
     if (freelanceId) {
-      this.sourceService.getByFreelanceId(freelanceId, true).subscribe({
+      this.sourceService.getByFreelanceId(freelanceId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: sources => this.sources = [...sources].sort((a, b) => a.name.localeCompare(b.name)),
         error: () => this.sources = []
       });
-      this.seasonService?.getByFreelanceId(freelanceId, true).subscribe({
+      this.seasonService?.getByFreelanceId(freelanceId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: seasons => this.seasons = seasons,
         error: () => this.seasons = []
       });
@@ -86,7 +88,7 @@ export class ProjectSelectionBarComponent implements OnInit {
       return;
     }
     const role = this.translate.instant(countKey('kanban.selection.lostRole', this.projectIds.length), { count: this.projectIds.length });
-    KanbanRefusalDialogComponent.open(this.dialog, { role, status }).afterClosed().subscribe((refusal?: Refusal) => {
+    KanbanRefusalDialogComponent.open(this.dialog, { role, status }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((refusal?: Refusal) => {
       if (refusal) {
         this.apply({ action: 'STATUS', status, ...refusal });
       }
@@ -109,7 +111,7 @@ export class ProjectSelectionBarComponent implements OnInit {
       messageKey: countKey('kanban.selection.confirmArchive', this.projectIds.length),
       messageParams: { count: this.projectIds.length },
       confirmKey: 'kanban.selection.archive'
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed) {
         this.apply({ action: 'ARCHIVE' });
       }
@@ -149,7 +151,7 @@ export class ProjectSelectionBarComponent implements OnInit {
       messageParams: { count: this.projectIds.length },
       confirmKey: 'common.delete',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed) {
         this.apply({ action: 'DELETE' }, 'kanban.selection.deleted');
       }
@@ -161,7 +163,7 @@ export class ProjectSelectionBarComponent implements OnInit {
       return;
     }
     this.busy = true;
-    this.projectService.bulkUpdate({ ...change, projectIds: this.projectIds }).subscribe({
+    this.projectService.bulkUpdate({ ...change, projectIds: this.projectIds }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ updated }) => {
         this.busy = false;
         this.notificationService.successText(this.translate.instant(countKey(doneKey, updated), { count: updated }), 3000);

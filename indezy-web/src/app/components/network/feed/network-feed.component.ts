@@ -136,11 +136,11 @@ export class NetworkFeedComponent implements OnInit {
     this.prefill();
     this.restoreFromUrl();
     this.load(0);
-    this.network.followedTags().subscribe({ next: tags => this.tags = tags, error: () => this.tags = [] });
-    this.network.suggestions().subscribe({ next: suggestions => this.suggestions = suggestions, error: () => this.suggestions = [] });
-    this.network.trendingTags().subscribe({ next: trending => this.trending = trending, error: () => this.trending = [] });
+    this.network.followedTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: tags => this.tags = tags, error: () => this.tags = [] });
+    this.network.suggestions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: suggestions => this.suggestions = suggestions, error: () => this.suggestions = [] });
+    this.network.trendingTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: trending => this.trending = trending, error: () => this.trending = [] });
     interval(NEWER_EVERY_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.checkNewer());
-    this.network.membership().subscribe({ next: membership => this.me = membership.card, error: () => this.me = null });
+    this.network.membership().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: membership => this.me = membership.card, error: () => this.me = null });
   }
 
   private restoreFromUrl(): void {
@@ -277,7 +277,7 @@ export class NetworkFeedComponent implements OnInit {
     if (!ids.length) {
       return;
     }
-    this.network.missionMatches(ids).subscribe({
+    this.network.missionMatches(ids).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
         this.matches = { ...this.matches, ...found };
         this.changes.markForCheck();

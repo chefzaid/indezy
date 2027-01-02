@@ -11,7 +11,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 
 import { NetworkNotificationType } from '../../../models';
 import { DIGEST_SECTIONS, NETWORK_DIGEST_SECTIONS, DigestSection, UserNotificationSettings } from '../../../models/user-management.models';
@@ -44,6 +44,8 @@ export class ProfileNotificationsComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly capabilities = inject(CapabilitiesService);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
+  private networkSub?: Subscription;
 
   settings?: UserNotificationSettings;
   loading = true;
@@ -87,7 +89,8 @@ export class ProfileNotificationsComponent implements OnInit {
   load(): void {
     this.loading = true;
     this.loadFailed = false;
-    this.users.getNotificationSettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.users.getNotificationSettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: settings => {
         this.settings = settings;
         this.loading = false;
@@ -100,7 +103,8 @@ export class ProfileNotificationsComponent implements OnInit {
       }
     });
     if (this.network && typeof this.networkService.notificationSettings === 'function') {
-      this.networkService.notificationSettings()?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      this.networkSub?.unsubscribe();
+      this.networkSub = this.networkService.notificationSettings()?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: netSettings => {
           this.noticesOff = netSettings.off;
           this.noticesEmailed = netSettings.emailed ?? [];

@@ -87,6 +87,13 @@ describe('BlockedPublishersComponent', () => {
     service.unblockPublisher.and.returnValue(throwError(() => new Error('down')));
     component.remove(component.blocks[0]);
     expect(component.blocks.map(block => block.name)).toEqual(['Acme']);
+    expect(component.removingIds.has(9)).toBeFalse();
+
+    // Concurrent remove guard blocks duplicate unblock while in flight
+    component.removingIds.add(9);
+    service.unblockPublisher.calls.reset();
+    component.remove(component.blocks[0]);
+    expect(service.unblockPublisher).not.toHaveBeenCalled();
   });
 
   it('says when the list cannot be loaded, and folds names as the server does', () => {

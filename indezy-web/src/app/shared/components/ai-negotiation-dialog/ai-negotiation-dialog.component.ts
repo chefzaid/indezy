@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, OnInit, ProviderToken, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Injector, OnInit, ProviderToken, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -106,6 +107,7 @@ export class AiNegotiationDialogComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly dialogRef = inject<MatDialogRef<AiNegotiationDialogComponent, boolean>>(MatDialogRef, { optional: true });
 
   preparation: AiNegotiation | null = null;
@@ -137,7 +139,7 @@ export class AiNegotiationDialogComponent implements OnInit {
     }
     this.preparing = true;
     this.errorKey = null;
-    this.ai.negotiation(this.data.projectId, documentLanguage(this.translate)).subscribe({
+    this.ai.negotiation(this.data.projectId, documentLanguage(this.translate)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: preparation => {
         this.preparing = false;
         this.preparation = preparation;
@@ -177,7 +179,7 @@ export class AiNegotiationDialogComponent implements OnInit {
       return;
     }
     this.keeping = true;
-    projects.addProjectNote(this.data.projectId, this.formatNegotiation(this.preparation)).subscribe({
+    projects.addProjectNote(this.data.projectId, this.formatNegotiation(this.preparation)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.keeping = false;
         notifications?.success('ai.negotiation.kept');
@@ -200,7 +202,8 @@ export class AiNegotiationDialogComponent implements OnInit {
     }
     this.applyingRate = true;
     projects.getById(this.data.projectId).pipe(
-      switchMap(project => projects.update(this.data.projectId, { ...project, askedDailyRate: rate }))
+      switchMap(project => projects.update(this.data.projectId, { ...project, askedDailyRate: rate })),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => {
         this.applyingRate = false;
@@ -238,8 +241,10 @@ export class AiNegotiationDialogComponent implements OnInit {
     };
     const projects = this.optionalService(ProjectService);
     if (projects) {
-      projects.getById(this.data.projectId).pipe(catchError(() => of({ id: this.data.projectId } as Partial<ProjectDto>)))
-        .subscribe(project => open(project));
+      projects.getById(this.data.projectId).pipe(
+        catchError(() => of({ id: this.data.projectId } as Partial<ProjectDto>)),
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe(project => open(project));
     } else {
       open({ id: this.data.projectId });
     }

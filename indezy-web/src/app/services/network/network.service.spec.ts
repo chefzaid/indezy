@@ -410,6 +410,20 @@ describe('NetworkService', () => {
     service.followRequests().subscribe();
     expect(one('GET', '/follow-requests').request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
 
+    // Optional @Version query params on Pass 17 versioned post & comment mutations
+    service.repostsOff(5, true, 2).subscribe();
+    expect(one('PUT', '/posts/5/reposts-off').request.params.get('version')).toBe('2');
+    service.closePoll(5, 3).subscribe();
+    expect(one('POST', '/posts/5/poll/close').request.params.get('version')).toBe('3');
+    service.closeComments(5, true, 4).subscribe();
+    expect(one('PUT', '/posts/5/comments-closed').request.params.get('version')).toBe('4');
+    service.pinComment(5, 9, 5).subscribe();
+    expect(one('PUT', '/posts/5/pinned-comment').request.params.get('version')).toBe('5');
+    service.answer(5, 9, 6).subscribe();
+    expect(one('PUT', '/posts/5/answer').request.params.get('version')).toBe('6');
+    service.hideComment(9, true, 7).subscribe();
+    expect(one('PUT', '/comments/9/hidden').request.params.get('version')).toBe('7');
+
     http.verify();
   });
 });

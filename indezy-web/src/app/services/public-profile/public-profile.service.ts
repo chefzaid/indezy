@@ -28,7 +28,10 @@ export class PublicProfileService {
     const { version: _stale, ...rest } = settings;
     const payload: PublicProfileSettings = version !== undefined ? { ...rest, version } : rest;
     return this.http.put<PublicProfileSettings>(`${this.API_URL}/users/public-profile`, payload)
-      .pipe(tap(saved => this.users?.syncUserVersion?.(saved?.version)));
+      .pipe(tap({
+        next: saved => this.users?.syncUserVersion?.(saved?.version),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.users?.syncUserVersion?.(null); } }
+      }));
   }
 
   /** A shown profile; 404 when the address is unknown or the profile turned off. The page tells a failure itself. */

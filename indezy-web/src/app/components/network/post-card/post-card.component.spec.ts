@@ -582,6 +582,28 @@ describe('PostCardComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
     expect(component.post.version).toBe(3);
     expect(component.editing).toBeNull();
+
+    // @Version forwarding and 409 reload recovery on toggleClosed, toggleRepostsOff, and closePoll
+    component.post = { ...linkPost, version: 6, poll: { choices: [{ text: 'A', votes: 1 }], endsAt: '', closed: false, myChoice: null, total: 1 } };
+    network.closeComments.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    network.onePost.and.returnValue(of({ ...linkPost, version: 7, commentsClosed: true }));
+    component.toggleClosed();
+    expect(network.closeComments).toHaveBeenCalledWith(4, true, 6);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(component.post.version).toBe(7);
+
+    network.repostsOff.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    network.onePost.and.returnValue(of({ ...linkPost, version: 8, repostsOff: true }));
+    component.toggleRepostsOff();
+    expect(network.repostsOff).toHaveBeenCalledWith(4, true, 7);
+    expect(component.post.version).toBe(8);
+
+    component.post = { ...linkPost, version: 8, poll: { choices: [{ text: 'A', votes: 1 }], endsAt: '', closed: false, myChoice: null, total: 1 } };
+    network.closePoll.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    network.onePost.and.returnValue(of({ ...linkPost, version: 9 }));
+    component.closePoll();
+    expect(network.closePoll).toHaveBeenCalledWith(4, 8);
+    expect(component.post.version).toBe(9);
   });
 
 });

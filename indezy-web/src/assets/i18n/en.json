@@ -4117,6 +4117,7 @@
       "daysInvalid": "A suspension lasts from 1 to 90 days",
       "decided": "Decision recorded",
       "banConfirm": "Ban {{who}} from the network for good? They cannot join again.",
+      "liftSanctionConfirm": "Lift the network sanction on {{who}} and restore access?",
       "targets": {
         "POST": "Post",
         "COMMENT": "Comment",

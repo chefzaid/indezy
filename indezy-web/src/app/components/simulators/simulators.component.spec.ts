@@ -868,5 +868,44 @@ describe('SimulatorsComponent', () => {
       taxFreePerksAnnual: 3000,
       retirementAndSavingsAnnual: 2000
     })).toBe(5000);
+
+    // Scenario coordinator busy guards, 409 optimistic-locking reloads, and favorite sync
+    const versioned: SimulationScenario = { ...scenario, id: 10, version: 3, favorite: false };
+    component.savingScenario = true;
+    api.createScenario.calls.reset();
+    api.updateScenario.calls.reset();
+    component.saveScenario();
+    expect(api.createScenario).not.toHaveBeenCalled();
+    expect(api.updateScenario).not.toHaveBeenCalled();
+    component.savingScenario = false;
+
+    component.loadScenarioIntoEditor(versioned);
+    api.updateScenario.and.returnValue(throwError(() => ({ status: 409 })));
+    component.saveScenario();
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+
+    api.updateScenario.and.returnValue(of({ ...versioned, favorite: true, version: 4 }));
+    component.toggleFavorite(versioned);
+    expect(component.editingScenarioFavorite).toBeTrue();
+    expect(component.editingScenarioVersion).toBe(4);
+
+    api.updateScenario.and.returnValue(throwError(() => ({ status: 409 })));
+    component.toggleFavorite(versioned);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+
+    component.exportingId = 10;
+    api.exportPdf.calls.reset();
+    api.exportCsv.calls.reset();
+    component.exportScenarioPdf(versioned);
+    component.exportScenarioCsv(versioned);
+    expect(api.exportPdf).not.toHaveBeenCalled();
+    expect(api.exportCsv).not.toHaveBeenCalled();
+    component.exportingId = null;
+
+    component.aiLoadingId = 10;
+    api.aiReview.calls.reset();
+    component.runAiReview(versioned);
+    expect(api.aiReview).not.toHaveBeenCalled();
+    component.aiLoadingId = null;
   });
 });

@@ -73,7 +73,7 @@
                 {{ (data.snapshot ? 'clients.externalBenchmarks.editSnapshot' : 'clients.externalBenchmarks.addSnapshot') | translate }}
               </button>
               @if (data.snapshot) {
-                <button mat-button color="warn" type="button" (click)="removeSnapshot()" data-delete-snapshot>
+                <button mat-button color="warn" type="button" [disabled]="deleting" (click)="removeSnapshot()" data-delete-snapshot>
                   {{ 'common.delete' | translate }}
                 </button>
               }

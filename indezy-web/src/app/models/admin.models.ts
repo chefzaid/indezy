@@ -58,6 +58,7 @@ export interface SanctionedMember {
   banned: boolean;
   bannedAt: string | null;
   suspendedUntil: string | null;
+  version?: number;
 }
 
 export interface AiFeatureSpend {

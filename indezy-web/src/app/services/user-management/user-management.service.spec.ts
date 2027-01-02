@@ -178,4 +178,24 @@ describe('UserManagementService', () => {
     expect(upgraded.request.body).toEqual({ theme: 'dark', version: 10 });
     upgraded.flush({ theme: 'dark', version: 11 });
   });
+
+  it('invalidates cached User @Version on 409 conflict errors', () => {
+    service.syncUserVersion(12);
+    service.updateUserProfile({ firstName: 'Ada' }).subscribe({ error: () => undefined });
+    http.expectOne(call => call.method === 'PUT' && call.url.endsWith('/users/profile'))
+      .flush('conflict', { status: 409, statusText: 'Conflict' });
+    expect(service.currentUserVersion()).toBeUndefined();
+
+    service.syncUserVersion(13);
+    service.updateUserPreferences({ theme: 'dark' }).subscribe({ error: () => undefined });
+    http.expectOne(call => call.method === 'PUT' && call.url.endsWith('/users/preferences'))
+      .flush('conflict', { status: 409, statusText: 'Conflict' });
+    expect(service.currentUserVersion()).toBeUndefined();
+
+    service.syncUserVersion(14);
+    service.updateNotificationSettings({ weeklyReports: true }).subscribe({ error: () => undefined });
+    http.expectOne(call => call.method === 'PUT' && call.url.endsWith('/users/notifications'))
+      .flush('conflict', { status: 409, statusText: 'Conflict' });
+    expect(service.currentUserVersion()).toBeUndefined();
+  });
 });

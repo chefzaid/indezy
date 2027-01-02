@@ -5,7 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Subject, finalize, takeUntil } from 'rxjs';
+import { Subject, Subscription, finalize, takeUntil } from 'rxjs';
 
 import { AccountEvent, AccountEventType, AccountSession } from '../../../models';
 import { AccountSecurityService } from '../../../services/account-security/account-security.service';
@@ -51,6 +51,8 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
   activityFailed = false;
   readonly ending = new Set<number>();
   endingOthers = false;
+  private activitySub?: Subscription;
+  private sessionsSub?: Subscription;
 
   get others(): number {
     return this.sessions.filter(session => !session.current).length;
@@ -64,7 +66,8 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
   loadActivity(): void {
     this.activityLoading = true;
     this.activityFailed = false;
-    this.security.activity(0).pipe(takeUntil(this.destroy$)).subscribe({
+    this.activitySub?.unsubscribe();
+    this.activitySub = this.security.activity(0).pipe(takeUntil(this.destroy$)).subscribe({
       next: page => {
         this.events = page.events ?? [];
         this.total = page.total ?? 0;
@@ -189,7 +192,8 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
   loadSessions(): void {
     this.sessionsLoading = true;
     this.sessionsFailed = false;
-    this.security.sessions().pipe(takeUntil(this.destroy$)).subscribe({
+    this.sessionsSub?.unsubscribe();
+    this.sessionsSub = this.security.sessions().pipe(takeUntil(this.destroy$)).subscribe({
       next: sessions => {
         this.sessions = sessions;
         this.sessionsLoading = false;

@@ -5,14 +5,14 @@
 <mat-menu #templateMenu="matMenu" class="step-templates-menu">
   @for (template of templates; track template.id) {
     <div class="template-row">
-      <button mat-menu-item (click)="apply(template)">
+      <button mat-menu-item [disabled]="applying" (click)="apply(template)">
         <span class="template-name">{{ template.name }}</span>
         <span class="template-meta">
           {{ template.clientName ? ('steps.templates.forClient' | translate:{ client: template.clientName }) : ('steps.templates.forAnyone' | translate) }}
           · {{ countKey('steps.templates.stepCount', template.steps.length) | translate:{ count: template.steps.length } }}
         </span>
       </button>
-      <button mat-icon-button type="button" class="template-delete" (click)="remove(template, $event)"
+      <button mat-icon-button type="button" class="template-delete" [disabled]="deletingTemplateIds.has(template.id)" (click)="remove(template, $event)"
         [attr.aria-label]="'steps.templates.delete' | translate:{ name: template.name }">
         <mat-icon>delete_outline</mat-icon>
       </button>

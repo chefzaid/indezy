@@ -134,7 +134,8 @@
               </div>
               @if (interaction.replyKind === 'NOT_NOW') {
                 <label class="write-back">{{ 'contacts.interactions.writeBackLabel' | translate }}
-                  <input type="date" [value]="interaction.writeBackOn" (change)="writeBack(interaction, $event)" [attr.data-write-back-date]="interaction.id">
+                  <input type="date" [value]="interaction.writeBackOn" [disabled]="interaction.id != null && busyInteractionIds.has(interaction.id)"
+                    (change)="writeBack(interaction, $event)" [attr.data-write-back-date]="interaction.id">
                 </label>
               }
               @if (interaction.projectId) {
@@ -164,6 +165,7 @@
             </div>
             @if (interaction.direction === 'INCOMING') {
               <button mat-icon-button type="button" [matMenuTriggerFor]="sortMenu" [matMenuTriggerData]="{ interaction }"
+                [disabled]="interaction.id != null && busyInteractionIds.has(interaction.id)"
                 [attr.data-sort-answer]="interaction.id"
                 [attr.aria-label]="'contacts.interactions.sortOne' | translate:{ date: (interaction.occurredOn | date:'mediumDate') }">
                 <mat-icon>label</mat-icon>
@@ -173,7 +175,7 @@
               [attr.aria-label]="'contacts.interactions.editOne' | translate:{ date: (interaction.occurredOn | date:'mediumDate') }">
               <mat-icon>edit</mat-icon>
             </button>
-            <button mat-icon-button type="button" (click)="remove(interaction)"
+            <button mat-icon-button type="button" [disabled]="interaction.id != null && busyInteractionIds.has(interaction.id)" (click)="remove(interaction)"
               [attr.aria-label]="'contacts.interactions.deleteOne' | translate:{ date: (interaction.occurredOn | date:'mediumDate') }">
               <mat-icon>delete</mat-icon>
             </button>
@@ -186,6 +188,7 @@
         <ng-template matMenuContent let-interaction="interaction">
           @for (kind of replyKinds; track kind) {
             <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="interaction.replyKind === kind"
+              [disabled]="interaction.id != null && busyInteractionIds.has(interaction.id)"
               (click)="sortAnswer(interaction, kind)" [attr.data-reply-kind-option]="kind">
               <mat-icon aria-hidden="true">{{ interaction.replyKind === kind ? 'radio_button_checked' : 'radio_button_unchecked' }}</mat-icon>
               {{ 'contacts.interactions.replyKinds.' + kind | translate }}

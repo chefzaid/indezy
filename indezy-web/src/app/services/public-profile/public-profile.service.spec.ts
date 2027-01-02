@@ -27,6 +27,11 @@ describe('PublicProfileService', () => {
     expect('version' in stripped.request.body).toBeFalse();
     stripped.flush({ enabled: false, slug: 'ada', version: 6 });
 
+    service.save({ enabled: true, slug: 'ada' }).subscribe({ error: () => undefined });
+    http.expectOne(call => call.url.endsWith('/users/public-profile') && call.method === 'PUT')
+      .flush('conflict', { status: 409, statusText: 'Conflict' });
+    expect(users.currentUserVersion()).toBeUndefined();
+
     service.view('ada lovelace').subscribe();
     const viewed = http.expectOne(call => call.url.endsWith('/public/profiles/ada%20lovelace'));
     expect(viewed.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();

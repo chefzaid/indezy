@@ -183,8 +183,13 @@ describe('AdminModerationComponent', () => {
       { key: 'SPAM', count: 0 }
     ]);
 
-    // liftSanction success, concurrent guard, and error
+    // liftSanction cancelled, confirmed with version, concurrent guard, 409 conflict reload, and generic error
     component.sanctioned = [member];
+    confirm.confirm.and.returnValue(of(false));
+    component.liftSanction(member);
+    expect(admin.liftSanction).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
     admin.liftSanction.and.returnValue(of([]));
     component.liftSanction(member);
     expect(admin.liftSanction).toHaveBeenCalledWith(42);
@@ -197,14 +202,78 @@ describe('AdminModerationComponent', () => {
     expect(admin.liftSanction).not.toHaveBeenCalled();
     component.lifting = null;
 
+    const versionedMember = { ...member, version: 3 };
+    admin.liftSanction.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    admin.reports.calls.reset();
+    component.liftSanction(versionedMember);
+    expect(admin.liftSanction).toHaveBeenCalledWith(42, 3);
+    expect(notifications.error).toHaveBeenCalledWith('admin.moderation.stale');
+    expect(admin.reports).toHaveBeenCalled();
+
+    // Banned member without handle/name falls back to #id and uses unban confirmKey
+    admin.liftSanction.and.returnValue(of([]));
+    component.liftSanction({ accountId: 77, handle: null, name: null, banned: true, bannedAt: '2026-12-01T00:00:00Z', suspendedUntil: null });
+    expect(confirm.confirm).toHaveBeenCalledWith(jasmine.objectContaining({
+      messageParams: { who: '#77' },
+      confirmKey: 'admin.moderation.unban'
+    }));
+
     admin.liftSanction.and.returnValue(throwError(() => new Error('down')));
     component.liftSanction(member);
     expect(component.lifting).toBeNull();
     expect(notifications.error).toHaveBeenCalledWith('admin.saveError');
 
-    // releaseReview non-404 error shows generic saveError
+    // Concurrent busy guards on decide, release, and releaseReview
+    component.deciding = 1;
+    admin.decide.calls.reset();
+    component.decide(report(1), 'DISMISSED');
+    expect(admin.decide).not.toHaveBeenCalled();
+    component.deciding = null;
+
+    component.releasing = 5;
+    admin.release.calls.reset();
+    component.release(queue.held[0], true);
+    expect(admin.release).not.toHaveBeenCalled();
+    component.releasing = null;
+
+    // @Version forwarding and 409 conflict reload on decide, release, and releaseReview
+    const versionedReport = report(11, { version: 4 });
+    admin.decide.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    admin.reports.calls.reset();
+    component.decide(versionedReport, 'DISMISSED');
+    expect(admin.decide).toHaveBeenCalledWith(11, 'DISMISSED', null, null, 4);
+    expect(notifications.error).toHaveBeenCalledWith('admin.moderation.stale');
+    expect(admin.reports).toHaveBeenCalled();
+
+    const versionedHeld = { ...queue.held[0], version: 2 };
+    admin.release.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    admin.reports.calls.reset();
+    component.release(versionedHeld, true);
+    expect(admin.release).toHaveBeenCalledWith(5, true, 2);
+    expect(admin.reports).toHaveBeenCalled();
+
+    // releaseReview version forwarding, sections editing, concurrent guard, 409 conflict reload, and 500 error
     const review = { id: 9, author: { accountId: 4, handle: 'bob', name: 'Bob' }, companyName: 'Cap', kind: 'ESN' as const,
-      paymentRating: 3, processRating: 3, rateRating: 3, text: 'Ok', reasons: [], createdAt: '2026-11-21T10:00:00' };
+      paymentRating: 3, processRating: 3, rateRating: 3, text: 'Ok', reasons: [], createdAt: '2026-11-21T10:00:00', version: 5 };
+    component.releasingReview = 9;
+    admin.releaseReview.calls.reset();
+    component.releaseReview(review, true);
+    expect(admin.releaseReview).not.toHaveBeenCalled();
+    component.releasingReview = null;
+
+    expect(component.reviewSection(review, 'pros')).toBe('');
+    component.editReviewSection(review, 'pros', '  Fast pay  ');
+    expect(component.reviewSection(review, 'pros')).toBe('  Fast pay  ');
+    admin.releaseReview.and.returnValue(of({ ...queue, heldReviews: [] }));
+    component.releaseReview({ ...review, version: undefined }, true);
+    expect(admin.releaseReview).toHaveBeenCalledWith(9, true, null, { pros: 'Fast pay', cons: null, advice: null });
+
+    admin.releaseReview.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    admin.reports.calls.reset();
+    component.releaseReview(review, true);
+    expect(admin.releaseReview).toHaveBeenCalledWith(9, true, null, { pros: 'Fast pay', cons: null, advice: null }, 5);
+    expect(notifications.error).toHaveBeenCalledWith('admin.moderation.stale');
+    expect(admin.reports).toHaveBeenCalled();
     admin.releaseReview.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     component.releaseReview(review, true);
     expect(notifications.error).toHaveBeenCalledWith('admin.saveError');

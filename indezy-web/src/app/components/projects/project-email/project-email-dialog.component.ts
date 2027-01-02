@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Inject, Injector, LOCALE_ID, OnInit, ProviderToken, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Inject, Injector, LOCALE_ID, OnInit, ProviderToken, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, formatDate, formatNumber } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -100,6 +101,7 @@ export class ProjectEmailDialogComponent implements OnInit {
   private bookingPage: BookingPage | null = null;
   private profile: UserProfile | null = null;
   private readonly dialogRef = inject<MatDialogRef<ProjectEmailDialogComponent>>(MatDialogRef, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(
     fb: FormBuilder,
@@ -128,22 +130,22 @@ export class ProjectEmailDialogComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.contactService.emailStatus().pipe(catchError(() => of(null))).subscribe(status => {
+    this.contactService.emailStatus().pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe(status => {
       this.sending = status;
       this.changes.markForCheck();
     });
     const cvProfileService = this.optionalService(CvProfileService);
-    cvProfileService?.list(true).pipe(catchError(() => of([]))).subscribe(profiles => {
+    cvProfileService?.list(true).pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef)).subscribe(profiles => {
       this.cvProfiles = profiles.filter(p => !p.archived);
       this.changes.markForCheck();
     });
     const profileCvService = this.optionalService(ProfileCvService);
-    profileCvService?.info?.().pipe(catchError(() => of(null))).subscribe(cv => {
+    profileCvService?.info?.().pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe(cv => {
       this.keptCv = cv;
       this.changes.markForCheck();
     });
     const bookingService = this.optionalService(BookingService);
-    bookingService?.page().pipe(catchError(() => of(null))).subscribe(page => {
+    bookingService?.page().pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe(page => {
       this.bookingPage = page;
       if (this.lastFilled && !this.hasEdits()) {
         this.fill();
@@ -152,7 +154,7 @@ export class ProjectEmailDialogComponent implements OnInit {
     });
     // The CV attached is the opportunity's latest version when it keeps one; without, the profile closest to it.
     if (this.project.id) {
-      this.cvVersions.list(this.project.id).pipe(catchError(() => of([]))).subscribe(versions => {
+      this.cvVersions.list(this.project.id).pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef)).subscribe(versions => {
         this.versions = versions;
         if (versions.length) {
           this.form.controls['cv'].setValue(versions[0].id);
@@ -173,7 +175,7 @@ export class ProjectEmailDialogComponent implements OnInit {
       contacts,
       own: this.templateService.list().pipe(recover<EmailTemplate[]>([])),
       profile: this.userService.getUserProfile().pipe(map((profile): UserProfile | null => profile), recover<UserProfile | null>(null))
-    }).subscribe(({ contacts, own, profile }) => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ contacts, own, profile }) => {
       const merged = this.project.contact && !contacts.some(c => c.id === this.project.contact?.id)
         ? [this.project.contact, ...contacts]
         : contacts;
@@ -265,7 +267,7 @@ export class ProjectEmailDialogComponent implements OnInit {
       return;
     }
     this.polishing = true;
-    this.ai.polish(subject ?? '', body, tone).subscribe({
+    this.ai.polish(subject ?? '', body, tone).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: draft => {
         this.polishing = false;
         this.beforePolish = { subject, body };
@@ -319,7 +321,7 @@ export class ProjectEmailDialogComponent implements OnInit {
       ...(dossier && !useKeptCv && value.cvFormat === 'DOCX' ? { cvFormat: 'DOCX' as const } : {}),
       ...(useKeptCv ? { useKeptCv: true } : {})
     };
-    this.contactService.sendEmail(recipient.id, payload).subscribe({
+    this.contactService.sendEmail(recipient.id, payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.sendingNow = false;
         this.notificationService.success('emails.send.sent', undefined, { name: `${recipient.firstName ?? ''} ${recipient.lastName ?? ''}`.trim() });

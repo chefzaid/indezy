@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnInit, Output, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -55,6 +56,7 @@ export class ProfilePreferencesComponent implements OnInit, LeavesUnsaved {
   private readonly notificationService = inject(NotificationService);
   private readonly themeService = inject(ThemeService);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
   private reloadTimer: ReturnType<typeof setTimeout> | null = null;
 
   preferencesForm: FormGroup;
@@ -92,7 +94,8 @@ export class ProfilePreferencesComponent implements OnInit, LeavesUnsaved {
   }
 
   load(): void {
-    this.userManagementService.getUserPreferences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.userManagementService.getUserPreferences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (preferences: UserPreferences) => {
         this.preferencesUnread = false;
         this.version = preferences.version;

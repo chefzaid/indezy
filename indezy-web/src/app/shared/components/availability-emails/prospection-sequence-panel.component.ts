@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -122,6 +123,7 @@ export class ProspectionSequencePanelComponent implements OnInit {
   private readonly service = inject(ProspectionSequenceService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   readonly sequences = signal<ProspectionSequenceView[]>([]);
   readonly saving = signal(false);
@@ -148,7 +150,8 @@ export class ProspectionSequencePanelComponent implements OnInit {
   }
 
   load(): void {
-    this.service.list().pipe(takeUntilDestroyed(this.destroyRef))
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.list().pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ next: rows => this.sequences.set(rows), error: () => undefined });
   }
 

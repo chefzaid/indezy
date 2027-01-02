@@ -333,6 +333,7 @@
   }
   @if (showComments) {
     <app-post-comments [post]="post" (counted)="post = { ...post, comments: $event }"
-      (postMutated)="post = post.version !== undefined ? { ...post, version: post.version + 1 } : post"></app-post-comments>
+      (postMutated)="post = post.version !== undefined ? { ...post, version: post.version + 1 } : post"
+      (postConflict)="refreshPost(true)"></app-post-comments>
   }
 </article>

@@ -98,6 +98,7 @@ export class InvoicesComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly searchInput$ = new Subject<string>();
   private openingDialog = false;
@@ -218,7 +219,8 @@ export class InvoicesComponent implements OnInit {
     this.loading = true;
     this.loadFailed = false;
     this.cdr.markForCheck();
-    forkJoin({ invoices: this.invoiceService.list(freelanceId), billing: this.billingService.identity() })
+    this.loadSub?.unsubscribe();
+    this.loadSub = forkJoin({ invoices: this.invoiceService.list(freelanceId), billing: this.billingService.identity() })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
       next: ({ invoices, billing }) => {

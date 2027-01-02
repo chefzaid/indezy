@@ -87,13 +87,18 @@ export class AdminService {
   }
 
   /** Decides a report and every open report of the same target; the days for a suspension. */
-  decide(id: number, outcome: ReportOutcome, note: string | null, days: number | null): Observable<ModerationQueue> {
-    return this.http.put<ModerationQueue>(`${this.API_URL}/network/reports/${id}`, { outcome, note, days });
+  decide(id: number, outcome: ReportOutcome, note: string | null, days: number | null, version?: number): Observable<ModerationQueue> {
+    const body = version !== undefined ? { outcome, note, days, version } : { outcome, note, days };
+    return this.http.put<ModerationQueue>(`${this.API_URL}/network/reports/${id}`, body);
   }
 
   /** Publishes or rejects a post or a comment the spam score held. */
-  release(id: number, publish: boolean): Observable<ModerationQueue> {
-    return this.http.put<ModerationQueue>(`${this.API_URL}/network/held/${id}`, null, { params: new HttpParams().set('publish', publish) });
+  release(id: number, publish: boolean, version?: number): Observable<ModerationQueue> {
+    let params = new HttpParams().set('publish', publish);
+    if (version !== undefined) {
+      params = params.set('version', version);
+    }
+    return this.http.put<ModerationQueue>(`${this.API_URL}/network/held/${id}`, null, { params });
   }
 
   /** Publishes a held review, with its text/sections edited out when given, or rejects it. */
@@ -101,9 +106,11 @@ export class AdminService {
     id: number,
     publish: boolean,
     text: string | null = null,
-    sections?: { pros?: string | null; cons?: string | null; advice?: string | null }
+    sections?: { pros?: string | null; cons?: string | null; advice?: string | null },
+    version?: number
   ): Observable<ModerationQueue> {
-    const body = sections ? { publish, text, ...sections } : { publish, text };
+    const base = sections ? { publish, text, ...sections } : { publish, text };
+    const body = version !== undefined ? { ...base, version } : base;
     return this.http.put<ModerationQueue>(`${this.API_URL}/network/held-reviews/${id}`, body);
   }
 
@@ -113,7 +120,8 @@ export class AdminService {
   }
 
   /** Unbans or lifts suspension on a network member. */
-  liftSanction(accountId: number): Observable<SanctionedMember[]> {
-    return this.http.delete<SanctionedMember[]>(`${this.API_URL}/network/sanctioned/${accountId}`);
+  liftSanction(accountId: number, version?: number): Observable<SanctionedMember[]> {
+    const params = version !== undefined ? new HttpParams().set('version', version) : undefined;
+    return this.http.delete<SanctionedMember[]>(`${this.API_URL}/network/sanctioned/${accountId}`, params ? { params } : {});
   }
 }

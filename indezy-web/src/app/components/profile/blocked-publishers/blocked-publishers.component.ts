@@ -29,6 +29,7 @@ export class BlockedPublishersComponent implements OnInit {
   loading = true;
   failed = false;
   saving = false;
+  readonly removingIds = new Set<number>();
   name = '';
 
   private readonly offerService = inject(OfferService);
@@ -88,20 +89,29 @@ export class BlockedPublishersComponent implements OnInit {
   }
 
   remove(block: OfferPublisherBlock): void {
+    if (this.removingIds.has(block.id)) {
+      return;
+    }
     this.confirm.confirm({
       messageKey: 'profile.blockedPublishers.unblockConfirm',
       messageParams: { publisher: block.name },
       confirmKey: 'offers.publisher.unblock'
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.removingIds.has(block.id)) {
         return;
       }
+      this.removingIds.add(block.id);
       const before = this.blocks;
       this.blocks = this.blocks.filter(known => known.id !== block.id);
       this.changes.markForCheck();
       this.offerService.unblockPublisher(block.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => this.notifications.success('profile.blockedPublishers.unblocked', 4000, { publisher: block.name }),
+        next: () => {
+          this.removingIds.delete(block.id);
+          this.notifications.success('profile.blockedPublishers.unblocked', 4000, { publisher: block.name });
+          this.changes.markForCheck();
+        },
         error: () => {
+          this.removingIds.delete(block.id);
           this.blocks = before;
           this.changes.markForCheck();
         }

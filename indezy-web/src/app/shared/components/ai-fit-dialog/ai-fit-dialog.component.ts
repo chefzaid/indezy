@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, ProviderToken, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Injector, ProviderToken, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -42,6 +43,7 @@ export class AiFitDialogComponent {
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly dialogRef = inject<MatDialogRef<AiFitDialogComponent, boolean>>(MatDialogRef, { optional: true });
 
   readonly form = this.fb.nonNullable.group({ priorities: ['', Validators.maxLength(1000)] });
@@ -76,7 +78,7 @@ export class AiFitDialogComponent {
     const language: DocumentLanguage = documentLanguage(this.translate);
     this.weighing = true;
     this.errorKey = null;
-    this.ai.weigh(this.data.projectId, language, this.form.getRawValue().priorities.trim() || null).subscribe({
+    this.ai.weigh(this.data.projectId, language, this.form.getRawValue().priorities.trim() || null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: fit => {
         this.fit = fit;
         this.weighing = false;
@@ -122,7 +124,7 @@ export class AiFitDialogComponent {
       return;
     }
     this.keeping = true;
-    projects.addProjectNote(this.data.projectId, this.formatFit(this.fit)).subscribe({
+    projects.addProjectNote(this.data.projectId, this.formatFit(this.fit)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.keeping = false;
         notifications?.success('ai.fit.kept');
@@ -145,7 +147,8 @@ export class AiFitDialogComponent {
     }
     this.applyingRate = true;
     projects.getById(this.data.projectId).pipe(
-      switchMap(project => projects.update(this.data.projectId, { ...project, askedDailyRate: rate }))
+      switchMap(project => projects.update(this.data.projectId, { ...project, askedDailyRate: rate })),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => {
         this.applyingRate = false;

@@ -11,7 +11,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { DatePipe } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Observable, concatMap, from, map, of, catchError, switchMap, toArray } from 'rxjs';
+import { Observable, Subscription, concatMap, from, map, of, catchError, switchMap, toArray } from 'rxjs';
 import { AvailabilityRecipient, BookingPage, ContactEmailStatus, CvProfile, DocumentLanguage, EmailTemplate, NetworkPost, ProspectionCampaign, ScheduledEmail } from '../../../models';
 import { UserProfile } from '../../../models/user-management.models';
 import { BookingService } from '../../../services/booking/booking.service';
@@ -85,6 +85,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private campaignsSub?: Subscription;
 
   readonly availableVariablesHint = EMAIL_VARIABLES.map(v => `{{${v}}}`).join(' ');
   emailTemplates: EmailTemplate[] = [];
@@ -239,7 +240,8 @@ export class AvailabilityEmailsComponent implements OnInit {
   setTargetCv(recipient: AvailabilityRecipient, profileId: number): void { this.targetCvs.set(recipient.id, profileId); }
 
   loadCampaigns(): void {
-    this.contacts.campaigns().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.campaignsSub?.unsubscribe();
+    this.campaignsSub = this.contacts.campaigns().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: campaigns => {
         this.campaigns = Array.isArray(campaigns) ? campaigns : [];
         this.changes.markForCheck();

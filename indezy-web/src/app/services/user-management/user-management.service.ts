@@ -76,7 +76,10 @@ export class UserManagementService {
     const { version: _stale, ...rest } = profile;
     const payload: Partial<UserProfile> = resolved !== undefined ? { ...rest, version: resolved } : rest;
     return this.http.put<UserProfile>(`${this.API_URL}/profile`, payload)
-      .pipe(tap(saved => this.syncUserVersion(saved?.version)));
+      .pipe(tap({
+        next: saved => this.syncUserVersion(saved?.version),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.syncUserVersion(null); } }
+      }));
   }
 
   /** Uploads an avatar image; resolves with the stored avatar (a data URL) as plain text. */
@@ -123,7 +126,10 @@ export class UserManagementService {
     const { version: _stale, ...rest } = preferences;
     const payload: Partial<UserPreferences> = resolved !== undefined ? { ...rest, version: resolved } : rest;
     return this.http.put<UserPreferences>(`${this.API_URL}/preferences`, payload)
-      .pipe(tap(saved => this.syncUserVersion(saved?.version)));
+      .pipe(tap({
+        next: saved => this.syncUserVersion(saved?.version),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.syncUserVersion(null); } }
+      }));
   }
 
   // Notification Settings
@@ -139,7 +145,10 @@ export class UserManagementService {
     const { version: _stale, ...rest } = settings;
     const payload: Partial<UserNotificationSettings> = resolved !== undefined ? { ...rest, version: resolved } : rest;
     return this.http.put<UserNotificationSettings>(`${this.API_URL}/notifications`, payload)
-      .pipe(tap(saved => this.syncUserVersion(saved?.version)));
+      .pipe(tap({
+        next: saved => this.syncUserVersion(saved?.version),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.syncUserVersion(null); } }
+      }));
   }
 
   sendTestDigest(): Observable<void> {

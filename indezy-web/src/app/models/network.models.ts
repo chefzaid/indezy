@@ -202,6 +202,7 @@ export interface NetworkComment {
   likes: number;
   liked: boolean;
   replies: NetworkComment[];
+  version?: number;
 }
 
 /** A draft of the reader's: its text, optional kind/details/poll/files, and when it is published on its own, if scheduled. */
@@ -380,6 +381,7 @@ export interface NetworkReport {
   resolvedBy: ReportParty | null;
   resolvedAt: string | null;
   note: string | null;
+  version?: number;
 }
 
 /** A post, or a comment under a post, the spam score held for review. */
@@ -390,6 +392,7 @@ export interface HeldItem {
   text: string;
   reasons: string[];
   createdAt: string;
+  version?: number;
 }
 
 export interface ModerationQueue {
@@ -430,6 +433,7 @@ export interface HeldReview {
   advice?: string | null;
   reasons: string[];
   createdAt: string;
+  version?: number;
 }
 
 export type ReviewKind = 'CLIENT' | 'ESN';

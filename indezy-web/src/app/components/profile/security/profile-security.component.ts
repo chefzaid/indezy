@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnInit, Output, ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControlOptions, FormBuilder, FormGroup, FormGroupDirective, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -49,6 +50,7 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
   private readonly userManagementService = inject(UserManagementService);
   private readonly notificationService = inject(NotificationService);
   private readonly copier = inject(CopyService);
+  private readonly destroyRef = inject(DestroyRef);
 
   passwordForm: FormGroup;
   isUpdating = false;
@@ -79,7 +81,7 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
   }
 
   loadSecuritySettings(): void {
-    this.userManagementService.getSecuritySettings().subscribe({
+    this.userManagementService.getSecuritySettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: settings => this.twoFactorEnabled = settings.twoFactorEnabled,
       error: () => { /* leave 2FA state at its default when settings can't be loaded */ }
     });
@@ -109,7 +111,7 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
     this.isUpdating = true;
     const passwordData: PasswordChangeRequest = this.passwordForm.value;
 
-    this.userManagementService.changePassword(passwordData).subscribe({
+    this.userManagementService.changePassword(passwordData).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.isUpdating = false;
         if (this.passwordFormDirective) {
@@ -141,7 +143,7 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
       return;
     }
     this.isProcessingTwoFactor = true;
-    this.userManagementService.enableTwoFactor().subscribe({
+    this.userManagementService.enableTwoFactor().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: setup => {
         this.twoFactorSetup = setup;
         this.twoFactorQr = buildQrCodeSvg(setup.otpauthUri);
@@ -175,7 +177,7 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
       return;
     }
     this.isProcessingTwoFactor = true;
-    this.userManagementService.verifyTwoFactor(this.twoFactorCode.trim()).subscribe({
+    this.userManagementService.verifyTwoFactor(this.twoFactorCode.trim()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: success => {
         this.isProcessingTwoFactor = false;
         if (success) {
@@ -202,7 +204,7 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
       return;
     }
     this.isProcessingTwoFactor = true;
-    this.userManagementService.disableTwoFactor(this.twoFactorCode.trim()).subscribe({
+    this.userManagementService.disableTwoFactor(this.twoFactorCode.trim()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.isProcessingTwoFactor = false;
         this.twoFactorEnabled = false;

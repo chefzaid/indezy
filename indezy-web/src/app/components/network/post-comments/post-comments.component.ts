@@ -51,6 +51,8 @@ export class PostCommentsComponent implements OnInit, OnChanges {
   @Output() readonly counted = new EventEmitter<number>();
   /** Tells the parent post card when an author action mutated the post row (pin comment / mark answer). */
   @Output() readonly postMutated = new EventEmitter<void>();
+  /** Tells the parent post card to refresh after a 409 Conflict on a post-level action. */
+  @Output() readonly postConflict = new EventEmitter<void>();
   @ViewChild('commentInput') commentInput?: ElementRef<HTMLTextAreaElement>;
 
   readonly max = COMMENT_MAX;
@@ -182,15 +184,22 @@ export class PostCommentsComponent implements OnInit, OnChanges {
       return;
     }
     this.busyIds.add(comment.id);
-    this.network.hideComment(comment.id, !comment.hidden).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req$ = comment.version !== undefined
+      ? this.network.hideComment(comment.id, !comment.hidden, comment.version)
+      : this.network.hideComment(comment.id, !comment.hidden);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyIds.delete(comment.id);
-        this.postMutated.emit();
         this.load();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.busyIds.delete(comment.id);
-        this.notifications.error('network.post.commentError');
+        if (error?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notifications.error('network.post.commentError');
+        }
       }
     });
   }
@@ -200,15 +209,25 @@ export class PostCommentsComponent implements OnInit, OnChanges {
       return;
     }
     this.busyIds.add(comment.id);
-    this.network.pinComment(this.post.id, comment.pinned ? null : comment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const target = comment.pinned ? null : comment.id;
+    const req$ = this.post.version !== undefined
+      ? this.network.pinComment(this.post.id, target, this.post.version)
+      : this.network.pinComment(this.post.id, target);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyIds.delete(comment.id);
         this.postMutated.emit();
         this.load();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.busyIds.delete(comment.id);
-        this.notifications.error('network.post.commentError');
+        if (error?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.postConflict.emit();
+          this.load();
+        } else {
+          this.notifications.error('network.post.commentError');
+        }
       }
     });
   }
@@ -220,15 +239,24 @@ export class PostCommentsComponent implements OnInit, OnChanges {
     }
     this.busyIds.add(comment.id);
     const answer = comment.id === this.post.answerCommentId ? null : comment.id;
-    this.network.answer(this.post.id, answer).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req$ = this.post.version !== undefined
+      ? this.network.answer(this.post.id, answer, this.post.version)
+      : this.network.answer(this.post.id, answer);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyIds.delete(comment.id);
         this.post.answerCommentId = answer;
         this.postMutated.emit();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.busyIds.delete(comment.id);
-        this.notifications.error('network.post.commentError');
+        if (error?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.postConflict.emit();
+          this.load();
+        } else {
+          this.notifications.error('network.post.commentError');
+        }
       }
     });
   }

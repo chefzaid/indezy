@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -113,6 +114,7 @@ export class ClientEmailDialogComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly copier = inject(CopyService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly form = inject(FormBuilder).nonNullable.group({ recipient: [null as number | null], subject: [''], body: [''] });
   contacts: ContactDto[] = [];
@@ -138,7 +140,7 @@ export class ClientEmailDialogComponent implements OnInit {
       contacts: contacts$,
       status: this.contactService.emailStatus().pipe(catchError(() => of(null))),
       profile: this.users.getUserProfile().pipe(map((profile): UserProfile | null => profile), catchError(() => of(null)))
-    }).subscribe(({ contacts, status, profile }) => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ contacts, status, profile }) => {
       this.contacts = contacts.filter(contact => !!contact.email);
       this.status = status;
       this.profile = profile;
@@ -188,7 +190,7 @@ export class ClientEmailDialogComponent implements OnInit {
     const send$ = this.data.deliver ?
       this.data.deliver(recipient.id, { subject, body, language }) :
       this.contactService.sendEmail(recipient.id, { projectId: this.data.projectId, subject, body, track: false, copy: true, language });
-    send$.subscribe({
+    send$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.sending = false;
         this.notifications.success('emails.send.sent', undefined, { name: `${recipient.firstName ?? ''} ${recipient.lastName ?? ''}`.trim() });
@@ -197,7 +199,7 @@ export class ClientEmailDialogComponent implements OnInit {
           this.dialogRef?.close(true);
           return;
         }
-        this.data.sent().subscribe({
+        this.data.sent().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: answer => this.dialogRef?.close(answer ?? true),
           error: (err: unknown) => this.dialogRef?.close(err instanceof HttpErrorResponse && err.status === 409 ? 'conflict' : true)
         });

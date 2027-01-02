@@ -100,5 +100,13 @@ describe('AdminService', () => {
     expect(http.expectOne(c => c.url.endsWith('/admin/accounts/1/sign-out') && c.params.get('version') === '5').request.method).toBe('POST');
     service.resetTwoFactor(1, 6).subscribe();
     expect(http.expectOne(c => c.url.endsWith('/admin/accounts/1/reset-2fa') && c.params.get('version') === '6').request.method).toBe('POST');
+    service.decide(7, 'REMOVED' as never, 'Spam', null, 3).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/network/reports/7')).request.body).toEqual({ outcome: 'REMOVED', note: 'Spam', days: null, version: 3 });
+    service.release(8, true, 4).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/network/held/8') && c.params.get('version') === '4').request.params.get('publish')).toBe('true');
+    service.releaseReview(9, true, 'Clean', undefined, 5).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/network/held-reviews/9')).request.body).toEqual({ publish: true, text: 'Clean', version: 5 });
+    service.liftSanction(9, 2).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/network/sanctioned/9') && c.params.get('version') === '2').request.method).toBe('DELETE');
   });
 });

@@ -182,4 +182,36 @@ describe('PostCommentsComponent', () => {
     component.markAnswer(comment(2));
     expect(notifications.error).toHaveBeenCalledWith('network.post.commentError');
   });
+
+  it('forwards @Version on pin, hide and answer, reloads on 409, and does not bump post version on hide', () => {
+    const versionedPost = { ...post, kind: 'QUESTION' as const, version: 5 };
+    const fixture = create(versionedPost);
+    const component = fixture.componentInstance;
+    const mutated = jasmine.createSpy('postMutated');
+    const conflicts = jasmine.createSpy('postConflict');
+    component.postMutated.subscribe(mutated);
+    component.postConflict.subscribe(conflicts);
+
+    const versionedComment = comment(7, { version: 3 });
+    network.hideComment.and.returnValue(of(undefined));
+    component.hide(versionedComment);
+    expect(network.hideComment).toHaveBeenCalledWith(7, true, 3);
+    expect(mutated).not.toHaveBeenCalled();
+
+    network.hideComment.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    network.comments.calls.reset();
+    component.hide(versionedComment);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(network.comments).toHaveBeenCalled();
+
+    network.pinComment.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.pin(versionedComment);
+    expect(network.pinComment).toHaveBeenCalledWith(9, 7, 5);
+    expect(conflicts).toHaveBeenCalledTimes(1);
+
+    network.answer.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.markAnswer(versionedComment);
+    expect(network.answer).toHaveBeenCalledWith(9, 7, 5);
+    expect(conflicts).toHaveBeenCalledTimes(2);
+  });
 });

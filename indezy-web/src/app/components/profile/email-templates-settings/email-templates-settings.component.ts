@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -66,6 +67,7 @@ export class EmailTemplatesSettingsComponent implements OnInit {
   @ViewChild('bodyInput') private bodyInput?: ElementRef<HTMLTextAreaElement>;
 
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(
     fb: FormBuilder,
@@ -88,7 +90,7 @@ export class EmailTemplatesSettingsComponent implements OnInit {
   loadTemplates(): void {
     this.loading = true;
     this.loadFailed = false;
-    this.templateService.list().subscribe({
+    this.templateService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: templates => {
         this.loading = false;
         this.loadFailed = false;
@@ -194,7 +196,7 @@ export class EmailTemplatesSettingsComponent implements OnInit {
     };
     const isUpdate = this.editing !== 'new';
     const request = isUpdate ? this.templateService.update(this.editing as number, template) : this.templateService.create(template);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.saving = false;
         this.editing = null;
@@ -208,6 +210,7 @@ export class EmailTemplatesSettingsComponent implements OnInit {
           this.form.get('name')!.setErrors({ taken: true });
         } else if (error.status === 409 && (isUpdate || String(error.error?.message).startsWith('This record changed meanwhile'))) {
           this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => {
               this.editing = null;
               this.editingVersion = undefined;
@@ -230,12 +233,12 @@ export class EmailTemplatesSettingsComponent implements OnInit {
     const id = template.id;
     this.confirmDialog.confirm({
       messageKey: 'emails.settings.deleteConfirm', messageParams: { name: template.name }, danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed || this.deletingIds.has(id)) {
         return;
       }
       this.deletingIds.add(id);
-      this.templateService.delete(id).subscribe({
+      this.templateService.delete(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.deletingIds.delete(id);
           this.show(this.templates.filter(item => item.id !== id));

@@ -86,8 +86,9 @@ export class NetworkService {
   }
 
   /** Closes the author's own poll early. */
-  closePoll(postId: number): Observable<NetworkPost> {
-    return this.http.post<NetworkPost>(`${this.API_URL}/posts/${postId}/poll/close`, null);
+  closePoll(postId: number, version?: number): Observable<NetworkPost> {
+    const params = version !== undefined ? new HttpParams().set('version', version) : undefined;
+    return this.http.post<NetworkPost>(`${this.API_URL}/posts/${postId}/poll/close`, null, params ? { params } : {});
   }
 
   /** Dismisses the link preview card on the author's own post. */
@@ -122,8 +123,11 @@ export class NetworkService {
   }
 
   /** Picks a comment under the reader's own question as its answer, or none. */
-  answer(postId: number, commentId: number | null): Observable<void> {
-    const params = commentId === null ? new HttpParams() : new HttpParams().set('commentId', commentId);
+  answer(postId: number, commentId: number | null, version?: number): Observable<void> {
+    let params = commentId === null ? new HttpParams() : new HttpParams().set('commentId', commentId);
+    if (version !== undefined) {
+      params = params.set('version', version);
+    }
     return this.http.put<void>(`${this.API_URL}/posts/${postId}/answer`, null, { params });
   }
 
@@ -194,8 +198,9 @@ export class NetworkService {
   }
 
   /** Turns reposts of the reader's own post off, or on again. */
-  repostsOff(id: number, off: boolean): Observable<NetworkPost> {
-    return this.http.put<NetworkPost>(`${this.API_URL}/posts/${id}/reposts-off`, null, { params: { off } });
+  repostsOff(id: number, off: boolean, version?: number): Observable<NetworkPost> {
+    const params: Record<string, string | number | boolean> = version !== undefined ? { off, version } : { off };
+    return this.http.put<NetworkPost>(`${this.API_URL}/posts/${id}/reposts-off`, null, { params });
   }
 
   /** Saves a post to the reader's private list, or takes it off. */
@@ -247,17 +252,25 @@ export class NetworkService {
     return this.http.delete<void>(`${this.API_URL}/comments/${id}`);
   }
 
-  hideComment(id: number, hidden: boolean): Observable<void> {
-    return this.http.put<void>(`${this.API_URL}/comments/${id}/hidden`, null, { params: { hidden } });
+  hideComment(id: number, hidden: boolean, version?: number): Observable<void> {
+    const params: Record<string, string | number | boolean> = version !== undefined ? { hidden, version } : { hidden };
+    return this.http.put<void>(`${this.API_URL}/comments/${id}/hidden`, null, { params });
   }
 
-  closeComments(postId: number, closed: boolean): Observable<void> {
-    return this.http.put<void>(`${this.API_URL}/posts/${postId}/comments-closed`, null, { params: { closed } });
+  closeComments(postId: number, closed: boolean, version?: number): Observable<void> {
+    const params: Record<string, string | number | boolean> = version !== undefined ? { closed, version } : { closed };
+    return this.http.put<void>(`${this.API_URL}/posts/${postId}/comments-closed`, null, { params });
   }
 
   /** Pins a comment above the others, or none. */
-  pinComment(postId: number, commentId: number | null): Observable<void> {
-    const params: Record<string, number> = commentId === null ? {} : { commentId };
+  pinComment(postId: number, commentId: number | null, version?: number): Observable<void> {
+    const params: Record<string, number> = {};
+    if (commentId !== null) {
+      params['commentId'] = commentId;
+    }
+    if (version !== undefined) {
+      params['version'] = version;
+    }
     return this.http.put<void>(`${this.API_URL}/posts/${postId}/pinned-comment`, null, { params });
   }
 
