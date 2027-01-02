@@ -22,6 +22,8 @@ public interface CampaignRecipientRepository extends JpaRepository<CampaignRecip
 
     List<CampaignRecipient> findByContactIdAndStatusIn(Long contactId, Collection<CampaignRecipientStatus> statuses);
 
+    List<CampaignRecipient> findByContactIdInAndStatusIn(Collection<Long> contactIds, Collection<CampaignRecipientStatus> statuses);
+
     List<CampaignRecipient> findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(
         CampaignRecipientStatus status, Instant cutoff);
 

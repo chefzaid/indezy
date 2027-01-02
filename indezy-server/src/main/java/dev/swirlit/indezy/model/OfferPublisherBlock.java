@@ -3,6 +3,7 @@ package dev.swirlit.indezy.model;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -16,7 +17,8 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "offer_publisher_blocks",
-    uniqueConstraints = @UniqueConstraint(name = "uk_offer_publisher_blocks_freelance_key", columnNames = {"freelance_id", "publisher_key"}))
+    uniqueConstraints = @UniqueConstraint(name = "uk_offer_publisher_blocks_freelance_key", columnNames = {"freelance_id", "publisher_key"}),
+    indexes = @Index(name = "idx_offer_publisher_blocks_freelance_name", columnList = "freelance_id, name"))
 @Getter
 @Setter
 public class OfferPublisherBlock extends BaseEntity {

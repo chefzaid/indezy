@@ -20,8 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** What a workspace does with offers: save, hide, mark as seen. */
 @Service
@@ -75,11 +78,30 @@ public class OfferStateService {
     /** The workspace's state of the offer, then of each of its copies, created (not yet saved) where it never acted. */
     public List<JobOfferState> groupStates(Long freelanceId, Long offerId) {
         JobOfferState first = stateOf(freelanceId, offerId);
-        List<JobOfferState> group = new ArrayList<>(List.of(first));
-        for (JobOffer copy : offers.findCopyGroupOf(first.getOffer())) {
-            if (!copy.getId().equals(offerId)) {
-                group.add(stateOf(freelanceId, copy.getId()));
+        List<JobOffer> copies = offers.findCopyGroupOf(first.getOffer()).stream()
+            .filter(copy -> !copy.getId().equals(offerId))
+            .toList();
+        List<JobOfferState> group = new ArrayList<>(1 + copies.size());
+        group.add(first);
+        if (copies.isEmpty()) {
+            return group;
+        }
+        List<Long> copyIds = copies.stream().map(JobOffer::getId).toList();
+        Map<Long, JobOfferState> existing = states.findByFreelanceIdAndOfferIdIn(freelanceId, copyIds).stream()
+            .collect(Collectors.toMap(state -> state.getOffer().getId(), Function.identity(), (a, b) -> a));
+        Freelance freelance = first.getFreelance();
+        for (JobOffer copy : copies) {
+            JobOfferState copyState = existing.get(copy.getId());
+            if (copyState == null) {
+                if (freelance == null) {
+                    freelance = freelances.findById(freelanceId)
+                        .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.FREELANCE_NOT_FOUND, freelanceId)));
+                }
+                copyState = new JobOfferState();
+                copyState.setOffer(copy);
+                copyState.setFreelance(freelance);
             }
+            group.add(copyState);
         }
         return group;
     }

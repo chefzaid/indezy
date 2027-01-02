@@ -3,6 +3,7 @@ package dev.swirlit.indezy.model;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -15,7 +16,8 @@ import java.time.Instant;
 /** A suggested offer search the workspace dismissed: the same filters are not suggested again. */
 @Entity
 @Table(name = "offer_suggestion_dismissals",
-    uniqueConstraints = @UniqueConstraint(name = "uk_offer_suggestion_dismissals_key", columnNames = {"freelance_id", "suggestion_key"}))
+    uniqueConstraints = @UniqueConstraint(name = "uk_offer_suggestion_dismissals_key", columnNames = {"freelance_id", "suggestion_key"}),
+    indexes = @Index(name = "idx_offer_suggestion_dismissals_freelance_at", columnList = "freelance_id, dismissed_at"))
 @Getter
 @Setter
 public class OfferSuggestionDismissal extends BaseEntity {

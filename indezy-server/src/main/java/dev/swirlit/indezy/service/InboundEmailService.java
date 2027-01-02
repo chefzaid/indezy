@@ -233,12 +233,13 @@ public class InboundEmailService {
                     contact.setEmailBouncedAt(now);
                     contact.setEmailBounceReason(reason);
                 }
-                repo.saveAndFlush(contact);
-                if (prospectionSequences != null) {
-                    prospectionSequences.stopForContact(contact.getId(),
-                        complained ? dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC :
-                            dev.swirlit.indezy.model.enums.CampaignRecipientStatus.OPTED_OUT);
-                }
+            }
+            repo.saveAllAndFlush(matched);
+            if (prospectionSequences != null) {
+                List<Long> contactIds = matched.stream().map(Contact::getId).toList();
+                prospectionSequences.stopForContacts(contactIds,
+                    complained ? dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC :
+                        dev.swirlit.indezy.model.enums.CampaignRecipientStatus.OPTED_OUT);
             }
             return true;
         });

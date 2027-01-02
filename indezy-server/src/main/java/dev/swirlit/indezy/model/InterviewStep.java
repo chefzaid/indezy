@@ -18,7 +18,8 @@ import java.util.List;
     @Index(name = "idx_interview_steps_project", columnList = "project_id"),
     // The push reminders read every workspace's planned steps starting soon, every 5 minutes.
     @Index(name = "idx_interview_steps_status_date", columnList = "status, date"),
-    @Index(name = "idx_interview_steps_date", columnList = "date")
+    @Index(name = "idx_interview_steps_date", columnList = "date"),
+    @Index(name = "idx_interview_steps_project_date_pos", columnList = "project_id, date, position")
 })
 @Getter
 @Setter

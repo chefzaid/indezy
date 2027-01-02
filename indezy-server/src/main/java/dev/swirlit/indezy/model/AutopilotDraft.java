@@ -19,7 +19,8 @@ import lombok.Setter;
     @Index(name = "idx_autopilot_drafts_contact", columnList = "contact_id"),
     @Index(name = "idx_autopilot_drafts_created_at", columnList = "created_at"),
     @Index(name = "idx_autopilot_drafts_freelance_created", columnList = "freelance_id, created_at"),
-    @Index(name = "idx_autopilot_drafts_freelance_contact_created", columnList = "freelance_id, contact_id, created_at")
+    @Index(name = "idx_autopilot_drafts_freelance_contact_created", columnList = "freelance_id, contact_id, created_at"),
+    @Index(name = "idx_autopilot_drafts_contact_created", columnList = "contact_id, created_at")
 })
 @Getter
 @Setter

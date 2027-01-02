@@ -3,6 +3,7 @@ package dev.swirlit.indezy.repository;
 import dev.swirlit.indezy.model.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -60,6 +61,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByPasswordResetHash(String hash);
 
     /** The accounts that share their rates with the network's benchmark. */
+    @EntityGraph(attributePaths = "skillDetails")
     List<User> findByShareRatesTrue();
 
     /** The accounts whose ESN records count in the scorecards across members: all but those that turned it off. */
@@ -102,6 +104,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     /** The account whose public profile has this address name, shown or not. */
     Optional<User> findByPublicProfileSlug(String slug);
+
+    /** Public profile account with skills and skill details eagerly loaded for rendering without lazy follow-ups. */
+    @EntityGraph(attributePaths = {"skills", "skillDetails"})
+    Optional<User> findWithProfileByPublicProfileSlug(String slug);
 
     /** The active verified accounts with the weekly digest on that were not sent the digest of {@code week} yet. */
     @Query("SELECT u.id FROM User u WHERE u.weeklyReports = TRUE AND u.deletedAt IS NULL AND u.disabledAt IS NULL " +

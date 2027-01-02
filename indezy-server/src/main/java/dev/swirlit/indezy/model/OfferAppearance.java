@@ -22,7 +22,8 @@ import java.time.Instant;
     uniqueConstraints = @UniqueConstraint(name = "uk_offer_appearances_site_external_id", columnNames = {"site", "external_id"}),
     indexes = {
         @Index(name = "idx_offer_appearances_publisher_key", columnList = "publisher_key"),
-        @Index(name = "idx_offer_appearances_first_seen", columnList = "first_seen_at")
+        @Index(name = "idx_offer_appearances_first_seen", columnList = "first_seen_at"),
+        @Index(name = "idx_offer_appearances_publisher_first_seen", columnList = "publisher_key, first_seen_at")
     })
 @Getter
 @Setter

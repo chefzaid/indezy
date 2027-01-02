@@ -29,6 +29,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -203,6 +204,34 @@ public class ProspectionSequenceService {
         }
         recipientRepo.saveAll(active);
         scheduledEmails.deleteByContactIdAndCampaignIdIn(contactId, campaignIds);
+        return active.size();
+    }
+
+    /** Batched variant of {@link #stopForContact} for multi-contact delivery webhooks (bounces/complaints). */
+    @Transactional
+    public int stopForContacts(Collection<Long> contactIds, CampaignRecipientStatus reason) {
+        if (contactIds == null || contactIds.isEmpty()) {
+            return 0;
+        }
+        List<Long> ids = contactIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        if (ids.size() == 1) {
+            return stopForContact(ids.getFirst(), reason);
+        }
+        List<CampaignRecipient> active = recipientRepo.findByContactIdInAndStatusIn(ids, STOPPABLE);
+        if (active.isEmpty()) {
+            return 0;
+        }
+        List<Long> stoppedContactIds = active.stream().map(CampaignRecipient::getContactId).distinct().toList();
+        List<Long> campaignIds = active.stream().map(CampaignRecipient::getCampaignId).distinct().toList();
+        for (CampaignRecipient r : active) {
+            r.setStatus(reason);
+            r.setNextSendAt(null);
+        }
+        recipientRepo.saveAll(active);
+        scheduledEmails.deleteByContactIdInAndCampaignIdIn(stoppedContactIds, campaignIds);
         return active.size();
     }
 

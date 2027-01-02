@@ -20,7 +20,8 @@ import java.time.LocalDate;
     @Index(name = "idx_expenses_freelance_date", columnList = "freelance_id, spent_on"),
     @Index(name = "idx_expenses_project", columnList = "project_id"),
     @Index(name = "idx_expenses_project_rebillable", columnList = "project_id, rebillable, invoice_id"),
-    @Index(name = "idx_expenses_invoice", columnList = "invoice_id")
+    @Index(name = "idx_expenses_invoice", columnList = "invoice_id"),
+    @Index(name = "idx_expenses_freelance_category_spent", columnList = "freelance_id, category, spent_on")
 })
 @Getter
 @Setter

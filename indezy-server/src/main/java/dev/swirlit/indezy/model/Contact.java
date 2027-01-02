@@ -16,7 +16,8 @@ import java.time.LocalDateTime;
     @Index(name = "idx_contacts_freelance", columnList = "freelance_id"),
     @Index(name = "idx_contacts_client", columnList = "client_id"),
     @Index(name = "idx_contacts_manager", columnList = "manager_id"),
-    @Index(name = "idx_contacts_email", columnList = "email")
+    @Index(name = "idx_contacts_email", columnList = "email"),
+    @Index(name = "idx_contacts_freelance_anonymized_updated", columnList = "freelance_id, anonymized_at, updated_at")
 })
 @Getter
 @Setter

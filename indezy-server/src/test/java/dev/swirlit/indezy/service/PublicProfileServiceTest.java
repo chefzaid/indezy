@@ -38,7 +38,7 @@ class PublicProfileServiceTest {
         user.setAvatar("https://cdn.example/alice.png");
         user.setPublicProfileEnabled(true);
         user.setPublicProfileSlug("alice");
-        when(users.findByPublicProfileSlug("alice")).thenReturn(Optional.of(user));
+        when(users.findWithProfileByPublicProfileSlug("alice")).thenReturn(Optional.of(user));
     }
 
     @Test

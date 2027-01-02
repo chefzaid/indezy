@@ -18,14 +18,15 @@ public interface ActivityReportRepository extends JpaRepository<ActivityReport, 
     @Query("select r from ActivityReport r where r.id = :id")
     Optional<ActivityReport> findByIdForUpdate(@Param("id") Long id);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project", "project.client", "days"})
     Optional<ActivityReport> findByProjectIdAndReportYearAndReportMonth(Long projectId, int reportYear, int reportMonth);
 
     /** A project's reports, latest month first. */
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project", "project.client"})
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project", "project.client", "days"})
     List<ActivityReport> findByProjectIdOrderByReportYearDescReportMonthDesc(Long projectId);
 
     /** Every report of a workspace, for the account data export. */
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project", "project.client"})
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project", "project.client", "days"})
     List<ActivityReport> findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(Long freelanceId);
 
     /** Activity reports in a workspace validated by a person matching a contact's full name (for GDPR access export). */

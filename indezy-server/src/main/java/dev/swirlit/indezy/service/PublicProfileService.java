@@ -134,7 +134,7 @@ public class PublicProfileService {
 
     @Transactional(readOnly = true)
     public PublicProfileDto view(String slug) {
-        User user = users.findByPublicProfileSlug(slug.toLowerCase(Locale.ROOT))
+        User user = users.findWithProfileByPublicProfileSlug(slug.toLowerCase(Locale.ROOT))
             .filter(owner -> owner.getPublicProfileEnabled() && owner.isActive())
             .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
         Optional<Freelance> freelance = freelances.findByEmail(user.getEmail());

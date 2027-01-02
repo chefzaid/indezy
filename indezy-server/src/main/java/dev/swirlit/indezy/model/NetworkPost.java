@@ -35,7 +35,8 @@ import java.util.Set;
     @Index(name = "idx_network_posts_author_kind_created", columnList = "author_id, kind, created_at"),
     @Index(name = "idx_network_posts_kind_created", columnList = "kind, created_at"),
     @Index(name = "idx_network_posts_pinned_comment", columnList = "pinned_comment_id"),
-    @Index(name = "idx_network_posts_answer_comment", columnList = "answer_comment_id")
+    @Index(name = "idx_network_posts_answer_comment", columnList = "answer_comment_id"),
+    @Index(name = "idx_network_posts_author_community_created", columnList = "author_id, community_id, created_at")
 })
 @Getter
 @Setter

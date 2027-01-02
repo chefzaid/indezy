@@ -62,7 +62,7 @@ class OfferStateServiceTest {
         copyState.setOffer(copy);
         copyState.setSeenAt(NOW.minusSeconds(60));
         when(states.findByFreelanceIdAndOfferId(3L, 7L)).thenReturn(Optional.empty());
-        when(states.findByFreelanceIdAndOfferId(3L, 8L)).thenReturn(Optional.of(copyState));
+        when(states.findByFreelanceIdAndOfferIdIn(3L, List.of(8L))).thenReturn(List.of(copyState));
         when(offers.findById(7L)).thenReturn(Optional.of(offer));
         when(freelances.findById(3L)).thenReturn(Optional.of(freelance));
         when(offers.findCopyGroupOf(offer)).thenReturn(List.of(offer, copy));

@@ -2,6 +2,7 @@ package dev.swirlit.indezy.repository;
 
 import dev.swirlit.indezy.dto.OfferStateDto;
 import dev.swirlit.indezy.model.JobOfferState;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -15,7 +16,11 @@ import java.util.Optional;
 @Repository
 public interface JobOfferStateRepository extends JpaRepository<JobOfferState, Long> {
 
+    @EntityGraph(attributePaths = {"offer", "importedProject"})
     Optional<JobOfferState> findByFreelanceIdAndOfferId(Long freelanceId, Long offerId);
+
+    @EntityGraph(attributePaths = {"offer", "importedProject"})
+    List<JobOfferState> findByFreelanceIdAndOfferIdIn(Long freelanceId, Collection<Long> offerIds);
 
     /** A workspace's state of each given offer it acted on. */
     @Query("select new dev.swirlit.indezy.dto.OfferStateDto(o.id, s.saved, s.hidden, " +

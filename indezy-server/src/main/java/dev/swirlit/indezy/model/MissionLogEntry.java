@@ -29,7 +29,8 @@ import java.util.List;
 @Table(name = "mission_log_entries", indexes = {
     @Index(name = "idx_mission_log_project_week", columnList = "project_id, week_start"),
     @Index(name = "idx_mission_log_freelance", columnList = "freelance_id"),
-    @Index(name = "idx_mission_log_entries_freelance_week", columnList = "freelance_id, week_start")
+    @Index(name = "idx_mission_log_entries_freelance_week", columnList = "freelance_id, week_start"),
+    @Index(name = "idx_mission_log_project_cra_week", columnList = "project_id, include_in_cra, week_start")
 })
 @Getter
 @Setter

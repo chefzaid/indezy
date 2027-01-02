@@ -16,7 +16,8 @@ import lombok.Setter;
 @Table(name = "network_restrictions",
     indexes = {
         @Index(name = "idx_network_restrictions_target", columnList = "target_id"),
-        @Index(name = "idx_network_restrictions_target_kind", columnList = "target_id, kind")
+        @Index(name = "idx_network_restrictions_target_kind", columnList = "target_id, kind"),
+        @Index(name = "idx_network_restrictions_owner_kind", columnList = "owner_id, kind")
     },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_restrictions", columnNames = {"owner_id", "target_id", "kind"}))
 @Getter

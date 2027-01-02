@@ -163,12 +163,12 @@ class InboundEmailServiceTest {
         assertThat(service.receive(signed(bounceJson))).isEqualTo(InboundEmailService.Outcome.RECORDED);
         assertThat(c.getEmailBouncedAt()).isNotNull();
         assertThat(c.getEmailBounceReason()).isEqualTo("Mailbox full");
-        verify(prospectionSequences).stopForContact(30L, CampaignRecipientStatus.OPTED_OUT);
+        verify(prospectionSequences).stopForContacts(List.of(30L), CampaignRecipientStatus.OPTED_OUT);
 
         String complaintJson = "{\"type\":\"email.complained\",\"data\":{\"to\":[\"bounced@esn.fr\"]}}";
         assertThat(service.receive(signed(complaintJson))).isEqualTo(InboundEmailService.Outcome.RECORDED);
         assertThat(c.getDoNotContact()).isTrue();
-        verify(prospectionSequences).stopForContact(30L, CampaignRecipientStatus.STOPPED_DNC);
+        verify(prospectionSequences).stopForContacts(List.of(30L), CampaignRecipientStatus.STOPPED_DNC);
 
         // Forwarded expense receipt
         User owner = new User();
