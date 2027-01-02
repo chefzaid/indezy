@@ -260,14 +260,24 @@ export class OnboardingComponent implements OnInit, OnDestroy, LeavesUnsaved {
       return;
     }
     this.isSaving = true;
-    this.auth.completeOnboarding().pipe(takeUntil(this.destroy$)).subscribe({
+    const version = this.users.resolveUserVersion
+      ? this.users.resolveUserVersion(this.profile?.version)
+      : this.profile?.version;
+    const complete$ = version !== undefined ? this.auth.completeOnboarding(version) : this.auth.completeOnboarding();
+    complete$.pipe(takeUntil(this.destroy$)).subscribe({
       next: () => {
         this.completed = true;
         this.isSaving = false;
         void this.router.navigateByUrl(route);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.isSaving = false;
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => this.loadProfile());
+          return;
+        }
         this.notifications.error('onboarding.finishError');
       }
     });

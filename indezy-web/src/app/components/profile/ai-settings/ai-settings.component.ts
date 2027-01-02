@@ -118,7 +118,9 @@ export class AiSettingsComponent implements OnInit {
         event.source.checked = !on;
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.notifications.error('errors.recordChangedMeanwhile');
+          this.loadStatus();
           this.loadPreferences();
+          this.userMutated.emit();
         } else {
           this.notifications.error('ai.settings.autopilotError');
         }
@@ -160,6 +162,7 @@ export class AiSettingsComponent implements OnInit {
           this.notifications.error('errors.recordChangedMeanwhile');
           this.loadStatus();
           this.loadPreferences();
+          this.userMutated.emit();
         } else {
           this.notifications.error(error.status === 400 ? 'ai.settings.keyInvalid' : aiErrorKey(error));
         }
@@ -195,6 +198,7 @@ export class AiSettingsComponent implements OnInit {
           this.notifications.error('errors.recordChangedMeanwhile');
           this.loadStatus();
           this.loadPreferences();
+          this.userMutated.emit();
         } else {
           this.notifications.error(aiErrorKey(error));
         }
@@ -226,6 +230,7 @@ export class AiSettingsComponent implements OnInit {
           this.notifications.error('errors.recordChangedMeanwhile');
           this.loadStatus();
           this.loadPreferences();
+          this.userMutated.emit();
         } else {
           this.notifications.error(aiErrorKey(error));
         }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Inject, OnDestroy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subject, takeUntil } from 'rxjs';
 
 import { PipelineTemplate, ProjectDto } from '../../../models';
 import { PipelineTemplateService } from '../../../services/pipeline-template/pipeline-template.service';
@@ -30,10 +31,11 @@ interface ClientChoice {
   styles: ['.template-form { display: flex; flex-direction: column; width: 100%; min-width: 0; padding-top: 4px; }'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class TemplateSaveDialogComponent {
+export class TemplateSaveDialogComponent implements OnDestroy {
   readonly choices: ClientChoice[];
   readonly form: FormGroup;
   saving = false;
+  private readonly destroy$ = new Subject<void>();
 
   constructor(
     fb: FormBuilder,
@@ -61,7 +63,7 @@ export class TemplateSaveDialogComponent {
     }
     this.saving = true;
     const { name, clientId } = this.form.value;
-    this.templateService.create(name.trim(), this.project.id!, clientId ?? undefined).subscribe({
+    this.templateService.create(name.trim(), this.project.id!, clientId ?? undefined).pipe(takeUntil(this.destroy$)).subscribe({
       next: template => {
         this.notificationService.success('steps.templates.saved');
         this.dialogRef.close(template);
@@ -75,5 +77,10 @@ export class TemplateSaveDialogComponent {
         }
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 }

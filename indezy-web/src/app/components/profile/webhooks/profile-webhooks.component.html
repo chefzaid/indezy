@@ -43,7 +43,7 @@
           <button mat-stroked-button type="button" (click)="ping(webhook)" [disabled]="!webhook.active || busy.has(webhook.id)" data-ping>
             {{ 'profile.webhooks.ping' | translate }}
           </button>
-          <button mat-button type="button" (click)="startEdit(webhook)" [disabled]="busy.has(webhook.id)" data-edit-webhook>
+          <button mat-button type="button" (click)="startEdit(webhook)" [disabled]="busy.has(webhook.id)" [attr.aria-expanded]="editingId === webhook.id" data-edit-webhook>
             {{ 'common.edit' | translate }}
           </button>
           <button mat-button type="button" (click)="rotateSecret(webhook)" [disabled]="busy.has(webhook.id)" data-rotate-webhook>

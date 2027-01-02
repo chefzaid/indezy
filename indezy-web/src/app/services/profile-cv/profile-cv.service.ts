@@ -20,17 +20,19 @@ export class ProfileCvService {
       .pipe(map((response: HttpResponse<ProfileCv>) => response.status === 204 ? null : response.body));
   }
 
-  keep(file: File): Observable<ProfileCv> {
+  keep(file: File, version?: number): Observable<ProfileCv> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post<ProfileCv>(this.url, form);
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<ProfileCv>(this.url, form, options);
   }
 
   download(): Observable<Blob> {
     return this.http.get(this.url, { responseType: 'blob' });
   }
 
-  remove(): Observable<void> {
-    return this.http.delete<void>(this.url);
+  remove(version?: number): Observable<void> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<void>(this.url, options);
   }
 }

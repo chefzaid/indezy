@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -50,6 +51,7 @@ export interface GroupChoice {
 export class GroupDialogComponent implements OnInit {
   private readonly network = inject(NetworkService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly dialogRef = inject<MatDialogRef<GroupDialogComponent, GroupChoice>>(MatDialogRef);
   readonly request = inject<GroupRequest>(MAT_DIALOG_DATA);
 
@@ -71,7 +73,7 @@ export class GroupDialogComponent implements OnInit {
   ngOnInit(): void {
     this.network.membership().pipe(switchMap(membership => membership.handle
       ? forkJoin([this.network.followers(membership.handle), this.network.following(membership.handle)])
-      : of<[MemberCard[], MemberCard[]]>([[], []]))).subscribe({
+      : of<[MemberCard[], MemberCard[]]>([[], []])), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ([followers, following]) => {
         const byHandle = new Map([...followers, ...following].map(member => [member.handle, member]));
         this.followers = [...byHandle.values()].filter(member => !this.request.present.includes(member.handle))

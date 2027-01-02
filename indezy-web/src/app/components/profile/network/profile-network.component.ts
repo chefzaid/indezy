@@ -87,6 +87,10 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
   private loadSub?: Subscription;
   private aboutSub?: Subscription;
+  private messagingSub?: Subscription;
+  private noticesSub?: Subscription;
+  private restrictionsSub?: Subscription;
+  private invitationsSub?: Subscription;
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly fieldNames = CARD_FIELDS;
@@ -132,6 +136,14 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       set isSavingAbout(value: boolean) { component.isSavingAbout = value; },
       get aboutSub(): Subscription | undefined { return component.aboutSub; },
       set aboutSub(value: Subscription | undefined) { component.aboutSub = value; },
+      get messagingSub(): Subscription | undefined { return component.messagingSub; },
+      set messagingSub(value: Subscription | undefined) { component.messagingSub = value; },
+      get noticesSub(): Subscription | undefined { return component.noticesSub; },
+      set noticesSub(value: Subscription | undefined) { component.noticesSub = value; },
+      get restrictionsSub(): Subscription | undefined { return component.restrictionsSub; },
+      set restrictionsSub(value: Subscription | undefined) { component.restrictionsSub = value; },
+      get invitationsSub(): Subscription | undefined { return component.invitationsSub; },
+      set invitationsSub(value: Subscription | undefined) { component.invitationsSub = value; },
       get noticesOff(): NetworkNotificationType[] | null { return component.noticesOff; },
       set noticesOff(value: NetworkNotificationType[] | null) { component.noticesOff = value; },
       get noticesEmailed(): NetworkNotificationType[] { return component.noticesEmailed; },

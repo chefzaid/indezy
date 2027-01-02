@@ -226,7 +226,7 @@
                 <a [routerLink]="['/m', suggestion.card.handle]">{{ suggestion.card.firstName }} {{ suggestion.card.lastName }}</a>
                 <span class="why">{{ reason(suggestion) }}</span>
               </div>
-              <button mat-stroked-button type="button" (click)="follow(suggestion)" data-suggestion-follow>{{ 'network.page.follow' | translate }}</button>
+              <button mat-stroked-button type="button" [disabled]="followingHandles.has(suggestion.card.handle)" (click)="follow(suggestion)" data-suggestion-follow>{{ 'network.page.follow' | translate }}</button>
             </li>
           }
         </ul>

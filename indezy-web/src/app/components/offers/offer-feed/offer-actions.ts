@@ -61,6 +61,9 @@ export class OfferActions {
   }
 
   importOffer(offer: Offer): void {
+    if (this.host.importing.has(offer.id)) {
+      return;
+    }
     this.host.importing.add(offer.id);
     this.host.markForCheck?.();
     this.managed(this.offers.importOffer(offer.id)).subscribe({

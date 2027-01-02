@@ -4,4 +4,5 @@ export interface ProfileCv {
   contentType: string;
   sizeBytes: number;
   keptAt: string;
+  version?: number;
 }

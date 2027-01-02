@@ -35,7 +35,7 @@ import { memberNames } from './message-thread.utils';
         <form class="who rename" (submit)="$event.preventDefault(); saveTitle.emit()" data-group-rename-form>
           <input #titleField [formControl]="renaming" maxlength="80" (keydown.escape)="cancelRename.emit()"
             [attr.aria-label]="'network.groups.name' | translate" data-group-title-field>
-          <button mat-icon-button type="submit" [disabled]="renaming.invalid" [attr.aria-label]="'common.save' | translate" data-group-title-save>
+          <button mat-icon-button type="submit" [disabled]="renaming.invalid || savingTitle" [attr.aria-label]="'common.save' | translate" data-group-title-save>
             <mat-icon>check</mat-icon>
           </button>
           <button mat-icon-button type="button" (click)="cancelRename.emit()" [attr.aria-label]="'network.post.cancel' | translate">
@@ -64,14 +64,14 @@ import { memberNames } from './message-thread.utils';
         <mat-icon>more_vert</mat-icon>
       </button>
       <mat-menu #options="matMenu">
-        <button mat-menu-item type="button" (click)="toggleSettings.emit({ muted: !conversation.muted })" data-thread-mute>
+        <button mat-menu-item type="button" [disabled]="savingSettings" (click)="toggleSettings.emit({ muted: !conversation.muted })" data-thread-mute>
           <mat-icon>{{ conversation.muted ? 'notifications' : 'notifications_off' }}</mat-icon>
           {{ (conversation.muted ? 'network.messages.unmute' : 'network.messages.mute') | translate }}
         </button>
         <button mat-menu-item type="button" (click)="downloadPdf.emit()" data-thread-pdf>
           <mat-icon>picture_as_pdf</mat-icon>{{ 'network.messages.pdf' | translate }}
         </button>
-        <button mat-menu-item type="button" (click)="toggleSettings.emit({ archived: !conversation.archived })" data-thread-archive>
+        <button mat-menu-item type="button" [disabled]="savingSettings" (click)="toggleSettings.emit({ archived: !conversation.archived })" data-thread-archive>
           <mat-icon>{{ conversation.archived ? 'unarchive' : 'archive' }}</mat-icon>
           {{ (conversation.archived ? 'network.messages.unarchive' : 'network.messages.archive') | translate }}
         </button>
@@ -159,6 +159,8 @@ export class MessageGroupHeaderComponent {
   @Input({ required: true }) conversation!: Conversation;
   @Input() compact = false;
   @Input() renaming: FormControl<string> | null = null;
+  @Input() savingTitle = false;
+  @Input() savingSettings = false;
 
   @Output() readonly saveTitle = new EventEmitter<void>();
   @Output() readonly cancelRename = new EventEmitter<void>();

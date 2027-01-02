@@ -35,7 +35,7 @@
             }
           }
           @if (meetup.editable && !editing) {
-            <button mat-stroked-button type="button" (click)="editing = true" data-event-edit><mat-icon>edit</mat-icon>{{ 'common.edit' | translate }}</button>
+            <button mat-stroked-button type="button" (click)="editing = true" [attr.aria-expanded]="editing" data-event-edit><mat-icon>edit</mat-icon>{{ 'common.edit' | translate }}</button>
             <button mat-stroked-button type="button" class="danger" (click)="cancel()" [disabled]="cancelling" data-event-cancel>
               <mat-icon>event_busy</mat-icon>{{ 'network.events.cancelEvent' | translate }}
             </button>

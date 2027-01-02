@@ -264,7 +264,7 @@ export class NetworkSearchResultsComponent implements OnInit {
   toggleFollow(handle: string): void {
     const undo = this.isFollowing(handle);
     this.pending.add(handle);
-    (undo ? this.network.unfollow(handle) : this.network.follow(handle)).subscribe({
+    (undo ? this.network.unfollow(handle) : this.network.follow(handle)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.pending.delete(handle);
         this.followed.delete(handle);

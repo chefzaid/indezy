@@ -24,6 +24,7 @@ export interface DocumentTemplate {
   found: string[];
   unknown: string[];
   missing: string[];
+  version?: number;
 }
 
 /** A block of an invoice's or a quote's body, under the seller, the heading and the client. */

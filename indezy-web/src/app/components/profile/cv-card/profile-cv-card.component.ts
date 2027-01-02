@@ -140,7 +140,9 @@ export class ProfileCvCardComponent implements OnInit {
     }
     this.busy = true;
     this.changes.markForCheck();
-    this.cvs.keep(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.cv?.version;
+    const keep$ = version !== undefined ? this.cvs.keep(file, version) : this.cvs.keep(file);
+    keep$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: cv => {
         this.busy = false;
         this.notifications.success('profileCv.kept');
@@ -148,6 +150,11 @@ export class ProfileCvCardComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.busy = false;
+        if (error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.reload();
+          return;
+        }
         this.notifications.error(error.status === 400 ? 'profileCv.refused' : 'profileCv.keepError');
         this.changes.markForCheck();
       }
@@ -173,13 +180,20 @@ export class ProfileCvCardComponent implements OnInit {
         }
         this.busy = true;
         this.changes.markForCheck();
-        this.cvs.remove().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        const version = this.cv?.version;
+        const remove$ = version !== undefined ? this.cvs.remove(version) : this.cvs.remove();
+        remove$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: () => {
             this.busy = false;
             this.show(null);
           },
-          error: () => {
+          error: (error: unknown) => {
             this.busy = false;
+            if (error instanceof HttpErrorResponse && error.status === 409) {
+              this.notifications.error('errors.recordChangedMeanwhile');
+              this.reload();
+              return;
+            }
             this.notifications.error('profileCv.removeError');
             this.changes.markForCheck();
           }

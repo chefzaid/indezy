@@ -70,7 +70,7 @@ import { countKey } from '../../../shared/utils/count-key';
               </button>
             </mat-menu>
             @if (template(kind)) {
-              <button mat-button type="button" (click)="preview(kind)" [attr.data-billing-template-preview]="kind">
+              <button mat-button type="button" (click)="preview(kind)" [disabled]="previewingKind === kind" [attr.data-billing-template-preview]="kind">
                 <mat-icon>visibility</mat-icon>{{ 'billingTemplates.preview' | translate }}
               </button>
               <button mat-button type="button" (click)="remove(kind)" [disabled]="busy" [attr.data-billing-template-remove]="kind">
@@ -128,9 +128,10 @@ export class BillingTemplatesComponent implements OnInit {
   templates: DocumentTemplate[] = [];
   placeholders: string[] = [];
   busy = false;
+  previewingKind: DocumentTemplateKind | null = null;
 
   ngOnInit(): void {
-    this.billing.templates().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: templates => this.show(templates), error: () => this.show([]) });
+    this.reloadTemplates();
     this.billing.placeholders().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: placeholders => {
         this.placeholders = placeholders;
@@ -138,6 +139,10 @@ export class BillingTemplatesComponent implements OnInit {
       },
       error: () => undefined
     });
+  }
+
+  private reloadTemplates(): void {
+    this.billing.templates().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: templates => this.show(templates), error: () => this.show([]) });
   }
 
   template(kind: DocumentTemplateKind): DocumentTemplate | undefined {
@@ -176,7 +181,9 @@ export class BillingTemplatesComponent implements OnInit {
     }
     this.busy = true;
     this.changes.markForCheck();
-    this.billing.uploadTemplate(kind, file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.template(kind)?.version;
+    const upload$ = version !== undefined ? this.billing.uploadTemplate(kind, file, version) : this.billing.uploadTemplate(kind, file);
+    upload$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: template => {
         this.busy = false;
         this.show([...this.templates.filter(each => each.kind !== kind), template]);
@@ -184,6 +191,11 @@ export class BillingTemplatesComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.busy = false;
+        if (error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.reloadTemplates();
+          return;
+        }
         const reason = error.status === 400 ? (error.error as { message?: string } | null)?.message ?? '' : '';
         if (/placeholder/.test(reason)) {
           this.notifications.error('billingTemplates.noPlaceholder', undefined, { example: this.example });
@@ -223,9 +235,22 @@ export class BillingTemplatesComponent implements OnInit {
 
   /** Downloads the template filled with the latest document, or a sample before the first. */
   preview(kind: DocumentTemplateKind): void {
+    if (this.previewingKind === kind) {
+      return;
+    }
+    this.previewingKind = kind;
+    this.changes.markForCheck();
     this.billing.templatePreview(kind).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => saveBlob(blob, (kind === 'INVOICE' ? 'apercu-modele-facture.' : 'apercu-modele-devis.') + copyExtension(blob)),
-      error: () => this.notifications.error('billingTemplates.previewError')
+      next: blob => {
+        this.previewingKind = null;
+        saveBlob(blob, (kind === 'INVOICE' ? 'apercu-modele-facture.' : 'apercu-modele-devis.') + copyExtension(blob));
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.previewingKind = null;
+        this.notifications.error('billingTemplates.previewError');
+        this.changes.markForCheck();
+      }
     });
   }
 
@@ -244,13 +269,20 @@ export class BillingTemplatesComponent implements OnInit {
     }
     this.busy = true;
     this.changes.markForCheck();
-    this.billing.removeTemplate(kind).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.template(kind)?.version;
+    const remove$ = version !== undefined ? this.billing.removeTemplate(kind, version) : this.billing.removeTemplate(kind);
+    remove$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy = false;
         this.show(this.templates.filter(template => template.kind !== kind));
       },
-      error: () => {
+      error: (error: unknown) => {
         this.busy = false;
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.reloadTemplates();
+          return;
+        }
         this.notifications.error('profile.billing.saveError');
         this.changes.markForCheck();
       }

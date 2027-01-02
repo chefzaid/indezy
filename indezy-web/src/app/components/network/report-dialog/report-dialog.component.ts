@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -32,6 +33,7 @@ export class ReportDialogComponent {
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
   private readonly dialogRef = inject<MatDialogRef<ReportDialogComponent, boolean>>(MatDialogRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
     // A click beside the window or Escape asks before losing what was typed.
@@ -59,7 +61,7 @@ export class ReportDialogComponent {
     }
     this.sending = true;
     const { reason, details } = this.form.getRawValue();
-    this.network.report(this.subject.target, this.subject.id, reason as ReportReason, details.trim() || null).subscribe({
+    this.network.report(this.subject.target, this.subject.id, reason as ReportReason, details.trim() || null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.notifications.success('network.report.sent');
         this.dialogRef.close(true);

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -58,6 +59,7 @@ export class OfferBriefDialogComponent {
   private readonly ai = inject(AiService);
   private readonly dialogRef = inject<MatDialogRef<OfferBriefDialogComponent, OfferBriefResult>>(MatDialogRef);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly max = TEXT_MAX;
   readonly text = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(TEXT_MAX)] });
@@ -75,7 +77,7 @@ export class OfferBriefDialogComponent {
     }
     this.reading = true;
     this.errorKey = null;
-    this.ai.offerBrief(text).subscribe({
+    this.ai.offerBrief(text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: brief => this.dialogRef.close({ filters: toFilters(brief), avoid: brief.avoid }),
       error: (error: HttpErrorResponse) => {
         this.reading = false;

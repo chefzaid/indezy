@@ -30,6 +30,10 @@ export interface ProfileNetworkSectionsHost {
   aboutVersion?: number;
   isSavingAbout: boolean;
   aboutSub?: Subscription;
+  messagingSub?: Subscription;
+  noticesSub?: Subscription;
+  restrictionsSub?: Subscription;
+  invitationsSub?: Subscription;
   noticesOff: NetworkNotificationType[] | null;
   noticesEmailed: NetworkNotificationType[];
   noticesVersion?: number;
@@ -192,7 +196,8 @@ export function loadJoinedNetworkSections(host: ProfileNetworkSectionsHost, memb
   }
   if (!host.aboutLoaded) {
     host.aboutLoaded = true;
-    host.network.myAbout().pipe(takeUntil(host.destroy$)).subscribe({
+    host.aboutSub?.unsubscribe();
+    host.aboutSub = host.network.myAbout().pipe(takeUntil(host.destroy$)).subscribe({
       next: about => {
         host.aboutVersion = about.version;
         host.aboutForm.setValue({ about: about.about ?? '', showMissions: about.showMissions });
@@ -203,7 +208,8 @@ export function loadJoinedNetworkSections(host: ProfileNetworkSectionsHost, memb
     });
   }
   if (!host.messaging) {
-    host.messagesApi.messaging().pipe(takeUntil(host.destroy$)).subscribe({
+    host.messagingSub?.unsubscribe();
+    host.messagingSub = host.messagesApi.messaging().pipe(takeUntil(host.destroy$)).subscribe({
       next: settings => {
         host.messaging = settings;
         host.changes.markForCheck();
@@ -212,7 +218,8 @@ export function loadJoinedNetworkSections(host: ProfileNetworkSectionsHost, memb
     });
   }
   if (!host.noticesOff) {
-    host.network.notificationSettings().pipe(takeUntil(host.destroy$)).subscribe({
+    host.noticesSub?.unsubscribe();
+    host.noticesSub = host.network.notificationSettings().pipe(takeUntil(host.destroy$)).subscribe({
       next: settings => {
         host.noticesOff = settings.off;
         host.noticesEmailed = settings.emailed ?? [];
@@ -222,13 +229,15 @@ export function loadJoinedNetworkSections(host: ProfileNetworkSectionsHost, memb
     });
   }
   if (!host.restrictions) {
-    host.network.restrictions().pipe(takeUntil(host.destroy$)).subscribe({
+    host.restrictionsSub?.unsubscribe();
+    host.restrictionsSub = host.network.restrictions().pipe(takeUntil(host.destroy$)).subscribe({
       next: restrictions => { host.restrictions = restrictions; },
       error: () => { host.restrictions = null; }
     });
   }
   if (host.sentInvitations === null && typeof host.invitationsApi.list === 'function') {
-    host.invitationsApi.list()?.pipe(takeUntil(host.destroy$)).subscribe({
+    host.invitationsSub?.unsubscribe();
+    host.invitationsSub = host.invitationsApi.list()?.pipe(takeUntil(host.destroy$)).subscribe({
       next: list => {
         host.sentInvitations = list;
         host.changes.markForCheck();

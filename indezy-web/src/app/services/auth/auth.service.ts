@@ -248,15 +248,24 @@ export class AuthService {
   }
 
   /** Ends the welcome steps, finished or skipped, so the dashboard no longer leads to them. */
-  completeOnboarding(): Observable<void> {
-    return this.http.post<void>(`${environment.apiUrl}/users/onboarding/complete`, null).pipe(
-      tap(() => {
-        this.userManagement?.syncUserVersion(null);
-        const user = this.getUserFromStorage();
-        if (user) {
-          const welcomed = { ...user, onboardingPending: false };
-          this.setUser(welcomed);
-          this.currentUserSubject.next(welcomed);
+  completeOnboarding(version?: number): Observable<void> {
+    const resolved = this.userManagement?.resolveUserVersion ? this.userManagement.resolveUserVersion(version) : version;
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.post<void>(`${environment.apiUrl}/users/onboarding/complete`, null, options).pipe(
+      tap({
+        next: () => {
+          this.userManagement?.syncUserVersion(null);
+          const user = this.getUserFromStorage();
+          if (user) {
+            const welcomed = { ...user, onboardingPending: false };
+            this.setUser(welcomed);
+            this.currentUserSubject.next(welcomed);
+          }
+        },
+        error: (err: { status?: number }) => {
+          if (err?.status === 409) {
+            this.userManagement?.syncUserVersion(null);
+          }
         }
       })
     );

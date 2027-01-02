@@ -107,7 +107,7 @@
           <input matInput type="number" min="1" max="28" [ngModel]="dayOfMonth()" (ngModelChange)="dayOfMonth.set($event)" data-rec-day>
         </mat-form-field>
         <div class="rep-form-actions">
-          <button mat-raised-button color="primary" type="button" [disabled]="!label().trim() || !amountTtc()"
+          <button mat-raised-button color="primary" type="button" [disabled]="busy() || !label().trim() || !amountTtc()"
             (click)="editingId() !== null ? saveEdit() : addRecurring()" data-rec-add>
             <mat-icon>{{ editingId() !== null ? 'save' : 'add' }}</mat-icon>
             {{ (editingId() !== null ? 'common.save' : 'expenses.recurring.add') | translate }}

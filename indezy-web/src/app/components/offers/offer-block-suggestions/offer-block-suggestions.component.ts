@@ -27,7 +27,7 @@ const DECLINED_KEY = 'indezy.offers.declinedBlockSuggestions';
         <button mat-button type="button" (click)="block(suggestion)" [disabled]="blocking.has(suggestion.name)" data-block-suggestion-accept>
           {{ 'offers.blockSuggestion.accept' | translate }}
         </button>
-        <button mat-button type="button" (click)="decline(suggestion)" data-block-suggestion-decline>
+        <button mat-button type="button" [disabled]="blocking.has(suggestion.name)" (click)="decline(suggestion)" data-block-suggestion-decline>
           {{ 'offers.blockSuggestion.decline' | translate }}
         </button>
       </p>

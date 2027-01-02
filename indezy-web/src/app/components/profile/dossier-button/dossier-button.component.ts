@@ -270,7 +270,7 @@ export class DossierButtonComponent {
 
   tailorToPosting(): void {
     this.dialog.open<PostingDossierDialogComponent, unknown, PostingReview | PostingKeptReview>(PostingDossierDialogComponent,
-      { width: '640px', maxWidth: '95vw' }).afterClosed().subscribe(tailored => {
+      { width: '640px', maxWidth: '95vw' }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(tailored => {
       if (tailored && 'kept' in tailored) {
         this.reviewKept(tailored.kept);
       } else if (tailored) {

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
@@ -60,10 +61,11 @@ import { SkillRoiReport } from '../../../models/skill-roi.models';
 })
 export class SkillRoiCardComponent implements OnInit {
   private readonly service = inject(SkillRoiService, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
   readonly report = signal<SkillRoiReport | null>(null);
 
   ngOnInit(): void {
-    this.service?.analyze().subscribe({
+    this.service?.analyze().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (r) => this.report.set(r),
       error: () => undefined
     });

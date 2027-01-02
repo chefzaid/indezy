@@ -157,7 +157,9 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
           return of(null);
         }))),
         toArray(),
-        map(added => ({ ...request, attachments: added.filter((attachment): attachment is SupportAttachment => attachment !== null) })))))
+        map(added => ({ ...request, attachments: added.filter((attachment): attachment is SupportAttachment => attachment !== null) })))),
+      takeUntilDestroyed(this.destroyRef)
+    )
       .subscribe({
       next: request => {
         this.sending = false;

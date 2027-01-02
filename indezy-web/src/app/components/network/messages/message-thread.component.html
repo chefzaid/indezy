@@ -8,6 +8,8 @@
     [conversation]="current"
     [compact]="compact"
     [renaming]="renaming"
+    [savingTitle]="savingTitle"
+    [savingSettings]="savingSettings"
     (saveTitle)="saveTitle()"
     (cancelRename)="renaming = null"
     (toggleSettings)="set($event)"
@@ -116,7 +118,7 @@
                 </button>
                 <mat-menu #reactionsMenu="matMenu" class="reaction-menu">
                   @for (item of reactions; track item.reaction) {
-                    <button mat-menu-item type="button" (click)="react(message, item.reaction)" [attr.data-message-reaction]="item.reaction"
+                    <button mat-menu-item type="button" [disabled]="reactingMessageIds.has(message.id)" (click)="react(message, item.reaction)" [attr.data-message-reaction]="item.reaction"
                       [attr.aria-label]="'network.reactions.' + item.reaction | translate" [attr.aria-current]="message.myReaction === item.reaction">
                       <span class="reaction-emoji" aria-hidden="true">{{ item.emoji }}</span>
                     </button>
@@ -139,7 +141,7 @@
                     data-message-edit>
                     <mat-icon>edit</mat-icon>
                   </button>
-                  <button mat-icon-button type="button" class="tool" (click)="remove(message)" [attr.aria-label]="'common.delete' | translate"
+                  <button mat-icon-button type="button" class="tool" [disabled]="deletingMessageIds.has(message.id)" (click)="remove(message)" [attr.aria-label]="'common.delete' | translate"
                     data-message-delete>
                     <mat-icon>delete</mat-icon>
                   </button>
@@ -149,7 +151,7 @@
             @if (message.reactions.length) {
               <span class="reactions" data-message-reactions>
                 @for (count of message.reactions; track count.reaction) {
-                  <button type="button" class="reaction" [class.mine]="message.myReaction === count.reaction" (click)="react(message, count.reaction)"
+                  <button type="button" class="reaction" [class.mine]="message.myReaction === count.reaction" [disabled]="reactingMessageIds.has(message.id)" (click)="react(message, count.reaction)"
                     [attr.aria-pressed]="message.myReaction === count.reaction" [attr.aria-label]="('network.reactions.' + count.reaction | translate) + ' ' + count.count">
                     <span aria-hidden="true">{{ emoji(count.reaction) }} {{ count.count }}</span>
                   </button>

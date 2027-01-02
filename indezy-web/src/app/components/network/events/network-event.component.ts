@@ -221,7 +221,7 @@ export class NetworkEventComponent implements OnInit {
   /** Downloads the event as an .ics file, for any calendar. */
   addToCalendar(): void {
     const meetup = this.meetup!;
-    this.meetups.ics(meetup.id).subscribe({
+    this.meetups.ics(meetup.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, `indezy-event-${meetup.id}.ics`),
       error: () => this.notifications.error('network.events.icsError')
     });

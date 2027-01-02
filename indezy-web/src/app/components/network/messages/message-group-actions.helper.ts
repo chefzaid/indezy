@@ -36,7 +36,7 @@ export interface MessageGroupActionsHost {
  * and message-request answers extracted from {@link MessageThreadComponent}.
  */
 export class MessageGroupActionsHelper {
-  private savingTitle = false;
+  savingTitle = false;
   private removingMember = false;
   private renameFocusTimer: ReturnType<typeof setTimeout> | null = null;
 

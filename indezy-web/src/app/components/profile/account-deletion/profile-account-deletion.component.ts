@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -32,6 +33,7 @@ export class ProfileAccountDeletionComponent {
   private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly confirmation = new FormControl('', { nonNullable: true });
   readonly currentPassword = new FormControl('', { nonNullable: true });
@@ -63,7 +65,7 @@ export class ProfileAccountDeletionComponent {
     this.sending = true;
     const password = this.requiresPassword ? this.currentPassword.value : undefined;
     const totp = this.totpCode.value.trim() || undefined;
-    this.api.request(this.confirmation.value.trim(), password, totp).subscribe({
+    this.api.request(this.confirmation.value.trim(), password, totp).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: hold => {
         this.auth.forgetSession();
         void this.router.navigate(['/login'], { queryParams: { onHold: hold.purgeOn } });

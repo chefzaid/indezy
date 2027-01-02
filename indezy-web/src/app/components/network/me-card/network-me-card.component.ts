@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
@@ -25,6 +26,7 @@ const NARROW = '(max-width: 1099.98px)';
 export class NetworkMeCardComponent implements OnInit {
   private readonly network = inject(NetworkService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** The reader's page; none while it loads, or for a visitor not in the network. */
   page: MemberPage | null = null;
@@ -32,12 +34,12 @@ export class NetworkMeCardComponent implements OnInit {
   viewers: number | null = null;
 
   ngOnInit(): void {
-    this.network.membership().pipe(switchMap(membership => this.network.page(membership.handle))).subscribe({
+    this.network.membership().pipe(switchMap(membership => this.network.page(membership.handle)), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.page = page.own ? page : null;
         this.changes.markForCheck();
         if (this.page) {
-          this.network.pageViews(true).subscribe({
+          this.network.pageViews(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: views => {
               this.viewers = views?.viewers ?? null;
               this.changes.markForCheck();

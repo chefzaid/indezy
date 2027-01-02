@@ -181,7 +181,11 @@ export class ProfileNotificationsComponent implements OnInit {
         return;
       }
       this.unsubscribingAll = true;
-      this.users.unsubscribeAllEmails().pipe(finalize(() => this.unsubscribingAll = false), takeUntilDestroyed(this.destroyRef)).subscribe({
+      const version = this.users.resolveUserVersion
+        ? this.users.resolveUserVersion(this.settings?.version)
+        : (this.users.currentUserVersion?.() ?? this.settings?.version);
+      const req$ = version !== undefined ? this.users.unsubscribeAllEmails(version) : this.users.unsubscribeAllEmails();
+      req$.pipe(finalize(() => this.unsubscribingAll = false), takeUntilDestroyed(this.destroyRef)).subscribe({
         next: saved => {
           this.settings = saved;
           this.noticesEmailed = [];
@@ -189,7 +193,14 @@ export class ProfileNotificationsComponent implements OnInit {
           this.notifications.success('profile.notifications.unsubscribedAll');
           this.userMutated.emit();
         },
-        error: () => this.notifications.error('profile.errors.updatingNotifications')
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.load();
+            return;
+          }
+          this.notifications.error('profile.errors.updatingNotifications');
+        }
       });
     });
   }

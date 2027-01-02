@@ -229,6 +229,7 @@ export class MissionPortalCardComponent implements OnChanges {
     this.api.patch(this.project.id, link.id, { [field]: value, version: link.version }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyLinkIds.delete(link.id);
+        this.cdr.markForCheck();
         this.load();
       },
       error: (error: { status?: number }) => {
@@ -240,6 +241,7 @@ export class MissionPortalCardComponent implements OnChanges {
         } else {
           this.notifications.error('missionPortal.card.updateError');
         }
+        this.cdr.markForCheck();
         this.load();
       }
     });
@@ -273,6 +275,7 @@ export class MissionPortalCardComponent implements OnChanges {
           this.busyLinkIds.delete(link.id);
           if (error instanceof HttpErrorResponse && error.status === 409) {
             this.notifications.error('errors.recordChangedMeanwhile');
+            this.cdr.markForCheck();
             this.load();
             return;
           }
@@ -310,6 +313,7 @@ export class MissionPortalCardComponent implements OnChanges {
           this.busyLinkIds.delete(link.id);
           if (error instanceof HttpErrorResponse && error.status === 409) {
             this.notifications.error('errors.recordChangedMeanwhile');
+            this.cdr.markForCheck();
             this.load();
             return;
           }

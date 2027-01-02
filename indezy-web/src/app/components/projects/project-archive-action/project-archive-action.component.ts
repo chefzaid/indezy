@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -28,6 +29,8 @@ export class ProjectArchiveActionComponent {
   /** A closed opportunity, accepted or refused, is already in the archive. */
   readonly closed = isClosedStatus;
 
+  private readonly destroyRef = inject(DestroyRef);
+
   constructor(
     private readonly projectService: ProjectService,
     private readonly notificationService: NotificationService
@@ -42,7 +45,7 @@ export class ProjectArchiveActionComponent {
     const req$ = this.project.version !== undefined
       ? (archiving ? this.projectService.archive(this.project.id, this.project.version) : this.projectService.restore(this.project.id, this.project.version))
       : (archiving ? this.projectService.archive(this.project.id) : this.projectService.restore(this.project.id));
-    req$.subscribe({
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.busy = false;
         this.notificationService.success(archiving ? 'archive.archivedSuccess' : 'archive.restoredSuccess');

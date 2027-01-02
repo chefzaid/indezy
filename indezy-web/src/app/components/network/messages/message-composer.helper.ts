@@ -47,6 +47,10 @@ export function pastMessageEditWindow(error: HttpErrorResponse): boolean {
  * for {@link MessageThreadComponent}.
  */
 export class MessageComposerHelper {
+  readonly reactingMessageIds = new Set<number>();
+  readonly deletingMessageIds = new Set<number>();
+  savingSettings = false;
+
   constructor(private readonly host: MessageComposerHost) {}
 
   submit(): void {
@@ -120,27 +124,36 @@ export class MessageComposerHelper {
   }
 
   remove(message: Message): void {
+    if (this.deletingMessageIds.has(message.id)) {
+      return;
+    }
     const id = this.host.conversationId;
     this.host.confirm.confirm({ messageKey: 'network.messages.deleteConfirm', confirmKey: 'common.delete', danger: true })
       .pipe(takeUntilDestroyed(this.host.destroyRef))
       .subscribe(confirmed => {
-        if (confirmed) {
+        if (confirmed && !this.deletingMessageIds.has(message.id)) {
+          this.deletingMessageIds.add(message.id);
+          this.host.changes.markForCheck();
           const req$ = message.version !== undefined
             ? this.host.api.remove(message.id, message.version)
             : this.host.api.remove(message.id);
           req$.pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
             next: deleted => {
+              this.deletingMessageIds.delete(message.id);
               if (id === this.host.conversationId) {
                 this.host.messages = this.host.messages.map(item => item.id === deleted.id ? deleted : item);
               }
+              this.host.changes.markForCheck();
             },
             error: (error: HttpErrorResponse) => {
+              this.deletingMessageIds.delete(message.id);
               const late = pastMessageEditWindow(error);
               const stale = error.status === 409 && !late;
               this.host.notifications.error(late ? 'network.messages.editWindow' : stale ? 'errors.recordChangedMeanwhile' : 'network.messages.changeError');
               if ((late || stale) && id === this.host.conversationId) {
                 this.host.load(false);
               }
+              this.host.changes.markForCheck();
             }
           });
         }
@@ -148,8 +161,13 @@ export class MessageComposerHelper {
   }
 
   react(message: Message, reaction: Reaction): void {
+    if (this.reactingMessageIds.has(message.id)) {
+      return;
+    }
     const id = this.host.conversationId;
     const nextReaction = message.myReaction === reaction ? null : reaction;
+    this.reactingMessageIds.add(message.id);
+    this.host.changes.markForCheck();
     const react$ = message.version !== undefined
       ? this.host.api.react(message.id, nextReaction, message.version)
       : this.host.api.react(message.id, nextReaction);
@@ -157,16 +175,20 @@ export class MessageComposerHelper {
       .pipe(takeUntilDestroyed(this.host.destroyRef))
       .subscribe({
         next: updated => {
+          this.reactingMessageIds.delete(message.id);
           if (id === this.host.conversationId) {
             this.host.messages = this.host.messages.map(item => item.id === updated.id ? updated : item);
           }
+          this.host.changes.markForCheck();
         },
         error: (error: unknown) => {
+          this.reactingMessageIds.delete(message.id);
           const stale = (error as { status?: number } | null)?.status === 409;
           this.host.notifications.error(stale ? 'errors.recordChangedMeanwhile' : 'network.messages.changeError');
           if (stale && id === this.host.conversationId) {
             this.host.load(false);
           }
+          this.host.changes.markForCheck();
         }
       });
   }
@@ -182,26 +204,36 @@ export class MessageComposerHelper {
   }
 
   setSettings(settings: { muted?: boolean; archived?: boolean }): void {
+    if (this.savingSettings) {
+      return;
+    }
     const id = this.host.conversationId;
     const memberVersion = this.host.conversation?.memberVersion;
     const payload = memberVersion !== undefined ? { ...settings, version: memberVersion } : settings;
+    this.savingSettings = true;
+    this.host.changes.markForCheck();
     this.host.api.settings(id, payload).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
       next: conversation => {
+        this.savingSettings = false;
         if (id === this.host.conversationId) {
           this.host.conversation = conversation;
         }
         this.host.changed.emit(conversation);
         this.host.notices.refreshMessages();
+        this.host.changes.markForCheck();
       },
       error: (error: unknown) => {
+        this.savingSettings = false;
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.host.notifications.error('errors.recordChangedMeanwhile');
           if (id === this.host.conversationId) {
             this.host.load(false);
           }
+          this.host.changes.markForCheck();
           return;
         }
         this.host.notifications.error('network.messages.changeError');
+        this.host.changes.markForCheck();
       }
     });
   }

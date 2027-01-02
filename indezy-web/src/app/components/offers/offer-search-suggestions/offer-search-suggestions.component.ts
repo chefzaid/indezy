@@ -130,8 +130,12 @@ export class OfferSearchSuggestionsComponent implements OnInit {
     this.busyItems.add(item);
     const index = this.shown.indexOf(item);
     this.shown = this.shown.filter(shown => shown !== item);
+    this.changes.markForCheck();
     this.offerService.dismissSuggestion(item.suggestion.filters).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.busyItems.delete(item),
+      next: () => {
+        this.busyItems.delete(item);
+        this.changes.markForCheck();
+      },
       error: () => {
         this.busyItems.delete(item);
         this.shown = [...this.shown.slice(0, index), item, ...this.shown.slice(index)];

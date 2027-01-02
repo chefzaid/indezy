@@ -167,19 +167,29 @@ export class NetworkCommunityComponent implements OnInit {
 
   private reloadSub?: import('rxjs').Subscription;
   private postsSub?: import('rxjs').Subscription;
+  loadingMorePosts = false;
 
   loadPosts(page: number): void {
+    if (page > 0 && this.loadingMorePosts) {
+      return;
+    }
     this.postsSub?.unsubscribe();
+    this.loadingMorePosts = page > 0;
     const query = this.postQuery.value.trim();
     const request$ = query ? this.communities.posts(this.slug, page, query) : this.communities.posts(this.slug, page);
     this.postsSub = request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
+        this.loadingMorePosts = false;
         this.posts = page === 0 ? found.posts : [...this.posts, ...found.posts];
         this.postsPage = found.page;
         this.morePosts = found.more;
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.communities.loadError')
+      error: () => {
+        this.loadingMorePosts = false;
+        this.notifications.error('network.communities.loadError');
+        this.changes.markForCheck();
+      }
     });
   }
 

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -103,6 +104,7 @@ export class KeptCvReviewDialogComponent {
   private readonly notifications = inject(NotificationService);
   private readonly dialogRef = inject(MatDialogRef<KeptCvReviewDialogComponent>);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly paragraphMax = PARAGRAPH_MAX;
   readonly paragraphs: Reviewed[] = this.data.review.changes.map(change => ({ change, keep: true, text: change.after }));
@@ -129,6 +131,7 @@ export class KeptCvReviewDialogComponent {
     }
     this.busy = true;
     this.ai.keptCvDocx(kept.map(paragraph => ({ number: paragraph.change.number, before: paragraph.change.before, text: paragraph.text.trim() })))
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: blob => {
           const suffix = this.data.language ? this.data.language.toLowerCase() : 'tailored';

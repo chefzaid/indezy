@@ -89,7 +89,7 @@ export class ProfileCvProfilesComponent implements OnInit {
   /** The profile's history, to compare a revision with it now and restore one. */
   history(profile: CvProfile): void {
     this.dialog.open(CvHistoryDialogComponent, { data: { profile }, width: '760px', maxWidth: '95vw' }).afterClosed()
-      .pipe(filter(restored => restored === true)).subscribe(() => this.load());
+      .pipe(filter(restored => restored === true), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
   }
 
   /** Shares the profile through a link of its own, or revokes one of its links. */
@@ -165,7 +165,7 @@ export class ProfileCvProfilesComponent implements OnInit {
 
   open(profile?: CvProfile): void {
     this.dialog.open(CvProfileDialogComponent, { data: { profile }, width: '680px', maxWidth: '95vw' }).afterClosed()
-      .pipe(filter(saved => saved === true)).subscribe(() => this.load());
+      .pipe(filter(saved => saved === true), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
   }
 
   download(profile: CvProfile, layout: 'NAMED' | 'ANONYMOUS', format: 'PDF' | 'DOCX', language?: 'FR' | 'EN'): void {

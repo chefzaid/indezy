@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -30,6 +31,8 @@ export class StepChecklistComponent {
   private saving = false;
   private dirty = false;
   private lastSaved?: InterviewStepDto;
+
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(
     private readonly interviewStepService: InterviewStepService,
@@ -67,7 +70,7 @@ export class StepChecklistComponent {
     this.saving = true;
     this.dirty = false;
     const payload = { ...this.step, id: this.step.id, checklist: this.items };
-    this.interviewStepService.update(this.step.id, payload).subscribe({
+    this.interviewStepService.update(this.step.id, payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.lastSaved = saved;
         this.saved.emit(saved);

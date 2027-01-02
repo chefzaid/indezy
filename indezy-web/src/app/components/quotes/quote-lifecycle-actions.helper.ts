@@ -164,6 +164,7 @@ export class QuoteLifecycleActionsHelper {
       return;
     }
     this.host.billingInFlight = true;
+    this.host.cdr.markForCheck();
     request.pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
       next: invoice => {
         this.host.billingInFlight = false;

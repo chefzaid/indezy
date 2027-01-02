@@ -36,6 +36,7 @@ export interface MessageThreadLoaderHost {
 export class MessageThreadLoaderHelper {
   private polling: Subscription | null = null;
   private loadSub: Subscription | null = null;
+  private loadOlderSub: Subscription | null = null;
   private typingTimer: ReturnType<typeof setTimeout> | null = null;
   private markReadTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -62,6 +63,9 @@ export class MessageThreadLoaderHelper {
 
   clearTimers(): void {
     this.showTyping(null);
+    this.loadOlderSub?.unsubscribe();
+    this.loadOlderSub = null;
+    this.host.loadingOlder = false;
     if (this.markReadTimer !== null) {
       clearTimeout(this.markReadTimer);
       this.markReadTimer = null;
@@ -92,6 +96,11 @@ export class MessageThreadLoaderHelper {
   load(opening: boolean): void {
     const id = this.host.conversationId;
     this.loadSub?.unsubscribe();
+    if (opening) {
+      this.loadOlderSub?.unsubscribe();
+      this.loadOlderSub = null;
+      this.host.loadingOlder = false;
+    }
     this.loadSub = this.host.api.thread(id, null, !opening).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
       next: thread => {
         if (id !== this.host.conversationId) {
@@ -145,12 +154,13 @@ export class MessageThreadLoaderHelper {
     }
     const id = this.host.conversationId;
     this.host.loadingOlder = true;
-    this.host.api.thread(id, this.host.messages[0].id).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+    this.loadOlderSub?.unsubscribe();
+    this.loadOlderSub = this.host.api.thread(id, this.host.messages[0].id).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
       next: thread => {
-        this.host.loadingOlder = false;
         if (id !== this.host.conversationId) {
           return;
         }
+        this.host.loadingOlder = false;
         const seen = new Set(this.host.messages.map(m => m.id));
         const older = thread.messages.filter(m => !seen.has(m.id));
         this.host.messages = [...older, ...this.host.messages];
@@ -158,10 +168,11 @@ export class MessageThreadLoaderHelper {
         this.host.changes.markForCheck();
       },
       error: () => {
-        this.host.loadingOlder = false;
-        if (id === this.host.conversationId) {
-          this.host.notifications.error('network.messages.loadError');
+        if (id !== this.host.conversationId) {
+          return;
         }
+        this.host.loadingOlder = false;
+        this.host.notifications.error('network.messages.loadError');
         this.host.changes.markForCheck();
       }
     });

@@ -104,7 +104,7 @@ export class FilePickerComponent {
     this.picked = this.picked.filter(other => other !== item);
     this.revoke(item);
     if (item.file) {
-      this.api.discard(item.file.id).subscribe({ error: () => undefined });
+      this.api.discard(item.file.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
     }
     this.changed.emit();
   }
@@ -136,7 +136,7 @@ export class FilePickerComponent {
     this.api.upload(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: uploaded => {
         if (!this.picked.includes(item)) {
-          this.api.discard(uploaded.file.id).subscribe({ error: () => undefined });
+          this.api.discard(uploaded.file.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
           return;
         }
         item.file = uploaded.file;

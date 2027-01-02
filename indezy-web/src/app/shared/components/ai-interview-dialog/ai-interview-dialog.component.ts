@@ -217,7 +217,7 @@ export class AiInterviewDialogComponent implements OnInit {
       projectId: step.projectId,
       checklist: merged,
       version: step.version
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.addingChecklist = false;
         this.checklistAdded = true;
@@ -251,7 +251,7 @@ export class AiInterviewDialogComponent implements OnInit {
       questions(preparation.behavioural), `### ${t('pitch')}`, preparation.pitch,
       ...(preparation.toAsk.length ? [`### ${t('toAsk')}`, preparation.toAsk.map(question => `- ${question}`).join('\n')] : [])].join('\n\n');
     this.keeping = true;
-    this.projects.addProjectNote(this.data.projectId, note).subscribe({
+    this.projects.addProjectNote(this.data.projectId, note).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.keeping = false;
         this.notifications.success('ai.interview.kept');

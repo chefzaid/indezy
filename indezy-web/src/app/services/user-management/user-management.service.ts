@@ -171,11 +171,20 @@ export class UserManagementService {
       .pipe(tap(() => this.syncUserVersion(null)));
   }
 
-  unsubscribeAllEmails(): Observable<UserNotificationSettings> {
-    return this.http.post<UserNotificationSettings>(`${this.API_URL}/notifications/unsubscribe-all`, null)
-      .pipe(tap(saved => {
-        this.syncUserVersion(saved?.version);
-        this.network?.syncMemberVersion?.(null);
+  unsubscribeAllEmails(version?: number): Observable<UserNotificationSettings> {
+    const resolved = this.resolveUserVersion(version);
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.post<UserNotificationSettings>(`${this.API_URL}/notifications/unsubscribe-all`, null, options)
+      .pipe(tap({
+        next: saved => {
+          this.syncUserVersion(saved?.version);
+          this.network?.syncMemberVersion?.(null);
+        },
+        error: (err: { status?: number }) => {
+          if (err?.status === 409) {
+            this.syncUserVersion(null);
+          }
+        }
       }));
   }
 

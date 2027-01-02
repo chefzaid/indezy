@@ -144,6 +144,9 @@ export class OfferSitesComponent implements OnInit {
   }
 
   setIncluded(site: OfferSiteHealthEntry, included: boolean): void {
+    if (this.saving.has(site.site)) {
+      return;
+    }
     const excluded = !included;
     this.saving.add(site.site);
     this.patch(site.site, { excluded });
@@ -163,6 +166,9 @@ export class OfferSitesComponent implements OnInit {
   }
 
   refresh(site: OfferSiteHealthEntry): void {
+    if (this.refreshing.has(site.site)) {
+      return;
+    }
     this.refreshing.add(site.site);
     this.changes.markForCheck();
     this.offerService.refreshSite(site.site).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

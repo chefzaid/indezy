@@ -84,10 +84,11 @@ export class BillingService {
   }
 
   /** Sets the Word template of the invoices or of the quotes (a .docx of 5 MB at most, without macros). */
-  uploadTemplate(kind: DocumentTemplateKind, file: File): Observable<DocumentTemplate> {
+  uploadTemplate(kind: DocumentTemplateKind, file: File, version?: number): Observable<DocumentTemplate> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post<DocumentTemplate>(`${this.API_URL}/templates/${kind}`, form);
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<DocumentTemplate>(`${this.API_URL}/templates/${kind}`, form, options);
   }
 
   /**
@@ -109,8 +110,9 @@ export class BillingService {
     return this.http.get(`${environment.apiUrl}/${kind === 'INVOICE' ? 'invoices' : 'quotes'}/template-preview`, { responseType: 'blob' });
   }
 
-  removeTemplate(kind: DocumentTemplateKind): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/templates/${kind}`);
+  removeTemplate(kind: DocumentTemplateKind, version?: number): Observable<void> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<void>(`${this.API_URL}/templates/${kind}`, options);
   }
 
   /** Draws the documents to come over a letterhead (a PDF of one or two A4 pages, its fonts embedded). */

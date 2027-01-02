@@ -281,7 +281,8 @@ export class NetworkFeedComponent implements OnInit {
 
   /** Reads how the missions just shown fit the profile. */
   private loadMatches(shown: NetworkPost[]): void {
-    fetchUnmatchedMissionScores(this.network, this.destroyRef, shown, this.matches, merged => {
+    this.matchesSub?.unsubscribe();
+    this.matchesSub = fetchUnmatchedMissionScores(this.network, this.destroyRef, shown, () => this.matches, merged => {
       this.matches = merged;
       this.changes.markForCheck();
     });
@@ -307,6 +308,7 @@ export class NetworkFeedComponent implements OnInit {
   private feedSub?: import('rxjs').Subscription;
   private boardOffersSub?: import('rxjs').Subscription;
   private newerSub?: import('rxjs').Subscription;
+  private matchesSub?: import('rxjs').Subscription;
 
   /** The offer feed's best matches for the reader's profile (forwarding skill, city, remote and rate filters). */
   private loadBoardOffers(): void {

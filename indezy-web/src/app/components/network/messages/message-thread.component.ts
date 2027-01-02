@@ -329,6 +329,23 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     this.groupHelper.answerRequest(accepted);
   }
 
+  /** In-flight reaction, delete, settings, and title-rename busy states exposed to the template. */
+  get reactingMessageIds(): Set<number> {
+    return this.composerHelper.reactingMessageIds;
+  }
+
+  get deletingMessageIds(): Set<number> {
+    return this.composerHelper.deletingMessageIds;
+  }
+
+  get savingSettings(): boolean {
+    return this.composerHelper.savingSettings;
+  }
+
+  get savingTitle(): boolean {
+    return this.groupHelper.savingTitle;
+  }
+
   /** Mutes or archives the conversation, for the reader alone. */
   set(settings: { muted?: boolean; archived?: boolean }): void {
     this.composerHelper.setSettings(settings);

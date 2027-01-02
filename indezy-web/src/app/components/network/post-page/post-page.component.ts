@@ -138,16 +138,18 @@ export class PostPageComponent implements OnInit {
   }
 
   remove(post: NetworkPost): void {
-    this.confirm.confirm({ messageKey: 'network.feed.deleteConfirm', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
-      if (confirmed) {
-        this.network.deletePost(post.id).subscribe({
-          next: () => {
-            this.notifications.success('network.feed.deleted');
-            void this.router.navigate(['/network']);
-          },
-          error: () => this.notifications.error('common.deleteError')
-        });
-      }
-    });
+    this.confirm.confirm({ messageKey: 'network.feed.deleteConfirm', confirmKey: 'common.delete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(confirmed => {
+        if (confirmed) {
+          this.network.deletePost(post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: () => {
+              this.notifications.success('network.feed.deleted');
+              void this.router.navigate(['/network']);
+            },
+            error: () => this.notifications.error('common.deleteError')
+          });
+        }
+      });
   }
 }

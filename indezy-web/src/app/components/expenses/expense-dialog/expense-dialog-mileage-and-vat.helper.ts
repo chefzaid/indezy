@@ -2,7 +2,7 @@ import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, forkJoin, of } from 'rxjs';
+import { Subscription, catchError, forkJoin, of } from 'rxjs';
 
 import {
   Expense, ExpenseCategory, ExpenseReceiptReading, MAX_DISTANCE_KM, ScaleCar, VAT_RATES, mileageAmount, vatOf
@@ -83,8 +83,8 @@ export function loadMissionTripInfo(
   destroyRef: DestroyRef,
   isStillCurrent: () => boolean,
   onLoaded: (trip: MissionTripInfo) => void
-): void {
-  forkJoin({
+): Subscription {
+  return forkJoin({
     commute: commutes.getProjectCommute(projectId).pipe(catchError(() => of([]))),
     reports: activityReports.getReports(projectId).pipe(catchError(() => of([])))
   }).pipe(takeUntilDestroyed(destroyRef)).subscribe(({ commute, reports }) => {

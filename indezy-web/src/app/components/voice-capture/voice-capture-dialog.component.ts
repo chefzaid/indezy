@@ -333,13 +333,15 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
   }
 
   private readonly destroyRef = inject(DestroyRef);
+  private parseSub?: import('rxjs').Subscription;
 
   parse(): void {
     this.stopDictation();
     const text = this.transcript().trim();
-    if (!text) { return; }
+    if (!text || this.parsing()) { return; }
+    this.parseSub?.unsubscribe();
     this.parsing.set(true);
-    this.service.parseNote(text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.parseSub = this.service.parseNote(text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.proposal.set(res);
         this.existingClientId.set(res.client.matchedClientId);
@@ -375,6 +377,7 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
   }
 
   commit(): void {
+    if (this.saving()) { return; }
     this.saving.set(true);
     const req: VoiceCommitRequest = {
       includeClient: this.existingClientId() === null && !!this.companyName().trim(),
@@ -415,7 +418,13 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
       error: (error: unknown) => {
         this.saving.set(false);
         const status = (error as { status?: number } | null)?.status;
-        this.notifications.error(status === 409 ? 'errors.recordChangedMeanwhile' : 'voiceCapture.saveError');
+        if (status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.parse());
+          return;
+        }
+        this.notifications.error('voiceCapture.saveError');
       }
     });
   }

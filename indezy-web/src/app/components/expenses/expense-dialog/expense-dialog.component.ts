@@ -194,17 +194,21 @@ export class ExpenseDialogComponent implements OnInit {
     distanceKm.updateValueAndValidity({ emitEvent: false });
   }
 
+  private missionTripSub?: import('rxjs').Subscription;
+
   /** Reads the round trip and days on site of the mission picked for a mileage allowance, once per mission. */
   private readMissionTrip(): void {
     const projectId = this.form.controls.projectId.value;
     if (!this.driven || !projectId || this.missionTrip?.projectId === projectId) {
       if (!projectId) {
+        this.missionTripSub?.unsubscribe();
         this.missionTrip = null;
       }
       return;
     }
     this.missionTrip = null;
-    loadMissionTripInfo(
+    this.missionTripSub?.unsubscribe();
+    this.missionTripSub = loadMissionTripInfo(
       this.commutes,
       this.activityReports,
       projectId,

@@ -136,6 +136,7 @@ export class ReferralCardComponent implements OnChanges {
         this.saving = false;
         if (error?.status === 409) {
           this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => {
               this.editing = false;
               this.ngOnChanges();

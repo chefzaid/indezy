@@ -53,6 +53,7 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
   endingOthers = false;
   private activitySub?: Subscription;
   private sessionsSub?: Subscription;
+  private moreSub?: Subscription;
 
   get others(): number {
     return this.sessions.filter(session => !session.current).length;
@@ -66,6 +67,8 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
   loadActivity(): void {
     this.activityLoading = true;
     this.activityFailed = false;
+    this.moreSub?.unsubscribe();
+    this.loadingMore = false;
     this.activitySub?.unsubscribe();
     this.activitySub = this.security.activity(0).pipe(takeUntil(this.destroy$)).subscribe({
       next: page => {
@@ -163,7 +166,8 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
       return;
     }
     this.loadingMore = true;
-    this.security.activity(this.page + 1).pipe(takeUntil(this.destroy$)).subscribe({
+    this.moreSub?.unsubscribe();
+    this.moreSub = this.security.activity(this.page + 1).pipe(takeUntil(this.destroy$)).subscribe({
       next: page => {
         this.page = page.page;
         this.events = [...this.events, ...page.events];

@@ -39,6 +39,7 @@ export class NetworkViewersComponent implements OnInit {
   saving = false;
 
   private loadSub?: import('rxjs').Subscription;
+  private loadMoreSub?: import('rxjs').Subscription;
 
   ngOnInit(): void {
     this.loadViews();
@@ -46,6 +47,8 @@ export class NetworkViewersComponent implements OnInit {
 
   private loadViews(): void {
     this.loadSub?.unsubscribe();
+    this.loadMoreSub?.unsubscribe();
+    this.loadingMore = false;
     this.loadSub = this.network.pageViews().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: views => {
         this.views = views;
@@ -66,7 +69,8 @@ export class NetworkViewersComponent implements OnInit {
     }
     const nextPage = (this.views.page ?? 0) + 1;
     this.loadingMore = true;
-    this.network.pageViews(false, nextPage).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadMoreSub?.unsubscribe();
+    this.loadMoreSub = this.network.pageViews(false, nextPage).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.views = {
           ...page,

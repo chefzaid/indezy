@@ -151,7 +151,7 @@
           }
         </ul>
         @if (morePosts) {
-          <button mat-stroked-button type="button" class="more" (click)="loadPosts(postsPage + 1)" data-community-more>{{ 'network.feed.more' | translate }}</button>
+          <button mat-stroked-button type="button" class="more" [disabled]="loadingMorePosts" (click)="loadPosts(postsPage + 1)" data-community-more>{{ 'network.feed.more' | translate }}</button>
         }
       } @else if (tab === 'banned') {
         <section class="card members" data-community-banned>

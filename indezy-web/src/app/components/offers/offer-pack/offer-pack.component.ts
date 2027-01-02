@@ -57,7 +57,7 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
       @if (closest && !dossier) {
         <p class="disclaimer" data-offer-pack-cv>
           {{ 'ai.pack.closestCv' | translate:{ name: closest.name } }}
-          <button mat-button type="button" (click)="downloadClosest()" data-offer-pack-cv-download>
+          <button mat-button type="button" [disabled]="downloadingClosest" (click)="downloadClosest()" data-offer-pack-cv-download>
             <mat-icon>download</mat-icon>{{ 'ai.pack.downloadCv' | translate }}
           </button>
         </p>
@@ -227,14 +227,27 @@ export class OfferPackComponent implements OnInit, OnChanges {
     this.changes.markForCheck();
   }
 
+  downloadingClosest = false;
+
   downloadClosest(): void {
     const closest = this.closest;
-    if (closest) {
-      this.cvProfiles.dossier(closest.id, 'NAMED', 'PDF').subscribe({
-        next: file => saveBlob(file, cvFileName(closest)),
-        error: () => this.notifications.error('profile.dossier.error')
-      });
+    if (!closest || this.downloadingClosest) {
+      return;
     }
+    this.downloadingClosest = true;
+    this.changes.markForCheck();
+    this.cvProfiles.dossier(closest.id, 'NAMED', 'PDF').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: file => {
+        this.downloadingClosest = false;
+        saveBlob(file, cvFileName(closest));
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.downloadingClosest = false;
+        this.notifications.error('profile.dossier.error');
+        this.changes.markForCheck();
+      }
+    });
   }
 
   /**

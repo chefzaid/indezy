@@ -32,7 +32,7 @@ export const ESNS_SHOWN = 3;
             }
           </ul>
           @if (!all && board.companies.length > shown) {
-            <button type="button" class="more" (click)="all = true" data-esn-scorecards-all>{{ 'esnScorecard.showAll' | translate:{ count: board.companies.length } }}</button>
+            <button type="button" class="more" (click)="all = true" [attr.aria-expanded]="all" data-esn-scorecards-all>{{ 'esnScorecard.showAll' | translate:{ count: board.companies.length } }}</button>
           }
         }
         @if (!board.sharing) {

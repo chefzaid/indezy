@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -31,6 +32,7 @@ export class MissionTakeComponent {
 
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   @Input({ required: true }) post!: NetworkPost;
 
@@ -41,7 +43,7 @@ export class MissionTakeComponent {
 
   take(named: boolean): void {
     this.taking = true;
-    this.network.take(this.post.id, named).subscribe({
+    this.network.take(this.post.id, named).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: project => {
         this.taking = false;
         this.projectId = project.id ?? null;
@@ -61,7 +63,7 @@ export class MissionTakeComponent {
       this.takers = null;
       return;
     }
-    this.network.takers(this.post.id).subscribe({
+    this.network.takers(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: takers => this.takers = takers,
       error: () => this.notifications.error('network.pipeline.error')
     });

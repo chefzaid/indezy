@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Inject, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Subject, takeUntil } from 'rxjs';
 
 import { SeasonService } from '../../../services/season/season.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -62,11 +63,12 @@ export function endAfterStartValidator(group: AbstractControl): ValidationErrors
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./season-dialog.component.scss']
 })
-export class SeasonDialogComponent {
+export class SeasonDialogComponent implements OnDestroy {
   readonly freeTextMax = FREE_TEXT_MAX;
   readonly isEditMode: boolean;
   seasonForm: FormGroup;
   isSubmitting = false;
+  private readonly destroy$ = new Subject<void>();
 
   constructor(
     private readonly fb: FormBuilder,
@@ -114,7 +116,7 @@ export class SeasonDialogComponent {
       ? this.seasonService.update(this.data.season!.id!, { ...payload, version: this.data.season!.version })
       : this.seasonService.create(payload);
 
-    request.subscribe({
+    request.pipe(takeUntil(this.destroy$)).subscribe({
       next: saved => {
         this.notificationService.success(this.isEditMode ? 'seasons.updatedSuccess' : 'seasons.createdSuccess');
         this.dialogRef.close(saved);
@@ -133,6 +135,11 @@ export class SeasonDialogComponent {
 
   onCancel(): void {
     this.dialogRef.close();
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   private suggestName(date: Date): string {

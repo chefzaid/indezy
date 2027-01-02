@@ -48,15 +48,15 @@ export function fetchUnmatchedMissionScores(
   network: NetworkService,
   destroyRef: DestroyRef,
   shown: NetworkPost[],
-  currentMatches: Record<number, OfferMatch>,
+  getCurrentMatches: () => Record<number, OfferMatch>,
   onFound: (merged: Record<number, OfferMatch>) => void
-): void {
-  const ids = collectUnmatchedMissionIds(shown, currentMatches);
+): Subscription | undefined {
+  const ids = collectUnmatchedMissionIds(shown, getCurrentMatches());
   if (!ids.length) {
-    return;
+    return undefined;
   }
-  network.missionMatches(ids).pipe(takeUntilDestroyed(destroyRef)).subscribe({
-    next: found => onFound({ ...currentMatches, ...found }),
+  return network.missionMatches(ids).pipe(takeUntilDestroyed(destroyRef)).subscribe({
+    next: found => onFound({ ...getCurrentMatches(), ...found }),
     error: () => undefined
   });
 }
