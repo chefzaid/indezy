@@ -346,9 +346,20 @@ export class MemberDirectoryComponent implements OnInit {
           this.notifications.success(approve ? 'network.members.approved' : 'network.members.declined');
           this.changes.markForCheck();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.pending.delete(handle);
-          this.notifications.error('network.members.answerError');
+          const stale = (error as { status?: number } | null)?.status === 409;
+          this.notifications.error(stale ? 'errors.recordChangedMeanwhile' : 'network.members.answerError');
+          if (stale) {
+            this.network.followRequests(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+              next: left => {
+                this.list = left;
+                this.received = left.length;
+                this.changes.markForCheck();
+              },
+              error: () => undefined
+            });
+          }
           this.changes.markForCheck();
         }
       });

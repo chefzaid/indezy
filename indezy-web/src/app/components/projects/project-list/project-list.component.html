@@ -407,7 +407,7 @@
               <mat-icon>edit</mat-icon>
               {{ 'common.edit' | translate }}
             </button>
-            <button mat-button color="warn" (click)="deleteProject(project.id!)">
+            <button mat-button color="warn" [disabled]="project.id !== undefined && deletingIds.has(project.id)" (click)="deleteProject(project.id!)">
               <mat-icon>delete</mat-icon>
               {{ 'common.delete' | translate }}
             </button>

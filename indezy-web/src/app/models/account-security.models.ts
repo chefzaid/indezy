@@ -17,6 +17,7 @@ export interface AccountSession {
   lastSeenAt: string | null;
   expiresAt: string;
   current: boolean;
+  version?: number;
 }
 
 export interface AccountEvent {

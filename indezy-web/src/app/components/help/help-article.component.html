@@ -34,8 +34,8 @@
         <aside class="helpful" data-help-helpful>
           @if (answered === null) {
             <span>{{ 'help.helpful.question' | translate }}</span>
-            <button type="button" (click)="answer(true)" data-help-helpful-yes>{{ 'help.helpful.yes' | translate }}</button>
-            <button type="button" (click)="answer(false)" data-help-helpful-no>{{ 'help.helpful.no' | translate }}</button>
+            <button type="button" [disabled]="submittingFeedback" (click)="answer(true)" data-help-helpful-yes>{{ 'help.helpful.yes' | translate }}</button>
+            <button type="button" [disabled]="submittingFeedback" (click)="answer(false)" data-help-helpful-no>{{ 'help.helpful.no' | translate }}</button>
           } @else {
             <span role="status">
               {{ (answered ? 'help.helpful.thanks' : 'help.helpful.thanksNo') | translate }}

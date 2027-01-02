@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -47,6 +48,7 @@ export class AiPostingDialogComponent {
   loadingPdf = false;
   /** The PDF's text was cut to fit. */
   pdfCut = false;
+  private readonly destroyRef = inject(DestroyRef);
   errorKey: string | null = null;
 
   constructor() {
@@ -67,7 +69,7 @@ export class AiPostingDialogComponent {
     }
     this.loadingPdf = true;
     this.errorKey = null;
-    this.ai.postingPdfText(file).subscribe({
+    this.ai.postingPdfText(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ text, cut }) => {
         this.loadingPdf = false;
         this.pdfCut = cut;
@@ -100,7 +102,7 @@ export class AiPostingDialogComponent {
     }
     this.reading = true;
     this.errorKey = null;
-    this.ai.readPosting(text).subscribe({
+    this.ai.readPosting(text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: posting => this.dialogRef.close({ posting, text }),
       error: (error: HttpErrorResponse) => {
         this.reading = false;

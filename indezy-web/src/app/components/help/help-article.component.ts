@@ -107,12 +107,15 @@ export class HelpArticleComponent implements OnInit {
     }
   }
 
+  submittingFeedback = false;
+
   /** Counts whether the article helped (nothing about who said it), once on this device. */
   answer(helpful: boolean): void {
     const slug = this.article?.slug;
-    if (!slug || this.answered !== null) {
+    if (!slug || this.answered !== null || this.submittingFeedback) {
       return;
     }
+    this.submittingFeedback = true;
     this.answered = helpful;
     try {
       const updated = { ...answeredOnThisDevice(), [slug]: helpful };
@@ -122,7 +125,10 @@ export class HelpArticleComponent implements OnInit {
       // Storage refused (private browsing): the question may come back.
     }
     this.http.post(`${environment.apiUrl}/public/help/${slug}/feedback`, { helpful },
-      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }).subscribe({ error: () => undefined });
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }).subscribe({
+        next: () => { this.submittingFeedback = false; this.changes.markForCheck(); },
+        error: () => { this.submittingFeedback = false; this.changes.markForCheck(); }
+      });
   }
 
   /** Scrolls to a section of the article, updates URL fragment, and moves focus for keyboard readers. */

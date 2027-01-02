@@ -259,11 +259,15 @@ export class ProjectListComponent implements OnInit {
     });
   }
 
+  private seasonsSub?: import('rxjs').Subscription;
+  private sourcesSub?: import('rxjs').Subscription;
+
   private loadSeasons(): void {
     if (!this.currentUser?.id) {
       return;
     }
-    this.seasonService.getByFreelanceId(this.currentUser.id, true)
+    this.seasonsSub?.unsubscribe();
+    this.seasonsSub = this.seasonService.getByFreelanceId(this.currentUser.id, true)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: seasons => this.seasons = seasons,
@@ -275,7 +279,8 @@ export class ProjectListComponent implements OnInit {
     if (!this.currentUser?.id) {
       return;
     }
-    this.sourceService.getByFreelanceId(this.currentUser.id, true)
+    this.sourcesSub?.unsubscribe();
+    this.sourcesSub = this.sourceService.getByFreelanceId(this.currentUser.id, true)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: sources => this.sources = [...sources].sort((a, b) => a.name.localeCompare(b.name)),
@@ -345,6 +350,8 @@ export class ProjectListComponent implements OnInit {
     return ProjectListFilterState.countActive(this.filterForm.value);
   }
 
+  readonly deletingIds = new Set<number>();
+
   deleteProject(projectId: number): void {
     confirmAndDeleteListedProject(this.confirmDialog, this.projectService, this.notificationService, projectId, () => {
       this.projects = this.projects.filter(p => p.id !== projectId);
@@ -353,13 +360,13 @@ export class ProjectListComponent implements OnInit {
       this.applyFilters();
       this.pageIndex = pageIndex;
       this.updatePage();
-    });
+    }, this.destroyRef, this.deletingIds);
   }
 
   /** Downloads a CSV summary of the chosen year's (or all) projects for the accountant, in the interface's language. */
   exportSummary(year: number | null = new Date().getFullYear()): void {
     if (!this.currentUser?.id) {return;}
-    exportProjectsYearlySummary(this.projectService, this.notificationService, this.translate, this.currentUser.id, year);
+    exportProjectsYearlySummary(this.projectService, this.notificationService, this.translate, this.currentUser.id, year, this.destroyRef);
   }
 
   getWorkModeLabel(workMode: string): string {

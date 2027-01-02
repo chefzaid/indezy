@@ -34,6 +34,7 @@ export interface VoiceProjectProposal {
   city: string | null;
   startDate: string | null;
   status: ProjectStatus | null;
+  matchedProjectVersion?: number | null;
 }
 
 export interface VoiceInteractionProposal {

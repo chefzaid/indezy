@@ -33,21 +33,24 @@ export class BillingService {
   }
 
   /** Sets the logo of the invoices and quotes to come (a PNG or JPEG of 2 MB at most). */
-  uploadLogo(file: File): Observable<BillingIdentity> {
+  uploadLogo(file: File, version?: number): Observable<BillingIdentity> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post<BillingIdentity>(`${this.API_URL}/logo`, form);
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<BillingIdentity>(`${this.API_URL}/logo`, form, options);
   }
 
   /** Sets the terms and conditions PDF appended to the quotes to come (5 MB and 20 pages at most). */
-  uploadTermsFile(file: File): Observable<BillingIdentity> {
+  uploadTermsFile(file: File, version?: number): Observable<BillingIdentity> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post<BillingIdentity>(`${this.API_URL}/quote-terms-file`, form);
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<BillingIdentity>(`${this.API_URL}/quote-terms-file`, form, options);
   }
 
-  removeTermsFile(): Observable<BillingIdentity> {
-    return this.http.delete<BillingIdentity>(`${this.API_URL}/quote-terms-file`);
+  removeTermsFile(version?: number): Observable<BillingIdentity> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<BillingIdentity>(`${this.API_URL}/quote-terms-file`, options);
   }
 
   termsFile(id: number): Observable<Blob> {
@@ -55,17 +58,19 @@ export class BillingService {
   }
 
   /** Prints the documents to come in an uploaded TrueType font, with its bold face when given. */
-  uploadFont(regular: File, bold: File | null): Observable<BillingIdentity> {
+  uploadFont(regular: File, bold: File | null, version?: number): Observable<BillingIdentity> {
     const form = new FormData();
     form.append('file', regular);
     if (bold) {
       form.append('bold', bold);
     }
-    return this.http.post<BillingIdentity>(`${this.API_URL}/font`, form);
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<BillingIdentity>(`${this.API_URL}/font`, form, options);
   }
 
-  removeFont(): Observable<BillingIdentity> {
-    return this.http.delete<BillingIdentity>(`${this.API_URL}/font`);
+  removeFont(version?: number): Observable<BillingIdentity> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<BillingIdentity>(`${this.API_URL}/font`, options);
   }
 
   templates(): Observable<DocumentTemplate[]> {
@@ -109,14 +114,16 @@ export class BillingService {
   }
 
   /** Draws the documents to come over a letterhead (a PDF of one or two A4 pages, its fonts embedded). */
-  uploadLetterhead(file: File): Observable<BillingIdentity> {
+  uploadLetterhead(file: File, version?: number): Observable<BillingIdentity> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post<BillingIdentity>(`${this.API_URL}/letterhead`, form);
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<BillingIdentity>(`${this.API_URL}/letterhead`, form, options);
   }
 
-  removeLetterhead(): Observable<BillingIdentity> {
-    return this.http.delete<BillingIdentity>(`${this.API_URL}/letterhead`);
+  removeLetterhead(version?: number): Observable<BillingIdentity> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<BillingIdentity>(`${this.API_URL}/letterhead`, options);
   }
 
   letterhead(id: number): Observable<Blob> {
@@ -131,8 +138,9 @@ export class BillingService {
       .pipe(map(response => ({ image: response.body ?? new Blob(), pages: Number(response.headers.get('X-Preview-Pages')) || 1 })));
   }
 
-  removeLogo(): Observable<BillingIdentity> {
-    return this.http.delete<BillingIdentity>(`${this.API_URL}/logo`);
+  removeLogo(version?: number): Observable<BillingIdentity> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<BillingIdentity>(`${this.API_URL}/logo`, options);
   }
 
   /** One of the workspace's logos, to show. */

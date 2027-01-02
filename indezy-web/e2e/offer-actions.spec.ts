@@ -68,6 +68,7 @@ test('offers to hide a publisher whose offers keep being hidden (fr)', async ({ 
   await page.goto('/offers');
   await expect(page.locator('[data-block-suggestion="Grosse ESN"]')).toContainText('Vous avez masqué 7 offres de Grosse ESN');
   await page.locator('[data-block-suggestion="Grosse ESN"] [data-block-suggestion-accept]').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Masquer ses offres' }).click();
   await expect.poll(() => blocked).toEqual(['Grosse ESN']);
   await expect(page.locator('[data-block-suggestion="Grosse ESN"]')).toHaveCount(0);
   await page.locator('[data-block-suggestion="Conseil Y"] [data-block-suggestion-decline]').click();

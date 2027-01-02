@@ -6,6 +6,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { OfferPublisherSuggestion } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
 /** Suggestions declined on this device, by publisher name, so they are not offered again here. */
 const DECLINED_KEY = 'indezy.offers.declinedBlockSuggestions';
@@ -45,6 +46,7 @@ export class OfferBlockSuggestionsComponent implements OnInit {
 
   private readonly offers = inject(OfferService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -66,27 +68,37 @@ export class OfferBlockSuggestionsComponent implements OnInit {
     if (this.blocking.has(suggestion.name)) {
       return;
     }
-    this.blocking.add(suggestion.name);
-    this.changes.markForCheck();
-    this.offers.blockPublisher(suggestion.name).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.blocking.delete(suggestion.name);
-        this.suggestions = this.suggestions.filter(other => other !== suggestion);
-        this.notifications.success('offers.blockSuggestion.done', 4000, { name: suggestion.name });
-        this.blocked.emit(suggestion.name);
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.blocking.delete(suggestion.name);
-        this.notifications.error('offers.blockSuggestion.error');
-        this.changes.markForCheck();
+    this.confirm.confirm({
+      messageKey: 'offers.confirmBlockPublisher',
+      messageParams: { publisher: suggestion.name },
+      confirmKey: 'offers.blockSuggestion.accept',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.blocking.has(suggestion.name)) {
+        return;
       }
+      this.blocking.add(suggestion.name);
+      this.changes.markForCheck();
+      this.offers.blockPublisher(suggestion.name).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.blocking.delete(suggestion.name);
+          this.suggestions = this.suggestions.filter(other => other !== suggestion);
+          this.notifications.success('offers.blockSuggestion.done', 4000, { name: suggestion.name });
+          this.blocked.emit(suggestion.name);
+          this.changes.markForCheck();
+        },
+        error: () => {
+          this.blocking.delete(suggestion.name);
+          this.notifications.error('offers.blockSuggestion.error');
+          this.changes.markForCheck();
+        }
+      });
     });
   }
 
   decline(suggestion: OfferPublisherSuggestion): void {
     this.suggestions = this.suggestions.filter(other => other !== suggestion);
-    this.offers.dismissBlockSuggestion?.(suggestion.name)?.subscribe({ error: () => undefined });
+    this.offers.dismissBlockSuggestion?.(suggestion.name)?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
     try {
       localStorage.setItem(DECLINED_KEY, JSON.stringify([...readDeclined(), suggestion.name].slice(-50)));
     } catch {

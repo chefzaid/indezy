@@ -28,6 +28,7 @@ import {
 } from '../../../services/company-reputation/company-reputation.service';
 import { NetworkReviewService } from '../../../services/network-review/network-review.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CompanyReview, ReviewKind, ReviewProcessTag } from '../../../models';
 
 const PROCESS_TAGS: ReviewProcessTag[] = [
@@ -234,22 +235,33 @@ export class CompanyReputationHubComponent implements OnInit {
     }
   }
 
+  private readonly confirm = inject(ConfirmDialogService);
+
   removeWatched(companyKey: string): void {
     if (this.watchBusyKey === companyKey) {
       return;
     }
-    this.watchBusyKey = companyKey;
-    this.reputation.unwatch(companyKey).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.watchBusyKey = null;
-        this.watchedKeys.delete(companyKey);
-        this.watchlist = this.watchlist.filter(w => w.companyKey !== companyKey);
-        this.notifications.success('network.companies.unwatched');
-      },
-      error: () => {
-        this.watchBusyKey = null;
-        this.notifications.error('network.companies.watchError');
+    this.confirm.confirm({
+      messageKey: 'network.companies.unwatchConfirm',
+      confirmKey: 'network.companies.unwatch',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.watchBusyKey === companyKey) {
+        return;
       }
+      this.watchBusyKey = companyKey;
+      this.reputation.unwatch(companyKey).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.watchBusyKey = null;
+          this.watchedKeys.delete(companyKey);
+          this.watchlist = this.watchlist.filter(w => w.companyKey !== companyKey);
+          this.notifications.success('network.companies.unwatched');
+        },
+        error: () => {
+          this.watchBusyKey = null;
+          this.notifications.error('network.companies.watchError');
+        }
+      });
     });
   }
 

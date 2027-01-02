@@ -107,7 +107,10 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
         return;
       }
       this.ending.add(session.id);
-      this.security.end(session.id).pipe(
+      const req$ = session.version !== undefined
+        ? this.security.end(session.id, session.version)
+        : this.security.end(session.id);
+      req$.pipe(
         finalize(() => this.ending.delete(session.id)),
         takeUntil(this.destroy$)
       ).subscribe({
@@ -115,7 +118,14 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
           this.sessions = this.sessions.filter(item => item.id !== session.id);
           this.notifications.success('profile.sessions.ended');
         },
-        error: () => this.notifications.error('profile.sessions.endError')
+        error: (error: unknown) => {
+          if ((error as { status?: number } | null)?.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.loadSessions();
+          } else {
+            this.notifications.error('profile.sessions.endError');
+          }
+        }
       });
     });
   }

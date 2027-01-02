@@ -147,8 +147,13 @@ export class NetworkMessagesService {
   }
 
   /** Reacts to a message, or takes the reaction back (null). */
-  react(id: number, reaction: Reaction | null): Observable<Message> {
+  react(id: number, reaction: Reaction | null, version?: number): Observable<Message> {
     const url = `${this.API_URL}/messages/${id}/reaction`;
-    return reaction ? this.http.put<Message>(url, null, { params: { reaction } }) : this.http.delete<Message>(url);
+    if (reaction) {
+      const params: Record<string, string> = version !== undefined ? { reaction, version: String(version) } : { reaction };
+      return this.http.put<Message>(url, null, { params });
+    }
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<Message>(url, options);
   }
 }

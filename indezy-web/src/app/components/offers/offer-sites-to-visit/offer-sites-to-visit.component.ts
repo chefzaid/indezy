@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, LOCALE_ID, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, LOCALE_ID, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -54,13 +55,15 @@ export class OfferSitesToVisitComponent {
     this.save(site, null, () => this.offerService.clearSiteVisit(site.site));
   }
 
+  private readonly destroyRef = inject(DestroyRef);
+
   /** Shows the change at once, keeps the server's time, and puts the former one back when it fails. */
   private save(site: OfferLeftOutSite, visitedAt: string | null,
                request: () => ReturnType<OfferService['visitSite']>): void {
     const before = site.visitedAt ?? null;
     this.saving.add(site.site);
     this.patch(site.site, visitedAt);
-    request().subscribe({
+    request().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: answer => {
         this.saving.delete(site.site);
         this.patch(site.site, answer.visitedAt);

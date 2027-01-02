@@ -155,7 +155,14 @@ export class ProfileFollowRequestsComponent implements OnInit, OnChanges {
           this.requests = requests;
           this.notifications.success(approve ? 'profile.network.requestApproved' : 'profile.network.requestDeclined');
         },
-        error: () => this.notifications.error('profile.network.saveError')
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.loadRequests();
+          } else {
+            this.notifications.error('profile.network.saveError');
+          }
+        }
       });
     };
     if (!approve) {

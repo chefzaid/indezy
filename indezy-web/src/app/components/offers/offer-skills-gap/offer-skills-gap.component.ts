@@ -46,7 +46,7 @@ import { TrainingDialogComponent } from '../../compliance/training-dialog/traini
                               @if (training.hours) { · {{ 'offers.skillsGap.hours' | translate:{ hours: training.hours } }} }
                               @if (training.price) { · {{ training.price }} € }
                               · {{ training.remote ? ('offers.skillsGap.remote' | translate) : training.regions.join(', ') }}</span>
-                            <button mat-stroked-button type="button" (click)="plan(training)" [attr.data-catalog-plan]="training.id">
+                            <button mat-stroked-button type="button" [disabled]="planningIds.has(training.id)" (click)="plan(training)" [attr.data-catalog-plan]="training.id">
                               {{ 'offers.skillsGap.plan' | translate }}</button>
                           </div>
                         } @empty {
@@ -138,18 +138,35 @@ export class OfferSkillsGapComponent implements OnInit {
     return Array.isArray(value) ? value : [];
   }
 
+  readonly planningIds = new Set<string>();
+
   /** Opens the training form filled with the catalogue's training, saved to the trainings once confirmed. */
   plan(training: CatalogTraining): void {
+    if (this.planningIds.has(training.id)) {
+      return;
+    }
     const draft = { title: training.title ?? '', provider: training.provider, hours: training.hours, cost: training.price,
       certification: training.certification, notes: 'CPF' } as unknown as Training;
     this.dialog.open<TrainingDialogComponent, Training | null, TrainingDetails>(TrainingDialogComponent,
       { data: draft, width: '560px', autoFocus: 'first-tabbable', maxWidth: '95vw' }).afterClosed().pipe(
       filter((details): details is TrainingDetails => !!details),
-      switchMap(details => this.trainingService.create(details)),
+      switchMap(details => {
+        this.planningIds.add(training.id);
+        this.changes.markForCheck();
+        return this.trainingService.create(details);
+      }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
-      next: () => this.notifications.success('offers.skillsGap.planned'),
-      error: () => this.notifications.error('offers.skillsGap.planError')
+      next: () => {
+        this.planningIds.delete(training.id);
+        this.notifications.success('offers.skillsGap.planned');
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.planningIds.delete(training.id);
+        this.notifications.error('offers.skillsGap.planError');
+        this.changes.markForCheck();
+      }
     });
   }
 

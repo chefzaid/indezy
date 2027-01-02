@@ -221,4 +221,5 @@ export interface ContactRelation {
   otherClientName?: string;
   otherClientIsFinal?: boolean;
   note?: string | null;
+  version?: number;
 }

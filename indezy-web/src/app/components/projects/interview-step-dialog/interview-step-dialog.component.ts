@@ -1,5 +1,5 @@
 import { Component, Inject, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -109,8 +109,12 @@ export class InterviewStepDialogComponent implements OnDestroy {
     askBeforeClosing(this.dialogRef, () => this.stepForm.dirty || this.newItem.value.trim().length > 0);
   }
 
+  private readonly destroy$ = new Subject<void>();
+
   ngOnDestroy(): void {
     this.dateSub?.unsubscribe();
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   onSubmit(): void {
@@ -136,7 +140,7 @@ export class InterviewStepDialogComponent implements OnDestroy {
       ? this.interviewStepService.update(this.data.step!.id!, { ...payload, id: this.data.step!.id!, version: this.data.step!.version })
       : this.interviewStepService.create(payload);
 
-    request.subscribe({
+    request.pipe(takeUntil(this.destroy$)).subscribe({
       next: saved => {
         this.notificationService.success(this.isEditMode ? 'steps.updatedSuccess' : 'steps.addedSuccess');
         this.dialogRef.close(saved);

@@ -139,8 +139,12 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     });
   }
 
+  private clientsSub?: import('rxjs').Subscription;
+  private managersSub?: import('rxjs').Subscription;
+
   private loadClients(): void {
-    this.clientService.getForCurrentFreelance()
+    this.clientsSub?.unsubscribe();
+    this.clientsSub = this.clientService.getForCurrentFreelance()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (clients) => {
@@ -154,7 +158,8 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   private loadManagers(): void {
-    this.contactService.getForCurrentFreelance()
+    this.managersSub?.unsubscribe();
+    this.managersSub = this.contactService.getForCurrentFreelance()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: contacts => this.managers = [...contacts].sort((a, b) => this.nameOf(a).localeCompare(this.nameOf(b))),

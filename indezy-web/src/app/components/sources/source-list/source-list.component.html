@@ -199,7 +199,7 @@
                       }
                     </mat-menu>
                   }
-                  <button mat-icon-button [matTooltip]="'common.delete' | translate" [attr.aria-label]="'common.delete' | translate" color="warn" (click)="onDelete(source)">
+                  <button mat-icon-button [disabled]="source.id !== undefined && deletingIds.has(source.id)" [matTooltip]="'common.delete' | translate" [attr.aria-label]="'common.delete' | translate" color="warn" (click)="onDelete(source)">
                     <mat-icon>delete</mat-icon>
                   </button>
                 </div>

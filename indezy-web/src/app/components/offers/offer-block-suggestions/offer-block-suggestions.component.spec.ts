@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 import { OfferPublisherBlock } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { OfferBlockSuggestionsComponent } from './offer-block-suggestions.component';
 
 describe('OfferBlockSuggestionsComponent', () => {
@@ -14,9 +15,15 @@ describe('OfferBlockSuggestionsComponent', () => {
     const offers = jasmine.createSpyObj('OfferService', ['blockSuggestions', 'blockPublisher']);
     offers.blockSuggestions.and.returnValue(of([{ name: 'Grosse ESN', hidden: 7 }, { name: 'Conseil Y', hidden: 6 }, { name: 'Refusée', hidden: 5 }]));
     const notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [OfferBlockSuggestionsComponent, TranslateModule.forRoot()],
-      providers: [{ provide: OfferService, useValue: offers }, { provide: NotificationService, useValue: notifications }]
+      providers: [
+        { provide: OfferService, useValue: offers },
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm }
+      ]
     });
     const fixture = TestBed.createComponent(OfferBlockSuggestionsComponent);
     fixture.detectChanges();

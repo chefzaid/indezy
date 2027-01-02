@@ -61,12 +61,21 @@ export class AiSettingsComponent implements OnInit {
     model: [null as AiModel | null]
   });
 
+  private statusSub?: import('rxjs').Subscription;
+  private preferencesSub?: import('rxjs').Subscription;
+
   ngOnInit(): void {
-    this.ai.status().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: status => this.show(status), error: () => undefined });
+    this.loadStatus();
     this.loadPreferences();
   }
 
-  private preferencesSub?: import('rxjs').Subscription;
+  private loadStatus(): void {
+    this.statusSub?.unsubscribe();
+    this.statusSub = this.ai.status().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: status => this.show(status),
+      error: () => undefined
+    });
+  }
 
   private loadPreferences(): void {
     this.preferencesSub?.unsubscribe();
@@ -135,7 +144,9 @@ export class AiSettingsComponent implements OnInit {
     }
     const { apiKey, model } = this.form.getRawValue();
     this.saving = true;
-    this.ai.setKey(apiKey.trim(), model).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.status?.userVersion;
+    const setKey$ = version !== undefined ? this.ai.setKey(apiKey.trim(), model, version) : this.ai.setKey(apiKey.trim(), model);
+    setKey$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: status => {
         this.resetAfterSubmit(this.keyForm, { apiKey: '', model });
         this.preferencesVersion = undefined;
@@ -145,7 +156,13 @@ export class AiSettingsComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.saving = false;
-        this.notifications.error(error.status === 400 ? 'ai.settings.keyInvalid' : aiErrorKey(error));
+        if (isStaleConflict(error)) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.loadStatus();
+          this.loadPreferences();
+        } else {
+          this.notifications.error(error.status === 400 ? 'ai.settings.keyInvalid' : aiErrorKey(error));
+        }
         this.changes.markForCheck();
       }
     });
@@ -163,7 +180,9 @@ export class AiSettingsComponent implements OnInit {
       delete chosen[task];
     }
     this.saving = true;
-    this.ai.setTaskModels(chosen).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.status?.userVersion;
+    const setModels$ = version !== undefined ? this.ai.setTaskModels(chosen, version) : this.ai.setTaskModels(chosen);
+    setModels$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: status => {
         this.preferencesVersion = undefined;
         this.show(status);
@@ -172,7 +191,13 @@ export class AiSettingsComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.saving = false;
-        this.notifications.error(aiErrorKey(error));
+        if (isStaleConflict(error)) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.loadStatus();
+          this.loadPreferences();
+        } else {
+          this.notifications.error(aiErrorKey(error));
+        }
         this.changes.markForCheck();
       }
     });
@@ -186,7 +211,9 @@ export class AiSettingsComponent implements OnInit {
 
   private dropKey(): void {
     this.saving = true;
-    this.ai.removeKey().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.status?.userVersion;
+    const removeKey$ = version !== undefined ? this.ai.removeKey(version) : this.ai.removeKey();
+    removeKey$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: status => {
         this.preferencesVersion = undefined;
         this.show(status);
@@ -195,7 +222,13 @@ export class AiSettingsComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.saving = false;
-        this.notifications.error(aiErrorKey(error));
+        if (isStaleConflict(error)) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.loadStatus();
+          this.loadPreferences();
+        } else {
+          this.notifications.error(aiErrorKey(error));
+        }
         this.changes.markForCheck();
       }
     });
@@ -215,4 +248,8 @@ export class AiSettingsComponent implements OnInit {
       this.form.reset(value);
     }
   }
+}
+
+function isStaleConflict(error: HttpErrorResponse): boolean {
+  return error.status === 409 && /changed|modifi|concurrent|optimistic|stale/i.test(String((error.error as { message?: string } | null)?.message ?? ''));
 }

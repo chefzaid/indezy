@@ -15,6 +15,7 @@ import {
 } from '../../../services/company-reputation/company-reputation.service';
 import { NetworkReviewService } from '../../../services/network-review/network-review.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CompanyReputationHubComponent } from './company-reputation-hub.component';
 
 describe('CompanyReputationHubComponent', () => {
@@ -102,7 +103,8 @@ describe('CompanyReputationHubComponent', () => {
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
         { provide: CompanyReputationService, useValue: reputation },
         { provide: NetworkReviewService, useValue: reviewService },
-        { provide: NotificationService, useValue: notifications }
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } }
       ]
     });
     TestBed.overrideComponent(CompanyReputationHubComponent, {

@@ -228,7 +228,7 @@
                     </mat-form-field>
                   </div>
                   <div class="inline-create-actions">
-                    <button mat-button type="button" (click)="toggleInlineSource()" [disabled]="inlineSourceSaving">{{ 'common.cancel' | translate }}</button>
+                    <button mat-button type="button" (click)="toggleInlineSource()" [attr.aria-expanded]="addingSource" [disabled]="inlineSourceSaving">{{ 'common.cancel' | translate }}</button>
                     <button mat-flat-button color="primary" type="button" (click)="saveInlineSource()"
                       [disabled]="!inlineSourceName.trim() || inlineSourceSaving" data-inline-source-save>
                       {{ 'common.add' | translate }}

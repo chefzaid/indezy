@@ -80,8 +80,11 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
     return !!this.passwordForm?.dirty || this.twoFactorSetup !== null;
   }
 
+  private settingsSub?: import('rxjs').Subscription;
+
   loadSecuritySettings(): void {
-    this.userManagementService.getSecuritySettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.settingsSub?.unsubscribe();
+    this.settingsSub = this.userManagementService.getSecuritySettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: settings => this.twoFactorEnabled = settings.twoFactorEnabled,
       error: () => { /* leave 2FA state at its default when settings can't be loaded */ }
     });
@@ -125,6 +128,12 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
       error: (error: unknown) => {
         console.error('Error changing password:', error);
         this.isUpdating = false;
+        if ((error as { status?: number } | null)?.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile');
+          this.userMutated.emit();
+          this.loadSecuritySettings();
+          return;
+        }
         const rejected = rejectedPasswordField(error);
         if (rejected) {
           const control = this.passwordForm.get(rejected.field)!;
@@ -151,9 +160,15 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
         this.isProcessingTwoFactor = false;
         this.userMutated.emit();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.isProcessingTwoFactor = false;
-        this.notificationService.error('profile.twoFactor.error');
+        if ((error as { status?: number } | null)?.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile');
+          this.userMutated.emit();
+          this.loadSecuritySettings();
+        } else {
+          this.notificationService.error('profile.twoFactor.error');
+        }
       }
     });
   }
@@ -191,9 +206,15 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
           this.notificationService.error('profile.twoFactor.invalidCode');
         }
       },
-      error: () => {
+      error: (error: unknown) => {
         this.isProcessingTwoFactor = false;
-        this.notificationService.error('profile.twoFactor.error');
+        if ((error as { status?: number } | null)?.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile');
+          this.userMutated.emit();
+          this.loadSecuritySettings();
+        } else {
+          this.notificationService.error('profile.twoFactor.error');
+        }
       }
     });
   }
@@ -212,9 +233,15 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
         this.notificationService.success('profile.twoFactor.disabled');
         this.userMutated.emit();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.isProcessingTwoFactor = false;
-        this.notificationService.error('profile.twoFactor.invalidCode');
+        if ((error as { status?: number } | null)?.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile');
+          this.userMutated.emit();
+          this.loadSecuritySettings();
+        } else {
+          this.notificationService.error('profile.twoFactor.invalidCode');
+        }
       }
     });
   }

@@ -16,7 +16,8 @@ export class AiService {
   private readonly API_URL = `${environment.apiUrl}/ai`;
 
   status(): Observable<AiStatus> {
-    return this.http.get<AiStatus>(`${this.API_URL}/status`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+    return this.http.get<AiStatus>(`${this.API_URL}/status`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
+      .pipe(tap(status => this.userManagement?.syncUserVersion(status?.userVersion)));
   }
 
   /** The offers the daily autopilot run triaged in the last day, worth applying to first, and whether it is on. */
@@ -73,20 +74,35 @@ export class AiService {
       }));
   }
 
-  setKey(apiKey: string, model: AiModel | null): Observable<AiStatus> {
-    return this.http.put<AiStatus>(`${this.API_URL}/key`, { apiKey, model })
-      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
+  setKey(apiKey: string, model: AiModel | null, version?: number): Observable<AiStatus> {
+    const resolved = this.userManagement?.resolveUserVersion ? this.userManagement.resolveUserVersion(version) : version;
+    const payload = resolved !== undefined ? { apiKey, model, version: resolved } : { apiKey, model };
+    return this.http.put<AiStatus>(`${this.API_URL}/key`, payload)
+      .pipe(tap({
+        next: saved => this.userManagement?.syncUserVersion(saved?.userVersion ?? null),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.userManagement?.syncUserVersion(null); } }
+      }));
   }
 
   /** The models the member's own key uses for some tasks; a task left out keeps the key's model or its own. */
-  setTaskModels(models: Partial<Record<AiTask, AiModel>>): Observable<AiStatus> {
-    return this.http.put<AiStatus>(`${this.API_URL}/key/models`, { models })
-      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
+  setTaskModels(models: Partial<Record<AiTask, AiModel>>, version?: number): Observable<AiStatus> {
+    const resolved = this.userManagement?.resolveUserVersion ? this.userManagement.resolveUserVersion(version) : version;
+    const payload = resolved !== undefined ? { models, version: resolved } : { models };
+    return this.http.put<AiStatus>(`${this.API_URL}/key/models`, payload)
+      .pipe(tap({
+        next: saved => this.userManagement?.syncUserVersion(saved?.userVersion ?? null),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.userManagement?.syncUserVersion(null); } }
+      }));
   }
 
-  removeKey(): Observable<AiStatus> {
-    return this.http.delete<AiStatus>(`${this.API_URL}/key`)
-      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
+  removeKey(version?: number): Observable<AiStatus> {
+    const resolved = this.userManagement?.resolveUserVersion ? this.userManagement.resolveUserVersion(version) : version;
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.delete<AiStatus>(`${this.API_URL}/key`, options)
+      .pipe(tap({
+        next: saved => this.userManagement?.syncUserVersion(saved?.userVersion ?? null),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.userManagement?.syncUserVersion(null); } }
+      }));
   }
 
   /** The text of a posting saved as a PDF, read on the server without AI, to check before reading it. */
@@ -194,8 +210,14 @@ export class AiService {
 
   /** Writes the approved headline, summary and past positions' descriptions to the profile. */
   approveCv(approved: AiCvApproved): Observable<void> {
-    return this.http.put<void>(`${this.API_URL}/cv/profile`, approved)
-      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
+    const resolved = this.userManagement?.resolveUserVersion ? this.userManagement.resolveUserVersion(approved.version) : approved.version;
+    const { version: _stale, ...rest } = approved;
+    const payload: AiCvApproved = resolved !== undefined ? { ...rest, version: resolved } : rest;
+    return this.http.put<void>(`${this.API_URL}/cv/profile`, payload)
+      .pipe(tap({
+        next: () => this.userManagement?.syncUserVersion(null),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.userManagement?.syncUserVersion(null); } }
+      }));
   }
 
 

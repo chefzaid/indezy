@@ -65,12 +65,16 @@ export class ProjectCommuteReversionHelper {
     this.host.applyFilters();
   }
 
+  private commuteSub?: import('rxjs').Subscription;
+  private profileSub?: import('rxjs').Subscription;
+
   loadCommuteData(): void {
     if (!this.host.currentUser?.id) {
       return;
     }
+    this.commuteSub?.unsubscribe();
     this.host.isCommuteLoading = true;
-    forkJoin({
+    this.commuteSub = forkJoin({
       DRIVING: this.host.commuteService.getProjectsSortedByCommute(this.host.currentUser.id, 'DRIVING'),
       TRANSIT: this.host.commuteService.getProjectsSortedByCommute(this.host.currentUser.id, 'TRANSIT')
     }).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
@@ -96,7 +100,8 @@ export class ProjectCommuteReversionHelper {
     if (!this.host.currentUser?.id) {
       return;
     }
-    forkJoin({
+    this.profileSub?.unsubscribe();
+    this.profileSub = forkJoin({
       profile: this.host.freelanceService.getById(this.host.currentUser.id).pipe(
         catchError(err => {
           console.error('Error loading freelance profile:', err);

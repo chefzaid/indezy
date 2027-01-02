@@ -197,6 +197,7 @@ export class QuotesComponent implements OnInit {
         if (Number.isInteger(forProject) && forProject > 0) {
           this.writeForProject(forProject);
         }
+        this.cdr.markForCheck();
       },
       error: () => {
         this.loading = false;
@@ -325,6 +326,9 @@ export class QuotesComponent implements OnInit {
 
   /** Extends an expired or sent quote's validity from today. */
   extend(quote: Quote): void {
+    if (this.busyQuoteIds.has(quote.id)) {
+      return;
+    }
     const req$ = quote.version !== undefined
       ? this.quoteService.extend(quote.id, undefined, quote.version)
       : this.quoteService.extend(quote.id);
@@ -409,7 +413,13 @@ export class QuotesComponent implements OnInit {
   /** The quotes read again, as another tab left them; they stay as they were when they cannot be. */
   private reload(): void {
     this.reloadSub?.unsubscribe();
-    this.reloadSub = this.quoteService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: quotes => this.quotes = quotes, error: () => undefined });
+    this.reloadSub = this.quoteService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: quotes => {
+        this.quotes = quotes;
+        this.cdr.markForCheck();
+      },
+      error: () => undefined
+    });
   }
 
   private applyForQuote(quoteId: number, request: Observable<Quote>, successKey: string): void {
@@ -443,6 +453,7 @@ export class QuotesComponent implements OnInit {
         const known = this.quotes.some(item => item.id === quote.id);
         this.quotes = known ? this.quotes.map(item => item.id === quote.id ? quote : item) : [quote, ...this.quotes];
         this.notifications.success(successKey);
+        this.cdr.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
         this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));

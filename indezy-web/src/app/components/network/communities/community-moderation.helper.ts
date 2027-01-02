@@ -150,9 +150,13 @@ export class CommunityModerationHelper {
           }
           this.host.changes.markForCheck();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.host.busyKeys.delete(key);
-          this.host.notifications.error('network.communities.saveError');
+          const stale = (error as { status?: number } | null)?.status === 409;
+          this.host.notifications.error(stale ? 'errors.recordChangedMeanwhile' : 'network.communities.saveError');
+          if (stale) {
+            this.showRequests();
+          }
           this.host.changes.markForCheck();
         }
       });

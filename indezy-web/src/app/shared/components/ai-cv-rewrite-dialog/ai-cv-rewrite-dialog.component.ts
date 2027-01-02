@@ -347,6 +347,9 @@ export class AiCvRewriteDialogComponent {
 
   /** Writes the kept headline, summary and past positions to the profile; won missions stay their opportunities'. */
   approve(): void {
+    if (this.approving) {
+      return;
+    }
     this.approving = true;
     this.ai.approveCv({
       headline: this.kept('headline'),
@@ -358,9 +361,10 @@ export class AiCvRewriteDialogComponent {
         this.notifications.success('ai.cv.approved');
         this.dialogRef.close(true);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.approving = false;
-        this.notifications.error('ai.cv.approveError');
+        const status = (error as { status?: number } | null)?.status;
+        this.notifications.error(status === 409 ? 'errors.recordChangedMeanwhile' : 'ai.cv.approveError');
         this.changes.markForCheck();
       }
     });
@@ -407,13 +411,16 @@ export class AiCvRewriteDialogComponent {
   opportunities: ProjectDto[] = [];
   keptWith: number | null = null;
 
+  private opportunitiesSub?: import('rxjs').Subscription;
+
   /** The pipeline's opportunities, read in the background: none read, none offered. */
   private loadOpportunities(): void {
     const freelanceId = this.auth.getUser()?.id;
     if (this.projectId !== null || !freelanceId) {
       return;
     }
-    this.projects.getByFreelanceId(freelanceId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.opportunitiesSub?.unsubscribe();
+    this.opportunitiesSub = this.projects.getByFreelanceId(freelanceId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: projects => {
         this.opportunities = projects.filter(project => !project.archivedAt && project.id !== undefined);
         this.changes.markForCheck();

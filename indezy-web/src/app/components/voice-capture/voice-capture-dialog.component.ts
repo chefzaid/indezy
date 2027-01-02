@@ -404,15 +404,18 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
       nextActionOn: this.nextActionOn().trim() || null,
       nextActionLabel: this.nextActionLabel().trim() || null
     };
-    this.service.commit(req).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const projectVersion = this.proposal()?.project.matchedProjectVersion ?? undefined;
+    const commit$ = projectVersion !== undefined ? this.service.commit(req, projectVersion) : this.service.commit(req);
+    commit$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.saving.set(false);
         this.notifications.success('voiceCapture.saved');
         this.dialogRef.close(res);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.saving.set(false);
-        this.notifications.error('voiceCapture.saveError');
+        const status = (error as { status?: number } | null)?.status;
+        this.notifications.error(status === 409 ? 'errors.recordChangedMeanwhile' : 'voiceCapture.saveError');
       }
     });
   }

@@ -350,7 +350,12 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
           error: (error: unknown) => {
             console.error('Error uploading avatar:', error);
             this.isUpdating = false;
-            this.notificationService.error('profile.errors.uploadingAvatar');
+            if ((error as { status?: number } | null)?.status === 409) {
+              this.notificationService.error('errors.recordChangedMeanwhile');
+              this.refreshProfileVersion();
+            } else {
+              this.notificationService.error('profile.errors.uploadingAvatar');
+            }
           }
         });
       })

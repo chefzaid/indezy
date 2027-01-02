@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -86,6 +87,7 @@ export class VerifyEmailComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   /** The link's token after `#`, never sent to the server or another site; `?token=` from the links emailed before. */
   private readonly token = emailLinkToken(inject(ActivatedRoute));
 
@@ -106,7 +108,7 @@ export class VerifyEmailComponent implements OnInit {
       return;
     }
     this.verifying = true;
-    this.auth.verifyEmail(this.token).subscribe({
+    this.auth.verifyEmail(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.verifying = false;
         this.notifications.success('auth.verification.done');
@@ -125,7 +127,7 @@ export class VerifyEmailComponent implements OnInit {
       return;
     }
     this.resending = true;
-    this.auth.resendVerification(this.resendEmail.value.trim()).subscribe({
+    this.auth.resendVerification(this.resendEmail.value.trim()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.resending = false;
         this.resent = true;

@@ -16,21 +16,31 @@ export function confirmAndDeleteListedProject(
   projectService: ProjectService,
   notificationService: NotificationService,
   projectId: number,
-  onDeleted: () => void
+  onDeleted: () => void,
+  destroyRef?: DestroyRef,
+  deletingIds?: Set<number>
 ): void {
-  confirmDialog.confirm({
+  if (deletingIds?.has(projectId)) {
+    return;
+  }
+  const confirm$ = confirmDialog.confirm({
     messageKey: 'projects.deleteConfirm',
     danger: true
-  }).subscribe(confirmed => {
-    if (!confirmed) {
+  });
+  (destroyRef ? confirm$.pipe(takeUntilDestroyed(destroyRef)) : confirm$).subscribe(confirmed => {
+    if (!confirmed || deletingIds?.has(projectId)) {
       return;
     }
-    projectService.delete(projectId).subscribe({
+    deletingIds?.add(projectId);
+    const delete$ = projectService.delete(projectId);
+    (destroyRef ? delete$.pipe(takeUntilDestroyed(destroyRef)) : delete$).subscribe({
       next: () => {
+        deletingIds?.delete(projectId);
         onDeleted();
         notificationService.success('projects.deleteSuccess');
       },
       error: (error) => {
+        deletingIds?.delete(projectId);
         notificationService.error('projects.deleteError');
         console.error('Error deleting project:', error);
       }
@@ -44,10 +54,12 @@ export function exportProjectsYearlySummary(
   notificationService: NotificationService,
   translate: TranslateService,
   freelanceId: number,
-  year: number | null
+  year: number | null,
+  destroyRef?: DestroyRef
 ): void {
   const language = translate.getCurrentLang() === 'en' ? 'EN' : 'FR';
-  projectService.downloadYearlySummary(freelanceId, year, language).subscribe({
+  const req$ = projectService.downloadYearlySummary(freelanceId, year, language);
+  (destroyRef ? req$.pipe(takeUntilDestroyed(destroyRef)) : req$).subscribe({
     next: (blob) => saveBlob(blob, `indezy-summary-${year ?? 'all'}.csv`),
     error: () => notificationService.error('projects.exportError')
   });

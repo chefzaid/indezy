@@ -149,7 +149,11 @@ export class MessageComposerHelper {
 
   react(message: Message, reaction: Reaction): void {
     const id = this.host.conversationId;
-    this.host.api.react(message.id, message.myReaction === reaction ? null : reaction)
+    const nextReaction = message.myReaction === reaction ? null : reaction;
+    const react$ = message.version !== undefined
+      ? this.host.api.react(message.id, nextReaction, message.version)
+      : this.host.api.react(message.id, nextReaction);
+    react$
       .pipe(takeUntilDestroyed(this.host.destroyRef))
       .subscribe({
         next: updated => {
@@ -157,7 +161,13 @@ export class MessageComposerHelper {
             this.host.messages = this.host.messages.map(item => item.id === updated.id ? updated : item);
           }
         },
-        error: () => this.host.notifications.error('network.messages.changeError')
+        error: (error: unknown) => {
+          const stale = (error as { status?: number } | null)?.status === 409;
+          this.host.notifications.error(stale ? 'errors.recordChangedMeanwhile' : 'network.messages.changeError');
+          if (stale && id === this.host.conversationId) {
+            this.host.load(false);
+          }
+        }
       });
   }
 

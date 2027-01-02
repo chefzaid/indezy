@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, ProviderToken, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Injector, ProviderToken, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -67,6 +68,7 @@ export class AiMessageDialogComponent {
     subject: ['', Validators.maxLength(200)],
     body: ['', Validators.maxLength(5000)]
   });
+  private readonly destroyRef = inject(DestroyRef);
   drafted = false;
   writing = false;
   errorKey: string | null = null;
@@ -82,7 +84,7 @@ export class AiMessageDialogComponent {
     const { kind, language, notes } = this.form.getRawValue();
     this.writing = true;
     this.errorKey = null;
-    this.ai.draftMessage(this.data.projectId, kind, language, notes.trim() || null).subscribe({
+    this.ai.draftMessage(this.data.projectId, kind, language, notes.trim() || null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: message => {
         this.draft.setValue({ subject: message.subject, body: message.body });
         this.drafted = true;
@@ -123,7 +125,7 @@ export class AiMessageDialogComponent {
     }
     const projects = this.optionalService(ProjectService);
     if (projects) {
-      projects.getById(this.data.projectId).pipe(catchError(() => of({ id: this.data.projectId } as Partial<ProjectDto>)))
+      projects.getById(this.data.projectId).pipe(catchError(() => of({ id: this.data.projectId } as Partial<ProjectDto>)), takeUntilDestroyed(this.destroyRef))
         .subscribe(project => open(project));
     } else {
       open({ id: this.data.projectId });

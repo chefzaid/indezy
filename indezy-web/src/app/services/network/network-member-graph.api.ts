@@ -233,7 +233,8 @@ export function fetchSentFollowRequests(ctx: NetworkApiContext): Observable<Memb
   return ctx.http.get<MemberCard[]>(`${ctx.apiUrl}/follow-requests/sent`);
 }
 
-export function respondToFollowRequest(ctx: NetworkApiContext, handle: string, approve: boolean): Observable<MemberCard[]> {
+export function respondToFollowRequest(ctx: NetworkApiContext, handle: string, approve: boolean, version?: number): Observable<MemberCard[]> {
   const url = `${ctx.apiUrl}/follow-requests/${encodeURIComponent(handle)}`;
-  return approve ? ctx.http.put<MemberCard[]>(url, null) : ctx.http.delete<MemberCard[]>(url);
+  const options = version !== undefined ? { params: new HttpParams().set('version', version) } : {};
+  return approve ? ctx.http.put<MemberCard[]>(url, null, options) : ctx.http.delete<MemberCard[]>(url, options);
 }

@@ -421,10 +421,16 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
     this.selectedIds = [];
   }
 
+  readonly favoritingIds = new Set<number>();
+
   toggleFavorite(card: KanbanProjectCardDto, event: Event): void {
     // The card itself is a router link; don't navigate when toggling the star.
     event.stopPropagation();
     event.preventDefault();
+    if (this.favoritingIds.has(card.projectId)) {
+      return;
+    }
+    this.favoritingIds.add(card.projectId);
 
     const fav$ = card.version !== undefined
       ? this.projectService.toggleFavorite(card.projectId, card.version)
@@ -433,6 +439,7 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (updated) => {
+          this.favoritingIds.delete(card.projectId);
           card.isFavorite = updated.isFavorite;
           if (updated.version !== undefined) {
             card.version = updated.version;
@@ -440,6 +447,7 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
           this.sortColumn(card.status);
         },
         error: (error: { status?: number }) => {
+          this.favoritingIds.delete(card.projectId);
           if (error?.status === 409) {
             this.notificationService.error('errors.recordChangedMeanwhile');
             this.loadKanbanBoard();

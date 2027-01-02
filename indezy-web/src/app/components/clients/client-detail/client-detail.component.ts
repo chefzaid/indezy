@@ -355,6 +355,8 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
     void this.router.navigate(['/contacts', contact.id]);
   }
 
+  readonly deletingContactIds = new Set<number>();
+
   onDeleteContact(contact: ContactDto): void {
     if (!contact.id) {
       this.notificationService.error('errors.missingContactId');
@@ -362,22 +364,28 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
     }
 
     const contactId = contact.id;
+    if (this.deletingContactIds.has(contactId)) {
+      return;
+    }
     this.confirmDialog.confirm({
       messageKey: 'contacts.confirmDelete',
       messageParams: { name: this.getContactName(contact) },
       danger: true
     }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.deletingContactIds.has(contactId)) {
         return;
       }
+      this.deletingContactIds.add(contactId);
       this.contactService.delete(contactId)
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: () => {
+            this.deletingContactIds.delete(contactId);
             this.notificationService.success('contacts.deleteSuccess');
             this.loadContacts();
           },
           error: (error) => {
+            this.deletingContactIds.delete(contactId);
             console.error('Error deleting contact:', error);
             this.notificationService.error('errors.deletingContact');
           }

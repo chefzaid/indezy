@@ -17,7 +17,10 @@ export class VoiceCaptureService {
     });
   }
 
-  commit(request: VoiceCommitRequest): Observable<VoiceCommitResponse> {
-    return this.http.post<VoiceCommitResponse>(`${this.base}/crm/capture-commit`, request);
+  commit(request: VoiceCommitRequest, projectVersion?: number | null): Observable<VoiceCommitResponse> {
+    const options = projectVersion !== undefined && projectVersion !== null
+      ? { params: { projectVersion: String(projectVersion) } }
+      : {};
+    return this.http.post<VoiceCommitResponse>(`${this.base}/crm/capture-commit`, request, options);
   }
 }

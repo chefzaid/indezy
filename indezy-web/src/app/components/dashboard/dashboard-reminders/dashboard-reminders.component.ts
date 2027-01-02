@@ -1,4 +1,5 @@
-import { Component, Input, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, DestroyRef, Input, ChangeDetectionStrategy, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { AiAvailabilityDialogComponent } from '../../../shared/components/ai-availability-dialog/ai-availability-dialog.component';
 import { AiMessageDialogComponent, AiMessageDialogData } from '../../../shared/components/ai-message-dialog/ai-message-dialog.component';
@@ -81,9 +82,11 @@ export class DashboardRemindersComponent {
     this.dialog.open(AiMessageDialogComponent, { data, width: '720px', maxWidth: '95vw', autoFocus: false });
   }
 
+  private readonly destroyRef = inject(DestroyRef);
+
   /** Opens the payment reminder of an overdue invoice, read whole first. */
   remind(overdue: OverdueInvoice): void {
-    this.invoices.get(overdue.invoiceId).subscribe({
+    this.invoices.get(overdue.invoiceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: invoice => this.dialog.open(ClientEmailDialogComponent, { data: paymentReminder(invoice, this.translate, this.invoices), width: '640px',
         maxWidth: '95vw', autoFocus: 'first-tabbable' }),
       error: () => this.notifications.error('dashboard.charts.remindError')
@@ -174,7 +177,7 @@ export class DashboardRemindersComponent {
       return;
     }
     this.applyingSuggestions.add(suggestion.interactionId);
-    this.projects.updateStatus(suggestion.projectId, suggestion.suggested).subscribe({
+    this.projects.updateStatus(suggestion.projectId, suggestion.suggested).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.applyingSuggestions.delete(suggestion.interactionId);
         this.handled.add(suggestion.interactionId);

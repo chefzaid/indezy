@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnDestroy, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -212,6 +213,7 @@ export class CvProfileDialogComponent implements OnDestroy {
   previewUrls: string[] = [];
   previewPages = 0;
   private objectUrls: string[] = [];
+  private readonly destroyRef = inject(DestroyRef);
   private previewSub?: Subscription;
   private sourcesSub?: Subscription;
   private destroyed = false;
@@ -229,7 +231,7 @@ export class CvProfileDialogComponent implements OnDestroy {
       const more = Array.from({ length: Math.min(first.pages, PREVIEW_MAX_PAGES) - 1 }, (_, index) => index + 2);
       return more.length ? forkJoin(more.map(page => this.profiles.preview(details, layout, page))).pipe(map(rest => [first, ...rest])) :
         of([first]);
-    })).subscribe({
+    }), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (pages: PreviewPage[]) => {
         this.previewing = false;
         if (this.destroyed) {
@@ -368,7 +370,9 @@ export class CvProfileDialogComponent implements OnDestroy {
     }
     this.saving = true;
     const details = this.details();
-    (this.profile ? this.profiles.update(this.profile.id, details) : this.profiles.create(details)).subscribe({
+    (this.profile ? this.profiles.update(this.profile.id, details) : this.profiles.create(details))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: () => {
         this.notifications.success('cvProfiles.saved');
         this.dialogRef.close(true);

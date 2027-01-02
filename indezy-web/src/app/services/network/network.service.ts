@@ -150,7 +150,9 @@ export class NetworkService {
   saved(tag: string | null, page = 0): Observable<SavedPosts> { return postsApi.fetchSavedPosts(this.ctx, tag, page); }
   savedDocuments(page = 0): Observable<SavedDocuments> { return postsApi.fetchSavedDocuments(this.ctx, page); }
   postVersions(id: number): Observable<NetworkPostVersion[]> { return postsApi.fetchPostVersions(this.ctx, id); }
-  deletePost(id: number): Observable<void> { return postsApi.removeNetworkPost(this.ctx, id); }
+  deletePost(id: number): Observable<void> {
+    return postsApi.removeNetworkPost(this.ctx, id).pipe(tap(() => this.syncMemberVersion(null)));
+  }
   react(id: number, reaction: Reaction | null): Observable<NetworkPost> { return postsApi.reactToNetworkPost(this.ctx, id, reaction); }
   comments(postId: number): Observable<NetworkComment[]> { return postsApi.fetchPostComments(this.ctx, postId); }
   comment(postId: number, text: string, parentId: number | null = null): Observable<NetworkComment | HeldForReview> {
@@ -301,7 +303,7 @@ export class NetworkService {
   }
   followRequests(silent = false): Observable<MemberCard[]> { return graphApi.fetchFollowRequests(this.ctx, silent); }
   sentFollowRequests(): Observable<MemberCard[]> { return graphApi.fetchSentFollowRequests(this.ctx); }
-  answerFollowRequest(handle: string, approve: boolean): Observable<MemberCard[]> {
-    return graphApi.respondToFollowRequest(this.ctx, handle, approve);
+  answerFollowRequest(handle: string, approve: boolean, version?: number): Observable<MemberCard[]> {
+    return graphApi.respondToFollowRequest(this.ctx, handle, approve, version);
   }
 }

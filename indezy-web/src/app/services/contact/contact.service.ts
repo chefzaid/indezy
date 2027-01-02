@@ -196,8 +196,9 @@ export class ContactService {
   }
 
   /** Links two contacts who work together, or changes how. */
-  link(contactId: number, otherId: number, note?: string): Observable<ContactRelation> {
-    return this.http.put<ContactRelation>(`${this.API_URL}/${contactId}/relations`, { otherId, note });
+  link(contactId: number, otherId: number, note?: string, version?: number): Observable<ContactRelation> {
+    const body = version !== undefined ? { otherId, note, version } : { otherId, note };
+    return this.http.put<ContactRelation>(`${this.API_URL}/${contactId}/relations`, body);
   }
 
   unlink(contactId: number, otherId: number): Observable<void> {

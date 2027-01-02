@@ -1,5 +1,6 @@
 import { AfterViewChecked, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, OnChanges, Output,
   ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -277,7 +278,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** Reports another member's message to the moderators, its text going with the report. */
   report(message: Message): void {
-    ReportDialogComponent.open(this.dialog, { target: 'messages', id: message.id }).subscribe();
+    ReportDialogComponent.open(this.dialog, { target: 'messages', id: message.id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   /** Downloads the whole conversation as a PDF, in the page's language. */

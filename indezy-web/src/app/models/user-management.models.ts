@@ -123,6 +123,7 @@ export interface PasswordChangeRequest {
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
+  version?: number;
 }
 
 export type WorkspaceImportKind = 'SOURCES' | 'CLIENTS' | 'CONTACTS' | 'SEASONS' | 'PROJECTS' | 'PROJECT_NOTES'

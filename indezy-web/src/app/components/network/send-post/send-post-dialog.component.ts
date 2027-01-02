@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -57,6 +58,7 @@ export class SendPostDialogComponent implements OnInit {
   targets: SendTarget[] | null = null;
   readonly chosen = new Set<string>();
   sending = false;
+  private readonly destroyRef = inject(DestroyRef);
   failed = false;
   /** How many choices the post reached, over every try: those reached are no longer chosen, so trying again sends it to the others only. */
   private reached = 0;
@@ -78,6 +80,7 @@ export class SendPostDialogComponent implements OnInit {
       map(([followers, following]) => [...new Map([...followers, ...following].map(member => [member.handle, member])).values()]),
       catchError(() => of([] as MemberCard[])));
     forkJoin([this.messages.conversations(false, true).pipe(catchError(() => of([] as Conversation[]))), members])
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([conversations, reachable]) => {
         const open = conversations.filter(conversation => conversation.closed === null);
         const talking = new Set(open.map(conversation => conversation.with?.handle).filter((handle): handle is string => !!handle));
@@ -121,6 +124,7 @@ export class SendPostDialogComponent implements OnInit {
         this.chosen.delete(target.key);
         return true;
       }), catchError(() => of(false)))))
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(results => {
         const sent = results.filter(Boolean).length;
         this.reached += sent;

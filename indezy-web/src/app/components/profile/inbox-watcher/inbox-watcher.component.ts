@@ -107,8 +107,11 @@ export class InboxWatcherComponent implements OnInit {
     this.load();
   }
 
+  private loadSub?: import('rxjs').Subscription;
+
   private load(): void {
-    this.ai.inboxWatcher().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: watcher => this.show(watcher), error: () => undefined });
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.ai.inboxWatcher().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: watcher => this.show(watcher), error: () => undefined });
   }
 
   /**

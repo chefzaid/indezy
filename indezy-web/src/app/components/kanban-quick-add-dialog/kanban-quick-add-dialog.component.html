@@ -68,7 +68,7 @@
             {{ 'projects.form.inlineClientFinal' | translate }}
           </mat-slide-toggle>
           <div class="inline-client-actions">
-            <button mat-button type="button" (click)="toggleInlineClient()" [disabled]="inlineClientSaving">{{ 'common.cancel' | translate }}</button>
+            <button mat-button type="button" (click)="toggleInlineClient()" [attr.aria-expanded]="addingClient" [disabled]="inlineClientSaving">{{ 'common.cancel' | translate }}</button>
             <button mat-flat-button color="primary" type="button" (click)="saveInlineClient()"
               [disabled]="!inlineClientName.trim() || inlineClientSaving" data-quick-add-client-save>
               {{ 'common.add' | translate }}

@@ -17,8 +17,9 @@ export class AccountSecurityService {
     return this.http.get<AccountSession[]>(`${this.API_URL}/sessions`);
   }
 
-  end(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/sessions/${id}`);
+  end(id: number, version?: number): Observable<void> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<void>(`${this.API_URL}/sessions/${id}`, options);
   }
 
   endOthers(): Observable<{ count: number }> {

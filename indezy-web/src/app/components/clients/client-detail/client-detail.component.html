@@ -364,7 +364,7 @@
                         [matTooltip]="'common.edit' | translate" [attr.aria-label]="'common.edit' | translate">
                         <mat-icon>edit</mat-icon>
                       </button>
-                      <button mat-icon-button (click)="onDeleteContact(contact)"
+                      <button mat-icon-button (click)="onDeleteContact(contact)" [disabled]="contact.id !== undefined && deletingContactIds.has(contact.id)"
                         [matTooltip]="'common.delete' | translate" [attr.aria-label]="'common.delete' | translate">
                         <mat-icon class="delete-icon">delete</mat-icon>
                       </button>

@@ -201,8 +201,11 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     this.loadProject();
   }
 
+  private skillsSub?: import('rxjs').Subscription;
+
   private loadUserSkills(): void {
-    this.userManagementService.getUserProfile(true)
+    this.skillsSub?.unsubscribe();
+    this.skillsSub = this.userManagementService.getUserProfile(true)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: profile => this.userSkills = profile.skills ?? [],

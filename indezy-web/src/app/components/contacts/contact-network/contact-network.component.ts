@@ -77,7 +77,11 @@ export class ContactNetworkComponent implements OnChanges {
       return;
     }
     this.saving = true;
-    this.contactService.link(this.contact.id!, otherId, note.trim() || undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const existingVersion = this.relations.find(r => r.otherId === otherId)?.version;
+    const link$ = existingVersion !== undefined
+      ? this.contactService.link(this.contact.id!, otherId, note.trim() || undefined, existingVersion)
+      : this.contactService.link(this.contact.id!, otherId, note.trim() || undefined);
+    link$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving = false;
         this.form.reset({ otherId: null, note: '' });
@@ -85,7 +89,16 @@ export class ContactNetworkComponent implements OnChanges {
       },
       error: (error: HttpErrorResponse) => {
         this.saving = false;
-        this.notificationService.error(error.status === 409 ? 'contacts.network.limit' : 'contacts.network.linkError');
+        if (error.status === 409) {
+          const message = String((error.error as { message?: string } | null)?.message ?? '');
+          const stale = /changed|modifi|concurrent|optimistic|stale/i.test(message);
+          this.notificationService.error(stale ? 'errors.recordChangedMeanwhile' : 'contacts.network.limit');
+          if (stale) {
+            this.loadRelations();
+          }
+        } else {
+          this.notificationService.error('contacts.network.linkError');
+        }
       }
     });
   }

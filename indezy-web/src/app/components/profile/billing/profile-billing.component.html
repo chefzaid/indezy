@@ -335,8 +335,10 @@
         <mat-hint>{{ 'profile.billing.quoteTermsHint' | translate }}</mat-hint>
       </mat-form-field>
       <app-billing-assets-section
+        [version]="version"
         (versionChanged)="onAssetVersionChanged($event)"
-        (fontChanged)="onAssetFontChanged($event)">
+        (fontChanged)="onAssetFontChanged($event)"
+        (reloadRequested)="syncVersion()">
       </app-billing-assets-section>
       @if (previewUrls.length) {
         <figure class="style-preview" data-billing-preview [attr.aria-busy]="previewing">

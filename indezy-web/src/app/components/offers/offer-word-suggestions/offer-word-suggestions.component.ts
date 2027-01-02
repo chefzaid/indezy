@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
@@ -47,12 +48,13 @@ export class OfferWordSuggestionsComponent implements OnInit {
 
   private readonly offers = inject(OfferService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   suggestions: OfferWordSuggestion[] = [];
 
   ngOnInit(): void {
     const declined = new Set(readDeclined());
-    this.offers.wordSuggestions().subscribe({
+    this.offers.wordSuggestions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: suggestions => {
         this.suggestions = (Array.isArray(suggestions) ? suggestions : []).filter(suggestion => !declined.has(suggestion.word));
         this.changes.markForCheck();
@@ -74,7 +76,7 @@ export class OfferWordSuggestionsComponent implements OnInit {
 
   decline(suggestion: OfferWordSuggestion): void {
     this.suggestions = this.suggestions.filter(other => other !== suggestion);
-    this.offers.dismissWordSuggestion?.(suggestion.word)?.subscribe({ error: () => undefined });
+    this.offers.dismissWordSuggestion?.(suggestion.word)?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
     try {
       localStorage.setItem(DECLINED_KEY, JSON.stringify([...readDeclined(), suggestion.word].slice(-50)));
     } catch {

@@ -1,4 +1,5 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Subject, takeUntil } from 'rxjs';
 
 import { AbstractControlOptions, FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -37,7 +38,8 @@ import { trimmed, trimmedEmail } from '../../../shared/utils/trimmed-email';
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./register.component.scss']
 })
-export class RegisterComponent implements OnInit {
+export class RegisterComponent implements OnInit, OnDestroy {
+  private readonly destroy$ = new Subject<void>();
   registerForm: FormGroup;
   isLoading = false;
   hidePassword = true;
@@ -82,13 +84,18 @@ export class RegisterComponent implements OnInit {
   awaitingEmail: string | null = null;
   resending = false;
 
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
   /** Sends the confirmation link again. */
   resend(): void {
     if (!this.awaitingEmail || this.resending) {
       return;
     }
     this.resending = true;
-    this.authService.resendVerification(this.awaitingEmail).subscribe({
+    this.authService.resendVerification(this.awaitingEmail).pipe(takeUntil(this.destroy$)).subscribe({
       next: () => {
         this.resending = false;
         this.notificationService.success('auth.verification.resent');
@@ -110,7 +117,7 @@ export class RegisterComponent implements OnInit {
         password: this.registerForm.value.password
       };
 
-      this.authService.register(userData).subscribe({
+      this.authService.register(userData).pipe(takeUntil(this.destroy$)).subscribe({
         next: (response) => {
           this.isLoading = false;
           if (response.emailVerificationRequired) {

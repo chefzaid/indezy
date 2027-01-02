@@ -44,7 +44,7 @@
               <p class="relation-note">{{ relation.note }}</p>
             }
           </div>
-          <button mat-icon-button type="button" (click)="unlink(relation)"
+          <button mat-icon-button type="button" (click)="unlink(relation)" [disabled]="unlinkingIds.has(relation.otherId)"
             [attr.aria-label]="'contacts.network.unlink' | translate:{ name: relation.otherName }">
             <mat-icon>link_off</mat-icon>
           </button>

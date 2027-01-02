@@ -853,9 +853,10 @@ test.describe('Pass 15 extended end-to-end flows', () => {
     await expect.poll(() => searched).toBe(true);
     await expect(page.locator('[data-company-card="acme-corp"]')).toBeVisible();
 
-    // Switch to Watchlist tab and unwatch
+    // Switch to Watchlist tab and unwatch (confirmed via dialog)
     await page.getByRole('tab', { name: /watch|suivi/i }).click();
     await page.locator('[data-watched-card="acme-corp"] [data-unwatch-card]').click();
+    await page.getByRole('dialog').getByRole('button', { name: /Ne plus suivre|Unwatch/i }).click();
     await expect.poll(() => unwatched).toBe(true);
 
     // Navigate to company profile and vote helpful

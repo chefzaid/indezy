@@ -6133,6 +6133,7 @@
       "watch": "Suivre",
       "watching": "Suivie",
       "unwatch": "Ne plus suivre",
+      "unwatchConfirm": "Retirer cette entreprise de votre liste de suivi ?",
       "watched": "Entreprise ajoutée à votre liste de suivi.",
       "unwatched": "Entreprise retirée de votre liste de suivi.",
       "watchError": "Impossible de mettre à jour le suivi.",

@@ -183,6 +183,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   private readonly designChanges = new Subject<void>();
   private previewRefresh?: Subscription;
   private previewSub?: Subscription;
+  private syncVersionSub?: Subscription;
   private destroyed = false;
   readonly themes = ['SIMPLE', 'MODERN', 'CLASSIC'] as const;
 
@@ -190,6 +191,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     this.destroyed = true;
     this.previewRefresh?.unsubscribe();
     this.previewSub?.unsubscribe();
+    this.syncVersionSub?.unsubscribe();
     this.revokePreview();
   }
 
@@ -200,11 +202,13 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
 
   /** Syncs the cached optimistic-lock version after sibling Profile tabs mutate the User row without resetting dirty form edits. */
   syncVersion(): void {
-    this.billing.identity().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.syncVersionSub?.unsubscribe();
+    this.syncVersionSub = this.billing.identity().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
         if (identity?.version !== undefined) {
           this.version = identity.version;
         }
+        this.assets?.syncFromIdentity(identity);
       },
       error: () => undefined
     });

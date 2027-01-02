@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { Community, CommunityMember, CommunityPage, FileRef, MemberCard, NetworkPost, NetworkPosts, NewPoll, PostDetails, PostKind } from '../../models';
+import { NetworkService } from './network.service';
 
 export interface CommunityPostDraft {
   text: string;
@@ -17,6 +18,7 @@ export interface CommunityPostDraft {
 @Injectable({ providedIn: 'root' })
 export class NetworkCommunitiesService {
   private readonly http = inject(HttpClient);
+  private readonly network = inject(NetworkService, { optional: true });
   private readonly url = `${environment.apiUrl}/network/communities`;
 
   list(typed = ''): Observable<Community[]> {
@@ -42,9 +44,10 @@ export class NetworkCommunitiesService {
   }
 
   /** Lets a member in, or declines. */
-  answer(slug: string, handle: string, accepted: boolean): Observable<MemberCard[]> {
+  answer(slug: string, handle: string, accepted: boolean, version?: number): Observable<MemberCard[]> {
     const path = `${this.url}/${encodeURIComponent(slug)}/requests/${encodeURIComponent(handle)}`;
-    return accepted ? this.http.put<MemberCard[]>(path, null) : this.http.delete<MemberCard[]>(path);
+    const options = version !== undefined ? { params: new HttpParams().set('version', version) } : {};
+    return accepted ? this.http.put<MemberCard[]>(path, null, options) : this.http.delete<MemberCard[]>(path, options);
   }
 
   remove(slug: string): Observable<void> {
@@ -85,7 +88,8 @@ export class NetworkCommunitiesService {
   }
 
   removePost(slug: string, postId: number): Observable<void> {
-    return this.http.delete<void>(`${this.url}/${encodeURIComponent(slug)}/posts/${postId}`);
+    return this.http.delete<void>(`${this.url}/${encodeURIComponent(slug)}/posts/${postId}`)
+      .pipe(tap(() => this.network?.syncMemberVersion(null)));
   }
 
   members(slug: string): Observable<CommunityMember[]> {

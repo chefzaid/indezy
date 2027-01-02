@@ -6133,6 +6133,7 @@
       "watch": "Watch",
       "watching": "Watching",
       "unwatch": "Unwatch",
+      "unwatchConfirm": "Remove this company from your watchlist?",
       "watched": "Company added to your watchlist.",
       "unwatched": "Company removed from your watchlist.",
       "watchError": "Could not update company watchlist.",

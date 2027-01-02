@@ -139,7 +139,7 @@
             @if (quote.invoiceId || quote.depositInvoiceId) {
               <a mat-menu-item routerLink="/invoices" [queryParams]="quote.number ? { q: quote.number } : null"><mat-icon>receipt_long</mat-icon>{{ 'quotes.openInvoices' | translate }}</a>
             }
-            <button mat-menu-item type="button" (click)="duplicate(quote)" data-quote-duplicate><mat-icon>content_copy</mat-icon>{{ 'invoices.duplicate' | translate }}</button>
+            <button mat-menu-item type="button" [disabled]="openingDialog || busyQuoteIds.has(quote.id)" (click)="duplicate(quote)" data-quote-duplicate><mat-icon>content_copy</mat-icon>{{ 'invoices.duplicate' | translate }}</button>
             <button mat-menu-item type="button" (click)="download(quote)"><mat-icon>picture_as_pdf</mat-icon>{{ 'invoices.pdf' | translate }}</button>
             <button mat-menu-item type="button" (click)="download(quote, true)" data-quote-word><mat-icon>description</mat-icon>{{ 'invoices.word' | translate }}</button>
             @if (quote.status === 'DRAFT') {

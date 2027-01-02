@@ -16,6 +16,8 @@ export interface AiStatus {
   limitUsd: number;
   /** The models the member chose for some tasks with their own key. */
   chosen?: Partial<Record<AiTask, AiModel>>;
+  /** Optimistic-lock version of the backing User row for BYOK AI settings writes. */
+  userVersion?: number;
 }
 
 export type AiModel = 'claude-opus-5-5' | 'claude-sonnet-5-5' | 'claude-haiku-5-5';
@@ -154,6 +156,7 @@ export interface AiCvApproved {
   headline: string | null;
   summary: string | null;
   positions: { id: number; description: string }[];
+  version?: number;
 }
 
 /** What an interview's debrief points to: another round announced, an offer coming, turned down, or waiting. */

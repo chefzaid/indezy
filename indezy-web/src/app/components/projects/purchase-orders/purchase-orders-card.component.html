@@ -30,7 +30,7 @@
               <button mat-menu-item type="button" (click)="amend(order)">
                 <mat-icon>post_add</mat-icon><span>{{ 'purchaseOrders.amend' | translate }}</span>
               </button>
-              <button mat-menu-item type="button" (click)="remove(order.id, order.number, order.amendments.length > 0)">
+              <button mat-menu-item type="button" [disabled]="removingIds.has(order.id)" (click)="remove(order.id, order.number, order.amendments.length > 0)">
                 <mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span>
               </button>
             </mat-menu>

@@ -86,6 +86,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   globalStats: DashboardStatsDto | null = null;
   private allProjects: ProjectDto[] = [];
   private loadedProjectsForUserId: number | null = null;
+  private projectsSubscription: Subscription | null = null;
   private statsSubscription: Subscription | null = null;
   private themeSubscription: Subscription | null = null;
   private userSubscription: Subscription | null = null;
@@ -201,7 +202,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (!forceProjects && this.loadedProjectsForUserId === freelanceId) {
       this.updateRecentProjects();
     } else {
-      this.projectService.getByFreelanceId(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      this.projectsSubscription?.unsubscribe();
+      this.projectsSubscription = this.projectService.getByFreelanceId(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (projects) => {
           this.loadedProjectsForUserId = freelanceId;
           this.allProjects = projects;

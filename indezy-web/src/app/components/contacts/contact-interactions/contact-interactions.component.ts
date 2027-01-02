@@ -95,7 +95,8 @@ export class ContactInteractionsComponent implements OnChanges {
     this.load();
     const freelanceId = this.authService.getUser()?.id;
     if (freelanceId && !this.projects.length) {
-      this.projectService.getByFreelanceId(freelanceId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      this.projectsSub?.unsubscribe();
+      this.projectsSub = this.projectService.getByFreelanceId(freelanceId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: projects => this.projects = projects.filter(project => !project.archivedAt)
           .sort((a, b) => a.role.localeCompare(b.role)),
         // The opportunity is optional: exchanges are recorded without one.
@@ -110,6 +111,7 @@ export class ContactInteractionsComponent implements OnChanges {
 
   private readonly destroyRef = inject(DestroyRef);
   private loadSub?: Subscription;
+  private projectsSub?: Subscription;
   private editingVersion: number | undefined;
   readonly busyInteractionIds = new Set<number>();
 

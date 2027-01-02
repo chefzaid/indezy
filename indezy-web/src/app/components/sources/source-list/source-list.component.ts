@@ -338,28 +338,36 @@ export class SourceListComponent implements OnInit, OnDestroy {
     });
   }
 
+  readonly deletingIds = new Set<number>();
+
   onDelete(source: SourceDto): void {
     if (!source.id) {
       this.notificationService.error('errors.missingSourceId');
       return;
     }
     const sourceId = source.id;
+    if (this.deletingIds.has(sourceId)) {
+      return;
+    }
     this.confirmDialog.confirm({
       messageKey: 'sources.confirmDelete',
       messageParams: { name: source.name },
       danger: true
     }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.deletingIds.has(sourceId)) {
         return;
       }
+      this.deletingIds.add(sourceId);
       this.sourceService.delete(sourceId)
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: () => {
+            this.deletingIds.delete(sourceId);
             this.notificationService.success('sources.deleteSuccess', 2000);
             this.loadSources();
           },
           error: () => {
+            this.deletingIds.delete(sourceId);
             this.notificationService.error('errors.deletingSource');
           }
         });
