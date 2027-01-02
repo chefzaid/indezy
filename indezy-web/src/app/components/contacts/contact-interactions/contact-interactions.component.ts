@@ -185,7 +185,8 @@ export class ContactInteractionsComponent implements OnChanges {
     if (interaction.id === undefined || this.busyInteractionIds.has(interaction.id)) {
       return;
     }
-    this.confirmDialog.confirm({ messageKey: 'contacts.interactions.confirmDelete', danger: true }).subscribe(confirmed => {
+    this.confirmDialog.confirm({ messageKey: 'contacts.interactions.confirmDelete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed || interaction.id === undefined || this.busyInteractionIds.has(interaction.id)) {
         return;
       }

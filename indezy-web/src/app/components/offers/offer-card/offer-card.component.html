@@ -85,7 +85,7 @@
         <span class="spread" data-publisher-spread>· {{ spreadLabel }}</span>
       }
       @if (offer.clusterSummary; as cluster) {
-        <button type="button" class="badge cluster-pill" data-offer-cluster-pill (click)="openClusterDialog()">
+        <button type="button" class="badge cluster-pill" aria-haspopup="dialog" data-offer-cluster-pill (click)="openClusterDialog()">
           <mat-icon aria-hidden="true">radar</mat-icon>
           <span>{{ clusterPillLabel }}</span>
         </button>
@@ -96,7 +96,7 @@
     <div class="doublon-banner" role="alert" data-offer-doublon-warning>
       <mat-icon aria-hidden="true">warning</mat-icon>
       <span>{{ 'offers.cluster.doublonShort' | translate: { company: existingCompany } }}</span>
-      <button type="button" mat-button (click)="openClusterDialog()">{{ 'offers.cluster.compare' | translate }}</button>
+      <button type="button" mat-button aria-haspopup="dialog" (click)="openClusterDialog()">{{ 'offers.cluster.compare' | translate }}</button>
     </div>
   }
   @if (offer.dealBreakers?.length) {

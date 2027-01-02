@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { BillingIdentity, DocumentTemplate, DocumentTemplateKind } from '../../models';
@@ -21,36 +21,72 @@ export type DocumentLayout = 'SIMPLE' | 'MODERN' | 'CLASSIC';
 })
 export class BillingService {
   private readonly API_URL = `${environment.apiUrl}/users/billing`;
+  private latestBillingVersion?: number;
+  private billingVersionInvalidated = false;
 
   constructor(private readonly http: HttpClient) {}
 
+  /** Returns the latest observed Freelance/BillingIdentity @Version, if known. */
+  currentBillingVersion(): number | undefined {
+    return this.latestBillingVersion;
+  }
+
+  /** Resolves the safest BillingIdentity @Version to send, omitting stale versions after cross-surface mutations or 409s. */
+  resolveBillingVersion(localFallback?: number): number | undefined {
+    return this.billingVersionInvalidated ? undefined : (this.latestBillingVersion ?? localFallback);
+  }
+
+  /** Records the latest BillingIdentity @Version (passing null invalidates stale local versions until refreshed). */
+  syncBillingVersion(version?: number | null): void {
+    if (version === null) {
+      this.latestBillingVersion = undefined;
+      this.billingVersionInvalidated = true;
+    } else if (typeof version === 'number') {
+      this.latestBillingVersion = version;
+      this.billingVersionInvalidated = false;
+    }
+  }
+
+  private trackBillingVersion(): <T extends { version?: number }>(source: Observable<T>) => Observable<T> {
+    return source => source.pipe(tap({
+      next: saved => this.syncBillingVersion(saved?.version),
+      error: (err: { status?: number }) => { if (err?.status === 409) { this.syncBillingVersion(null); } }
+    }));
+  }
+
   identity(): Observable<BillingIdentity> {
-    return this.http.get<BillingIdentity>(this.API_URL);
+    return this.http.get<BillingIdentity>(this.API_URL).pipe(tap(saved => this.syncBillingVersion(saved?.version)));
   }
 
   saveIdentity(identity: BillingIdentity): Observable<BillingIdentity> {
-    return this.http.put<BillingIdentity>(this.API_URL, identity);
+    const resolved = this.resolveBillingVersion(identity.version);
+    const { version: _stale, ...rest } = identity;
+    const payload: BillingIdentity = resolved !== undefined ? { ...rest, version: resolved } : rest;
+    return this.http.put<BillingIdentity>(this.API_URL, payload).pipe(this.trackBillingVersion());
   }
 
   /** Sets the logo of the invoices and quotes to come (a PNG or JPEG of 2 MB at most). */
   uploadLogo(file: File, version?: number): Observable<BillingIdentity> {
     const form = new FormData();
     form.append('file', file);
-    const options = version !== undefined ? { params: { version: String(version) } } : {};
-    return this.http.post<BillingIdentity>(`${this.API_URL}/logo`, form, options);
+    const resolved = this.resolveBillingVersion(version);
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.post<BillingIdentity>(`${this.API_URL}/logo`, form, options).pipe(this.trackBillingVersion());
   }
 
   /** Sets the terms and conditions PDF appended to the quotes to come (5 MB and 20 pages at most). */
   uploadTermsFile(file: File, version?: number): Observable<BillingIdentity> {
     const form = new FormData();
     form.append('file', file);
-    const options = version !== undefined ? { params: { version: String(version) } } : {};
-    return this.http.post<BillingIdentity>(`${this.API_URL}/quote-terms-file`, form, options);
+    const resolved = this.resolveBillingVersion(version);
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.post<BillingIdentity>(`${this.API_URL}/quote-terms-file`, form, options).pipe(this.trackBillingVersion());
   }
 
   removeTermsFile(version?: number): Observable<BillingIdentity> {
-    const options = version !== undefined ? { params: { version: String(version) } } : {};
-    return this.http.delete<BillingIdentity>(`${this.API_URL}/quote-terms-file`, options);
+    const resolved = this.resolveBillingVersion(version);
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.delete<BillingIdentity>(`${this.API_URL}/quote-terms-file`, options).pipe(this.trackBillingVersion());
   }
 
   termsFile(id: number): Observable<Blob> {
@@ -64,13 +100,15 @@ export class BillingService {
     if (bold) {
       form.append('bold', bold);
     }
-    const options = version !== undefined ? { params: { version: String(version) } } : {};
-    return this.http.post<BillingIdentity>(`${this.API_URL}/font`, form, options);
+    const resolved = this.resolveBillingVersion(version);
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.post<BillingIdentity>(`${this.API_URL}/font`, form, options).pipe(this.trackBillingVersion());
   }
 
   removeFont(version?: number): Observable<BillingIdentity> {
-    const options = version !== undefined ? { params: { version: String(version) } } : {};
-    return this.http.delete<BillingIdentity>(`${this.API_URL}/font`, options);
+    const resolved = this.resolveBillingVersion(version);
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.delete<BillingIdentity>(`${this.API_URL}/font`, options).pipe(this.trackBillingVersion());
   }
 
   templates(): Observable<DocumentTemplate[]> {
@@ -119,13 +157,15 @@ export class BillingService {
   uploadLetterhead(file: File, version?: number): Observable<BillingIdentity> {
     const form = new FormData();
     form.append('file', file);
-    const options = version !== undefined ? { params: { version: String(version) } } : {};
-    return this.http.post<BillingIdentity>(`${this.API_URL}/letterhead`, form, options);
+    const resolved = this.resolveBillingVersion(version);
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.post<BillingIdentity>(`${this.API_URL}/letterhead`, form, options).pipe(this.trackBillingVersion());
   }
 
   removeLetterhead(version?: number): Observable<BillingIdentity> {
-    const options = version !== undefined ? { params: { version: String(version) } } : {};
-    return this.http.delete<BillingIdentity>(`${this.API_URL}/letterhead`, options);
+    const resolved = this.resolveBillingVersion(version);
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.delete<BillingIdentity>(`${this.API_URL}/letterhead`, options).pipe(this.trackBillingVersion());
   }
 
   letterhead(id: number): Observable<Blob> {
@@ -141,8 +181,9 @@ export class BillingService {
   }
 
   removeLogo(version?: number): Observable<BillingIdentity> {
-    const options = version !== undefined ? { params: { version: String(version) } } : {};
-    return this.http.delete<BillingIdentity>(`${this.API_URL}/logo`, options);
+    const resolved = this.resolveBillingVersion(version);
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.delete<BillingIdentity>(`${this.API_URL}/logo`, options).pipe(this.trackBillingVersion());
   }
 
   /** One of the workspace's logos, to show. */

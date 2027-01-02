@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 import { DocumentTemplate, DocumentTemplateKind } from '../../../models';
 import { BillingService, DocumentLayout } from '../../../services/billing/billing.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -120,6 +121,7 @@ export class BillingTemplatesComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private reloadSub?: Subscription;
 
   readonly kinds: DocumentTemplateKind[] = ['INVOICE', 'QUOTE'];
   /** Placeholders written in the texts, kept out of the translations' own braces. */
@@ -142,7 +144,8 @@ export class BillingTemplatesComponent implements OnInit {
   }
 
   private reloadTemplates(): void {
-    this.billing.templates().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: templates => this.show(templates), error: () => this.show([]) });
+    this.reloadSub?.unsubscribe();
+    this.reloadSub = this.billing.templates().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: templates => this.show(templates), error: () => this.show([]) });
   }
 
   template(kind: DocumentTemplateKind): DocumentTemplate | undefined {
@@ -193,6 +196,7 @@ export class BillingTemplatesComponent implements OnInit {
         this.busy = false;
         if (error.status === 409) {
           this.notifications.error('errors.recordChangedMeanwhile');
+          this.changes.markForCheck();
           this.reloadTemplates();
           return;
         }
@@ -280,6 +284,7 @@ export class BillingTemplatesComponent implements OnInit {
         this.busy = false;
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.notifications.error('errors.recordChangedMeanwhile');
+          this.changes.markForCheck();
           this.reloadTemplates();
           return;
         }

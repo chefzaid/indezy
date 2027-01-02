@@ -57,17 +57,25 @@ export class ActivityReportsComponent implements OnInit, LeavesUnsaved {
   private readonly translate = inject(TranslateService);
   /** This year and the last, whose kilometres the accountant asks for. */
   readonly exportYears = [new Date().getFullYear(), new Date().getFullYear() - 1];
+  exporting = false;
 
   /** Downloads a year's professional kilometres, in the interface's language. */
   exportKilometres(year: number): void {
     const freelanceId = this.authService.getUser()?.id;
-    if (!freelanceId) {
+    if (!freelanceId || this.exporting) {
       return;
     }
+    this.exporting = true;
     const english = this.translate.getCurrentLang() === 'en';
-    this.commuteService.exportKilometres(freelanceId, year, english ? 'EN' : 'FR').subscribe({
-      next: blob => saveBlob(blob, `${english ? 'kilometres' : 'kilometres-pro'}-${year}.csv`),
-      error: () => this.notificationService.error('activityReportsPage.kilometresError')
+    this.commuteService.exportKilometres(freelanceId, year, english ? 'EN' : 'FR').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: blob => {
+        this.exporting = false;
+        saveBlob(blob, `${english ? 'kilometres' : 'kilometres-pro'}-${year}.csv`);
+      },
+      error: () => {
+        this.exporting = false;
+        this.notificationService.error('activityReportsPage.kilometresError');
+      }
     });
   }
 

@@ -65,6 +65,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   private likersSub?: Subscription;
   private versionsSub?: Subscription;
   private refreshSub?: Subscription;
+  private insightsSub?: Subscription;
   @ViewChild('editKindFields') editKindFields?: PostKindFieldsComponent;
   /** The post's analytics, for its author, once asked for. */
   insights: PostStats | null = null;
@@ -377,11 +378,19 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   /** Shows the post's analytics to its author, or hides them. */
   toggleInsights(): void {
     if (this.insights) {
+      this.insightsSub?.unsubscribe();
       this.insights = null;
+      this.loadingInsights = false;
+      this.cardChanges.markForCheck();
+      return;
+    }
+    if (this.loadingInsights) {
       return;
     }
     this.loadingInsights = true;
-    this.network.postStats(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.cardChanges.markForCheck();
+    this.insightsSub?.unsubscribe();
+    this.insightsSub = this.network.postStats(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: stats => {
         this.insights = stats;
         this.loadingInsights = false;

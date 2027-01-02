@@ -1,6 +1,6 @@
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -54,6 +54,7 @@ export interface SkillMerge {
 })
 export class ProfileSkillsEditorComponent implements OnInit {
   @Input({ required: true }) form!: FormGroup;
+  @Output() readonly renamed = new EventEmitter<void>();
 
   private readonly skillNames = inject(SkillNamesService);
   private readonly destroyRef = inject(DestroyRef);
@@ -204,6 +205,7 @@ export class ProfileSkillsEditorComponent implements OnInit {
           .subscribe({
             next: count => {
               this.applyLocalRename(result.from, result.to, false);
+              this.renamed.emit();
               this.notifications?.success(countKey('projects.skills.renameSuccess', count), 3000, { count });
             },
             error: (error: HttpErrorResponse) =>

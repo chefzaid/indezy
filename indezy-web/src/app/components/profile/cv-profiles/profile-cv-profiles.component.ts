@@ -169,7 +169,7 @@ export class ProfileCvProfilesComponent implements OnInit {
   }
 
   download(profile: CvProfile, layout: 'NAMED' | 'ANONYMOUS', format: 'PDF' | 'DOCX', language?: 'FR' | 'EN'): void {
-    cvActions.downloadCvProfileDossier(this.service, this.notifications, profile, layout, format, language);
+    cvActions.downloadCvProfileDossier(this.service, this.notifications, profile, layout, format, language, this.destroyRef);
   }
 
   makeDefault(profile: CvProfile): void {

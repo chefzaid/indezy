@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AccountOnHold, LoginRequest, LoginResponse, RegisterRequest, User } from '../../models/auth.models';
 import { clearOfflineData } from '../../shared/utils/offline-data';
+import { BillingService } from '../billing/billing.service';
 import { NetworkService } from '../network/network.service';
 import { UserManagementService } from '../user-management/user-management.service';
 
@@ -58,6 +59,7 @@ export class AuthService {
   public currentUser$ = this.currentUserSubject.asObservable();
   private readonly userManagement = inject(UserManagementService, { optional: true });
   private readonly network = inject(NetworkService, { optional: true });
+  private readonly billing = inject(BillingService, { optional: true });
 
   constructor(
     private readonly http: HttpClient,
@@ -218,6 +220,7 @@ export class AuthService {
     this.clearSessionStorage();
     this.userManagement?.syncUserVersion(null);
     this.network?.syncMemberVersion?.(null);
+    this.billing?.syncBillingVersion?.(null);
     this.currentUserSubject.next(null);
   }
 

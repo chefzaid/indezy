@@ -101,7 +101,9 @@ export class InvoicesComponent implements OnInit {
   private loadSub?: Subscription;
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly searchInput$ = new Subject<string>();
-  private openingDialog = false;
+  openingDialog = false;
+  exportingYear = false;
+  readonly downloadingInvoiceIds = new Set<number>();
   private loadInvoiceableSub?: Subscription;
   private loadExpenseYearsSub?: Subscription;
 
@@ -328,11 +330,25 @@ export class InvoicesComponent implements OnInit {
   }
 
   download(invoice: Invoice, word = false): void {
-    downloadInvoiceFile(this.invoiceService, this.notifications, this.destroyRef, invoice, word);
+    downloadInvoiceFile(
+      this.invoiceService, this.notifications, this.destroyRef, invoice, word,
+      this.downloadingInvoiceIds, () => this.cdr.markForCheck()
+    );
   }
 
   exportYear(year: number, format: AccountingExportFormat): void {
-    exportInvoicesForYear(this.invoiceService, this.notifications, this.translate, this.destroyRef, year, format, this.billing);
+    if (this.exportingYear) {
+      return;
+    }
+    this.exportingYear = true;
+    this.cdr.markForCheck();
+    exportInvoicesForYear(
+      this.invoiceService, this.notifications, this.translate, this.destroyRef, year, format, this.billing,
+      () => {
+        this.exportingYear = false;
+        this.cdr.markForCheck();
+      }
+    );
   }
 
   private reloadSub?: Subscription;

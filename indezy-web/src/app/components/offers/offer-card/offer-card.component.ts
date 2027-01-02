@@ -1,6 +1,7 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, LOCALE_ID, OnChanges, Output, SimpleChanges, ViewChild, inject
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, LOCALE_ID, OnChanges, Output, SimpleChanges, ViewChild, inject
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, NgTemplateOutlet, formatDate } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -19,6 +20,7 @@ import { Offer } from '../../../models/offer.models';
 import { OfferClusterDialogComponent } from '../offer-cluster-dialog/offer-cluster-dialog.component';
 import { CompanyReputationBadgeComponent } from '../../../shared/components/company-reputation-badge/company-reputation-badge.component';
 import { OfferShareService } from '../../../services/offer/offer-share.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { describeOfferChange } from '../../../services/offer/offer-history';
 import { relativeDay, relativeTime } from '../../../shared/utils/relative-time';
 import { isMatchedSkill, offerBudget, offerDurationKey, offerPlace, offerRate, offerRemoteKey, offerSkillsMatchedFirst } from '../../../shared/utils/offer-format';
@@ -82,6 +84,8 @@ export class OfferCardComponent implements OnChanges {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly share = inject(OfferShareService);
   private readonly dialog = inject(MatDialog, { optional: true });
+  private readonly confirm = inject(ConfirmDialogService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private get activeLocale(): string {
     return resolvedLocale(this.translate, this.fallbackLocale);
@@ -137,8 +141,18 @@ export class OfferCardComponent implements OnChanges {
   }
 
   deleteNote(): void {
-    this.noteDraft = '';
-    this.submitNote();
+    this.confirm.confirm({
+      titleKey: 'offers.card.deleteNote',
+      messageKey: 'offers.card.deleteNoteConfirm',
+      confirmKey: 'common.delete',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed) {
+        return;
+      }
+      this.noteDraft = '';
+      this.submitNote();
+    });
   }
 
   /** Closes the editor and gives the focus back to the menu it was opened from. */

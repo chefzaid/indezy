@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -40,6 +41,7 @@ export class ContactPageComponent implements OnInit, LeavesUnsaved {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly seo = inject(PublicSeoService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
     if (!this.auth.isAuthenticated()) {
@@ -90,7 +92,7 @@ export class ContactPageComponent implements OnInit, LeavesUnsaved {
     this.support.contact({
       email, kind: value.kind, subject: value.subject.trim(), description: value.description.trim(),
       language: documentLanguage(this.translate), website: value.website || null
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.sending = false;
         this.sentTo = email;

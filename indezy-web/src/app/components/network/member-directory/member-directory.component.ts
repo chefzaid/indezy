@@ -75,6 +75,7 @@ export class MemberDirectoryComponent implements OnInit {
   loading = false;
   private searchSub?: Subscription;
   private loadSub?: Subscription;
+  private receivedSub?: Subscription;
   /** The handles whose follow, request answer or conversation is on its way. */
   readonly pending = new Set<string>();
   readonly tabs = MEMBERS_TABS;
@@ -132,6 +133,9 @@ export class MemberDirectoryComponent implements OnInit {
   private load(): void {
     this.searchSub?.unsubscribe();
     this.loadSub?.unsubscribe();
+    if (this.tab === 'received') {
+      this.receivedSub?.unsubscribe();
+    }
     const tab = this.tab;
     this.list = null;
     this.loading = true;
@@ -183,7 +187,8 @@ export class MemberDirectoryComponent implements OnInit {
   }
 
   private countReceived(): void {
-    this.network.followRequests(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.receivedSub?.unsubscribe();
+    this.receivedSub = this.network.followRequests(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: members => {
         this.received = members.length;
         this.changes.markForCheck();
@@ -335,13 +340,16 @@ export class MemberDirectoryComponent implements OnInit {
         return;
       }
       this.pending.add(handle);
+      this.changes.markForCheck();
       this.network.answerFollowRequest(handle, approve).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: left => {
           this.pending.delete(handle);
           if (approve) {
             this.followers.add(handle);
           }
-          this.list = left;
+          if (this.tab === 'received') {
+            this.list = left;
+          }
           this.received = left.length;
           this.notifications.success(approve ? 'network.members.approved' : 'network.members.declined');
           this.changes.markForCheck();
@@ -351,9 +359,12 @@ export class MemberDirectoryComponent implements OnInit {
           const stale = (error as { status?: number } | null)?.status === 409;
           this.notifications.error(stale ? 'errors.recordChangedMeanwhile' : 'network.members.answerError');
           if (stale) {
-            this.network.followRequests(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            this.receivedSub?.unsubscribe();
+            this.receivedSub = this.network.followRequests(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
               next: left => {
-                this.list = left;
+                if (this.tab === 'received') {
+                  this.list = left;
+                }
                 this.received = left.length;
                 this.changes.markForCheck();
               },

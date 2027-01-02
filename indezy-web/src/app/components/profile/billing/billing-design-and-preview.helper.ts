@@ -42,10 +42,12 @@ export interface BillingSaveHost {
   readonly formInvalid: boolean;
   readonly accentTooPale: boolean;
   readonly quoteAccentTooPale: boolean;
+  readonly assetBusy?: boolean;
   saving: boolean;
   markAllAsTouched: () => void;
   formIdentity: () => BillingIdentity;
   show: (identity: BillingIdentity) => void;
+  reload?: () => void;
   emitUserMutated: () => void;
 }
 
@@ -92,7 +94,7 @@ export function resolveBlockStyle(blockStyles: Partial<Record<BodyBlock, BlockSt
 
 /** Saves the billing identity with 409 optimistic-lock reload handling. */
 export function runSaveBillingIdentity(host: BillingSaveHost): void {
-  if (host.formDisabled) {
+  if (host.formDisabled || host.assetBusy) {
     return;
   }
   if (host.formInvalid || host.saving || host.accentTooPale || host.quoteAccentTooPale) {
@@ -114,6 +116,10 @@ export function runSaveBillingIdentity(host: BillingSaveHost): void {
         host.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
           .pipe(takeUntilDestroyed(host.destroyRef))
           .subscribe(() => {
+            if (host.reload) {
+              host.reload();
+              return;
+            }
             host.billing.identity().pipe(takeUntilDestroyed(host.destroyRef)).subscribe({
               next: refreshed => host.show(refreshed),
               error: () => undefined

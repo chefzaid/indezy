@@ -173,11 +173,26 @@ export class CalendarComponent implements OnInit {
     this.selected = day;
   }
 
+  exportingIcs = false;
+
   /** Downloads the workspace's dated interview steps and booked calls as an .ics file. */
   exportIcs(): void {
+    if (this.exportingIcs) {
+      return;
+    }
+    this.exportingIcs = true;
+    this.changes.markForCheck();
     this.bookingService.exportCalendarIcs().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => saveBlob(blob, 'indezy-calendar.ics'),
-      error: () => this.notificationService.error('calendar.exportError')
+      next: blob => {
+        this.exportingIcs = false;
+        saveBlob(blob, 'indezy-calendar.ics');
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.exportingIcs = false;
+        this.notificationService.error('calendar.exportError');
+        this.changes.markForCheck();
+      }
     });
   }
 

@@ -152,6 +152,7 @@ export class ProfileCvCardComponent implements OnInit {
         this.busy = false;
         if (error.status === 409) {
           this.notifications.error('errors.recordChangedMeanwhile');
+          this.changes.markForCheck();
           this.reload();
           return;
         }
@@ -191,6 +192,7 @@ export class ProfileCvCardComponent implements OnInit {
             this.busy = false;
             if (error instanceof HttpErrorResponse && error.status === 409) {
               this.notifications.error('errors.recordChangedMeanwhile');
+              this.changes.markForCheck();
               this.reload();
               return;
             }

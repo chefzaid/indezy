@@ -153,7 +153,7 @@
           <app-activity-report-card [project]="project" (projectChanged)="onProjectChanged()"></app-activity-report-card>
         }
         @if (project.status === 'OFFER' || project.status === 'WON') {
-          <app-contract-checklist [project]="project" (changed)="onContractChecksChanged($event)"></app-contract-checklist>
+          <app-contract-checklist [project]="project" (changed)="onContractChecksChanged($event)" (conflict)="onProjectChanged()"></app-contract-checklist>
         }
         @if (project.status === 'WON') {
           <app-purchase-orders-card [projectId]="project.id!"></app-purchase-orders-card>

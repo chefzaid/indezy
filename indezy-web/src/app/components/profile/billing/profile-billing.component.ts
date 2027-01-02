@@ -155,6 +155,15 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     this.userMutated.emit();
   }
 
+  /** Reloads the full billing identity and resets the form after a 409 conflict without racing with syncVersion. */
+  private reloadIdentity(): void {
+    this.syncVersionSub?.unsubscribe();
+    this.syncVersionSub = this.billing.identity().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: fresh => this.show(fresh),
+      error: () => undefined
+    });
+  }
+
   /** Syncs the cached optimistic-lock version after sibling Profile tabs mutate the User row without resetting dirty form edits. */
   syncVersion(syncAssets = false): void {
     this.syncVersionSub?.unsubscribe();
@@ -341,11 +350,13 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
       formInvalid: this.form.invalid,
       accentTooPale: this.accentTooPale,
       quoteAccentTooPale: this.quoteAccentTooPale,
+      assetBusy: this.assets?.assetBusy ?? false,
       get saving(): boolean { return component.saving; },
       set saving(value: boolean) { component.saving = value; },
       markAllAsTouched: () => this.form.markAllAsTouched(),
       formIdentity: () => this.formIdentity(),
       show: identity => this.show(identity),
+      reload: () => this.reloadIdentity(),
       emitUserMutated: () => this.userMutated.emit()
     };
   }

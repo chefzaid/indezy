@@ -4,7 +4,7 @@
     <p>{{ 'profile.deletion.description' | translate }}</p>
   </div>
   @if (!asking) {
-    <button mat-stroked-button type="button" class="danger" (click)="ask(true)" data-account-delete>
+    <button mat-stroked-button type="button" class="danger" (click)="ask(true)" [attr.aria-expanded]="asking" data-account-delete>
       <mat-icon>delete_forever</mat-icon>
       {{ 'profile.deletion.delete' | translate }}
     </button>

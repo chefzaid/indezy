@@ -27,6 +27,8 @@ export interface KanbanStatusAndOrderHost {
  * and optimistic-locked favorite toggles extracted from {@link KanbanBoardComponent}.
  */
 export class KanbanStatusAndOrderHelper {
+  private readonly movingIds = new Set<number>();
+
   constructor(private readonly host: KanbanStatusAndOrderHost) {}
 
   onCardDrop(event: CdkDragDrop<KanbanProjectCardDto[]>): void {
@@ -74,7 +76,7 @@ export class KanbanStatusAndOrderHelper {
   toggleFavorite(card: KanbanProjectCardDto, event: Event): void {
     event.stopPropagation();
     event.preventDefault();
-    if (this.host.favoritingIds.has(card.projectId)) {
+    if (this.host.favoritingIds.has(card.projectId) || this.movingIds.has(card.projectId)) {
       return;
     }
     this.host.favoritingIds.add(card.projectId);
@@ -122,6 +124,11 @@ export class KanbanStatusAndOrderHelper {
 
   persistStatusChange(card: KanbanProjectCardDto, newStatus: ProjectStatus, refusal?: Refusal,
                       previousStatus?: string, targetCards?: KanbanProjectCardDto[]): void {
+    if (this.movingIds.has(card.projectId) || this.host.favoritingIds.has(card.projectId)) {
+      this.host.loadKanbanBoard();
+      return;
+    }
+    this.movingIds.add(card.projectId);
     const prev = previousStatus ?? card.status;
     const req$ = card.version !== undefined
       ? this.host.projectService.updateStatus(card.projectId, newStatus, refusal, card.version)
@@ -130,6 +137,7 @@ export class KanbanStatusAndOrderHelper {
       .pipe(takeUntil(this.host.destroy$))
       .subscribe({
         next: (updated) => {
+          this.movingIds.delete(card.projectId);
           card.status = newStatus;
           if (updated?.version !== undefined) {
             card.version = updated.version;
@@ -153,8 +161,9 @@ export class KanbanStatusAndOrderHelper {
             2000
           );
         },
-        error: () => {
-          this.host.notificationService.error('errors.movingCard');
+        error: (error: { status?: number }) => {
+          this.movingIds.delete(card.projectId);
+          this.host.notificationService.error(error?.status === 409 ? 'errors.recordChangedMeanwhile' : 'errors.movingCard');
           this.host.loadKanbanBoard();
         }
       });

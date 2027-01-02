@@ -2,7 +2,7 @@ import { ComponentRef, DestroyRef, Directive, ElementRef, HostListener, Injector
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { OverlayRef, createFlexibleConnectedPositionStrategy, createOverlayRef, createRepositionScrollStrategy } from '@angular/cdk/overlay';
-import { Observable, Subject, catchError, debounceTime, map, of, switchMap } from 'rxjs';
+import { Observable, Subject, Subscription, catchError, debounceTime, map, of, switchMap } from 'rxjs';
 
 import { NetworkService } from '../../../services/network/network.service';
 import { MentionChoice, MentionListComponent } from './mention-list.component';
@@ -29,6 +29,7 @@ export class MentionsDirective implements OnDestroy {
   private readonly asked = new Subject<MentionToken | null>();
   private overlay: OverlayRef | null = null;
   private list: ComponentRef<MentionListComponent> | null = null;
+  private pickedSub?: Subscription;
   choices: MentionChoice[] = [];
   active = 0;
 
@@ -95,6 +96,7 @@ export class MentionsDirective implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.pickedSub?.unsubscribe();
     this.overlay?.dispose();
   }
 
@@ -113,6 +115,8 @@ export class MentionsDirective implements OnDestroy {
     this.active = 0;
     const field = this.element.nativeElement;
     if (choices.length === 0) {
+      this.pickedSub?.unsubscribe();
+      this.pickedSub = undefined;
       this.overlay?.detach();
       this.list = null;
       field.removeAttribute('aria-controls');
@@ -127,7 +131,8 @@ export class MentionsDirective implements OnDestroy {
         scrollStrategy: createRepositionScrollStrategy(this.injector)
       });
       this.list = this.overlay.attach(new ComponentPortal(MentionListComponent));
-      this.list.instance.picked.subscribe(choice => this.pick(choice));
+      this.pickedSub?.unsubscribe();
+      this.pickedSub = this.list.instance.picked.subscribe(choice => this.pick(choice));
     }
     this.render();
   }

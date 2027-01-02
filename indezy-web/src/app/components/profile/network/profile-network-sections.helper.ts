@@ -26,6 +26,7 @@ export interface ProfileNetworkSectionsHost {
   readonly savingMessaging: Set<keyof MessagingSettings>;
   readonly liftingRestrictions: Set<string>;
   readonly busyInvitations: Set<number>;
+  savingMemberSetting: boolean;
   aboutLoaded: boolean;
   aboutVersion?: number;
   isSavingAbout: boolean;
@@ -98,7 +99,7 @@ export function runSetNetworkNotificationChannel(
   type: NetworkNotificationType,
   channel: NoticeChannel
 ): void {
-  if (host.savingChannels.has(type)) {
+  if (host.savingMemberSetting || host.savingChannels.has(type)) {
     return;
   }
   const off = host.noticesOff!.filter(item => item !== type);
@@ -106,6 +107,7 @@ export function runSetNetworkNotificationChannel(
   const nextOff = channel === 'OFF' ? [...off, type] : off;
   const nextEmailed = channel === 'EMAIL' ? [...emailed, type] : emailed;
   const version = host.resolveMemberVersion(host.noticesVersion);
+  host.savingMemberSetting = true;
   host.savingChannels.add(type);
   const req$ = version !== undefined
     ? host.network.saveNotificationSettings(nextOff, nextEmailed, version)
@@ -113,6 +115,7 @@ export function runSetNetworkNotificationChannel(
   req$
     .pipe(
       finalize(() => {
+        host.savingMemberSetting = false;
         host.savingChannels.delete(type);
         host.changes.markForCheck();
       }),
@@ -157,14 +160,16 @@ export function runLiftNetworkRestriction(host: ProfileNetworkSectionsHost, kind
 
 /** Updates one messaging privacy setting (read receipts or typing indicators). */
 export function runSetNetworkMessaging(host: ProfileNetworkSectionsHost, key: keyof MessagingSettings, on: boolean): void {
-  if (host.savingMessaging.has(key)) {
+  if (host.savingMemberSetting || host.savingMessaging.has(key)) {
     return;
   }
+  host.savingMemberSetting = true;
   host.savingMessaging.add(key);
   const version = host.resolveMemberVersion(host.messaging?.version);
   const payload: Partial<MessagingSettings> = version !== undefined ? { [key]: on, version } : { [key]: on };
   host.messagesApi.saveMessaging(payload).pipe(
     finalize(() => {
+      host.savingMemberSetting = false;
       host.savingMessaging.delete(key);
       host.changes.markForCheck();
     }),
@@ -267,7 +272,8 @@ export function runResendNetworkInvitation(host: ProfileNetworkSectionsHost, inv
     error: (error: HttpErrorResponse) => {
       if (error.status === 409) {
         host.notifications.error('errors.recordChangedMeanwhile');
-        host.invitationsApi.list()?.pipe(takeUntil(host.destroy$)).subscribe({
+        host.invitationsSub?.unsubscribe();
+        host.invitationsSub = host.invitationsApi.list()?.pipe(takeUntil(host.destroy$)).subscribe({
           next: list => {
             host.sentInvitations = list;
             host.changes.markForCheck();

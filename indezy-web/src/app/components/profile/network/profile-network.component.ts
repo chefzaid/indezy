@@ -128,6 +128,8 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       savingMessaging: this.savingMessaging,
       liftingRestrictions: this.liftingRestrictions,
       busyInvitations: this.busyInvitations,
+      get savingMemberSetting(): boolean { return component.savingMemberSetting; },
+      set savingMemberSetting(value: boolean) { component.savingMemberSetting = value; },
       get aboutLoaded(): boolean { return component.aboutLoaded; },
       set aboutLoaded(value: boolean) { component.aboutLoaded = value; },
       get aboutVersion(): number | undefined { return component.aboutVersion; },
@@ -190,6 +192,7 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
   readonly busyInvitations = new Set<number>();
   isSaving = false;
   isVerifying = false;
+  savingMemberSetting = false;
   readonly savingChannels = new Set<NetworkNotificationType>();
   readonly noticeTypes: NetworkNotificationType[] = ['FOLLOW', 'FOLLOW_REQUEST', 'FOLLOW_ACCEPTED', 'LIKE', 'COMMENT_LIKE',
     'COMMENT', 'REPLY', 'MENTION', 'REPOST', 'COMMUNITY_POST', 'COMMUNITY_REQUEST', 'COMMUNITY_ACCEPTED', 'COMMUNITY_MODERATOR', 'MISSION_MATCH',

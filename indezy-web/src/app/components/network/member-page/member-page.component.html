@@ -42,10 +42,10 @@
               <mat-icon>more_horiz</mat-icon>
             </button>
             <mat-menu #more="matMenu">
-              <button mat-menu-item type="button" (click)="toggleMute()" [disabled]="muting" data-mute>
+              <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="page.muted" (click)="toggleMute()" [disabled]="muting" data-mute>
                 <mat-icon>{{ page.muted ? 'volume_up' : 'volume_off' }}</mat-icon>{{ (page.muted ? 'network.page.unmute' : 'network.page.mute') | translate }}
               </button>
-              <button mat-menu-item type="button" (click)="toggleBlock()" [disabled]="blocking" data-block>
+              <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="page.blocked" (click)="toggleBlock()" [disabled]="blocking" data-block>
                 <mat-icon>block</mat-icon>{{ (page.blocked ? 'network.page.unblock' : 'network.page.block') | translate }}
               </button>
               <button mat-menu-item type="button" (click)="report()" data-member-report>

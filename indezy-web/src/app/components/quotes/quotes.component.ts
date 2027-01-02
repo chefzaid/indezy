@@ -73,7 +73,7 @@ export class QuotesComponent implements OnInit {
   readonly cdr = inject(ChangeDetectorRef);
   private readonly lifecycle = new QuoteLifecycleActionsHelper(this);
   private readonly searchInput$ = new Subject<string>();
-  private openingDialog = false;
+  openingDialog = false;
   private loadSub?: Subscription;
   private reloadSub?: Subscription;
 
@@ -275,6 +275,7 @@ export class QuotesComponent implements OnInit {
   }
 
   readonly busyQuoteIds = new Set<number>();
+  readonly downloadingQuoteIds = new Set<number>();
   billingInFlight = false;
 
   decide(quote: Quote, accepted: boolean): void { this.lifecycle.decide(quote, accepted); }

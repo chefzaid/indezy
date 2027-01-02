@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
@@ -38,6 +39,7 @@ export interface StrengthGap {
 export class CardStrengthComponent implements OnInit {
   private readonly network = inject(NetworkService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** The share of the items the card shows, from 0 to 100; none until read. */
   percent: number | null = null;
@@ -45,6 +47,7 @@ export class CardStrengthComponent implements OnInit {
 
   ngOnInit(): void {
     forkJoin([this.network.membership(), this.network.myAbout(true).pipe(catchError(() => of({ about: null, showMissions: false })))])
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ([membership, about]) => {
           if (membership.joined && membership.card) {

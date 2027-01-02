@@ -21,6 +21,10 @@ export interface PostAuthorControlHost {
   emitPinChanged(pinned: boolean): void;
 }
 
+function isPostBusy(host: PostAuthorControlHost): boolean {
+  return host.updatingPreview || host.togglingClosed || host.togglingRepostsOff || host.isVoting;
+}
+
 export function runDismissPostPreview(
   host: PostAuthorControlHost,
   confirm: ConfirmDialogService,
@@ -28,11 +32,11 @@ export function runDismissPostPreview(
   notifications: NotificationService,
   destroyRef: DestroyRef
 ): void {
-  if (host.updatingPreview) {
+  if (isPostBusy(host)) {
     return;
   }
   postEngage.confirmDismissPreview(confirm).pipe(takeUntilDestroyed(destroyRef)).subscribe(confirmed => {
-    if (!confirmed || host.updatingPreview) {
+    if (!confirmed || isPostBusy(host)) {
       return;
     }
     host.updatingPreview = true;
@@ -56,7 +60,7 @@ export function runRefreshPostPreview(
   notifications: NotificationService,
   destroyRef: DestroyRef
 ): void {
-  if (host.updatingPreview) {
+  if (isPostBusy(host)) {
     return;
   }
   host.updatingPreview = true;
@@ -77,7 +81,7 @@ export function runTogglePostCommentsClosed(
   notifications: NotificationService,
   destroyRef: DestroyRef
 ): void {
-  if (host.togglingClosed) {
+  if (isPostBusy(host)) {
     return;
   }
   host.togglingClosed = true;
@@ -102,7 +106,7 @@ export function runTogglePostRepostsOff(
   notifications: NotificationService,
   destroyRef: DestroyRef
 ): void {
-  if (host.togglingRepostsOff) {
+  if (isPostBusy(host)) {
     return;
   }
   host.togglingRepostsOff = true;
@@ -125,11 +129,11 @@ export function runClosePostPoll(
   notifications: NotificationService,
   destroyRef: DestroyRef
 ): void {
-  if (host.isVoting) {
+  if (isPostBusy(host)) {
     return;
   }
   postEngage.confirmClosePoll(confirm).pipe(takeUntilDestroyed(destroyRef)).subscribe(confirmed => {
-    if (!confirmed || host.isVoting) {
+    if (!confirmed || isPostBusy(host)) {
       return;
     }
     host.isVoting = true;

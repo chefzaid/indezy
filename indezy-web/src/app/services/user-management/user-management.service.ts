@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { Observable, tap } from 'rxjs';
+import { BillingService } from '../billing/billing.service';
 import { NetworkService } from '../network/network.service';
 import { SharedReads } from '../shared-reads/shared-reads.service';
 import { environment } from '../../../environments/environment';
@@ -39,6 +40,7 @@ export class UserManagementService {
   private latestUserVersion?: number;
   /** Set when a non-version-returning endpoint mutates User so callers do not fall back to a known-stale local version. */
   private userVersionInvalidated = false;
+  private readonly billingService = inject(BillingService, { optional: true });
 
   constructor(private readonly http: HttpClient, private readonly sharedReads: SharedReads) {}
 
@@ -79,7 +81,10 @@ export class UserManagementService {
     const payload: Partial<UserProfile> = resolved !== undefined ? { ...rest, version: resolved } : rest;
     return this.http.put<UserProfile>(`${this.API_URL}/profile`, payload)
       .pipe(tap({
-        next: saved => this.syncUserVersion(saved?.version),
+        next: saved => {
+          this.syncUserVersion(saved?.version);
+          this.billingService?.syncBillingVersion?.(null);
+        },
         error: (err: { status?: number }) => { if (err?.status === 409) { this.syncUserVersion(null); } }
       }));
   }

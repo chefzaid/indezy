@@ -229,29 +229,28 @@ describe('ProfileNetworkComponent', () => {
     expect(fixture.componentInstance.messaging).toEqual({ readReceipts: false, typing: true, presence: true });
   });
 
-  it('holds each messaging switch while it is saved, keeping it as saved when the answers come in another order', () => {
+  it('holds messaging switches under a shared member lock while saving to prevent self-409 conflicts', () => {
     const fixture = create(of(member));
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
     const button = (key: string) => element.querySelector(`[data-messaging="${key}"] button`) as HTMLButtonElement;
     const receipts = new Subject<MessagingSettings>();
-    const typing = new Subject<MessagingSettings>();
-    messagesApi.saveMessaging.and.returnValues(receipts, typing);
+    messagesApi.saveMessaging.and.returnValue(receipts);
 
     fixture.componentInstance.setMessaging('readReceipts', false);
     fixture.componentInstance.setMessaging('typing', false);
     fixture.detectChanges();
+    expect(messagesApi.saveMessaging).toHaveBeenCalledTimes(1);
     expect(button('readReceipts').disabled).toBeTrue();
-    expect(button('presence').disabled).toBeFalse();
-    typing.next({ readReceipts: false, typing: false, presence: true });
-    // Read before typing changed.
+    expect(button('presence').disabled).toBeTrue();
+
     receipts.next({ readReceipts: false, typing: true, presence: true });
     receipts.complete();
-    typing.complete();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.messaging).toEqual(jasmine.objectContaining({ readReceipts: false, typing: false }));
+    expect(fixture.componentInstance.messaging).toEqual(jasmine.objectContaining({ readReceipts: false, typing: true }));
     expect(button('readReceipts').disabled).toBeFalse();
+    expect(button('presence').disabled).toBeFalse();
   });
 
   it('writes the About section and lists the won missions, saying when it cannot be saved', () => {

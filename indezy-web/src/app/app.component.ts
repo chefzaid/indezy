@@ -371,7 +371,7 @@ export class AppComponent implements OnInit {
     const next = this.themeService.isDark() ? 'light' : 'dark';
     this.themeService.apply(next);
     // The theme alone: the other preferences stay as the server has them.
-    this.userManagementService.updateUserPreferences({ theme: next }).subscribe({
+    this.userManagementService.updateUserPreferences({ theme: next }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       error: () => { /* the theme still applies in this browser */ }
     });
   }

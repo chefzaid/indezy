@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,10 +21,11 @@ export class CvRewriteButtonComponent {
   @Output() readonly approved = new EventEmitter<void>();
 
   private readonly dialog = inject(MatDialog);
+  private readonly destroyRef = inject(DestroyRef);
 
   open(): void {
     this.dialog.open(AiCvRewriteDialogComponent, { width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' })
-      .afterClosed().subscribe(approved => {
+      .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(approved => {
         if (approved === true) {
           this.approved.emit();
         }

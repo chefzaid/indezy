@@ -115,9 +115,9 @@
               <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
             </button>
             <mat-menu #reports="matMenu">
-              <button mat-menu-item type="button" (click)="downloadReport()" data-expense-report-all>{{ 'expenses.reportAll' | translate }}</button>
+              <button mat-menu-item type="button" [disabled]="isDownloadingReport" (click)="downloadReport()" data-expense-report-all>{{ 'expenses.reportAll' | translate }}</button>
               @for (mission of missions; track mission.id) {
-                <button mat-menu-item type="button" (click)="downloadReport(mission)" [attr.data-expense-report-mission]="mission.id">
+                <button mat-menu-item type="button" [disabled]="isDownloadingReport" (click)="downloadReport(mission)" [attr.data-expense-report-mission]="mission.id">
                   {{ 'expenses.reportMission' | translate: { mission: mission.role } }}
                 </button>
               }
@@ -137,10 +137,10 @@
           <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
         </button>
         <mat-menu #csvMenu="matMenu">
-          <button mat-menu-item type="button" (click)="downloadCsv(false)" data-expense-csv-month>
+          <button mat-menu-item type="button" [disabled]="isDownloadingReport" (click)="downloadCsv(false)" data-expense-csv-month>
             {{ 'expenses.exportCsvMonth' | translate }}
           </button>
-          <button mat-menu-item type="button" (click)="downloadCsv(true)" data-expense-csv-year>
+          <button mat-menu-item type="button" [disabled]="isDownloadingReport" (click)="downloadCsv(true)" data-expense-csv-year>
             {{ 'expenses.exportCsvYear' | translate: { year } }}
           </button>
         </mat-menu>

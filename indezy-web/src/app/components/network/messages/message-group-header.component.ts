@@ -64,14 +64,14 @@ import { memberNames } from './message-thread.utils';
         <mat-icon>more_vert</mat-icon>
       </button>
       <mat-menu #options="matMenu">
-        <button mat-menu-item type="button" [disabled]="savingSettings" (click)="toggleSettings.emit({ muted: !conversation.muted })" data-thread-mute>
+        <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="conversation.muted" [disabled]="savingSettings" (click)="toggleSettings.emit({ muted: !conversation.muted })" data-thread-mute>
           <mat-icon>{{ conversation.muted ? 'notifications' : 'notifications_off' }}</mat-icon>
           {{ (conversation.muted ? 'network.messages.unmute' : 'network.messages.mute') | translate }}
         </button>
         <button mat-menu-item type="button" (click)="downloadPdf.emit()" data-thread-pdf>
           <mat-icon>picture_as_pdf</mat-icon>{{ 'network.messages.pdf' | translate }}
         </button>
-        <button mat-menu-item type="button" [disabled]="savingSettings" (click)="toggleSettings.emit({ archived: !conversation.archived })" data-thread-archive>
+        <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="conversation.archived" [disabled]="savingSettings" (click)="toggleSettings.emit({ archived: !conversation.archived })" data-thread-archive>
           <mat-icon>{{ conversation.archived ? 'unarchive' : 'archive' }}</mat-icon>
           {{ (conversation.archived ? 'network.messages.unarchive' : 'network.messages.archive') | translate }}
         </button>

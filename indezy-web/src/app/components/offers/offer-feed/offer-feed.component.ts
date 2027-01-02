@@ -331,6 +331,7 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
       return;
     }
     this.loadingDetails.add(offer.id);
+    this.changes.markForCheck();
     this.offerService.get(offer.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: full => {
         this.loadingDetails.delete(offer.id);

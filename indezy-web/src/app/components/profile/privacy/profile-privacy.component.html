@@ -78,7 +78,7 @@
       <strong>{{ 'profile.privacy.switches.' + key + '.label' | translate }}</strong>
       <span class="hint">{{ 'profile.privacy.switches.' + key + '.hint' | translate }}</span>
     </span>
-    <mat-slide-toggle [checked]="on(key)" [disabled]="saving.has(key)" (change)="set(key, $event)"
+    <mat-slide-toggle [checked]="on(key)" [disabled]="isSavingSwitch(key)" (change)="set(key, $event)"
       [attr.aria-label]="'profile.privacy.switches.' + key + '.label' | translate"></mat-slide-toggle>
   </div>
 </ng-template>

@@ -256,12 +256,13 @@ export function downloadCvProfileDossier(
   profile: CvProfile,
   layout: 'NAMED' | 'ANONYMOUS',
   format: 'PDF' | 'DOCX',
-  language?: 'FR' | 'EN'
+  language?: 'FR' | 'EN',
+  destroyRef?: DestroyRef
 ): void {
   const request$ = language
     ? service.dossier(profile.id, layout, format, language)
     : service.dossier(profile.id, layout, format);
-  request$.subscribe({
+  (destroyRef ? request$.pipe(takeUntilDestroyed(destroyRef)) : request$).subscribe({
     next: file => saveBlob(file, `${fileWord(profile.name)}${language ? '-' + language.toLowerCase() : ''}${layout === 'ANONYMOUS' ? '-anonymous' : ''}.${format === 'DOCX' ? 'docx' : 'pdf'}`),
     error: () => notifications.error('profile.dossier.error')
   });

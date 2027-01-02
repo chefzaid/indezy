@@ -69,14 +69,14 @@
             <mat-icon>refresh</mat-icon>{{ 'network.post.refreshPreview' | translate }}
           </button>
         }
-        <button mat-menu-item type="button" (click)="togglePin()" [disabled]="togglingPin" data-post-pin>
+        <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="pinned" (click)="togglePin()" [disabled]="togglingPin" data-post-pin>
           <mat-icon>{{ pinned ? 'push_pin' : 'keep' }}</mat-icon>{{ (pinned ? 'network.post.unpin' : 'network.post.pin') | translate }}
         </button>
-        <button mat-menu-item type="button" (click)="toggleRepostsOff()" [disabled]="togglingRepostsOff" data-post-reposts-off>
+        <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="post.repostsOff" (click)="toggleRepostsOff()" [disabled]="togglingRepostsOff" data-post-reposts-off>
           <mat-icon>{{ post.repostsOff ? 'repeat' : 'repeat_one' }}</mat-icon>
           {{ (post.repostsOff ? 'network.post.repostsOn' : 'network.post.repostsOff') | translate }}
         </button>
-        <button mat-menu-item type="button" (click)="toggleClosed()" [disabled]="togglingClosed" data-post-close-comments>
+        <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="post.commentsClosed" (click)="toggleClosed()" [disabled]="togglingClosed" data-post-close-comments>
           <mat-icon>{{ post.commentsClosed ? 'chat' : 'speaker_notes_off' }}</mat-icon>
           {{ (post.commentsClosed ? 'network.post.open' : 'network.post.close') | translate }}
         </button>

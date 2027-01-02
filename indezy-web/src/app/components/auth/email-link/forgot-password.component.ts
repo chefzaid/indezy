@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -69,6 +70,7 @@ export class ForgotPasswordComponent {
   private readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly form = inject(FormBuilder).nonNullable.group({ email: ['', [Validators.required, trimmedEmail]] });
   sending = false;
@@ -79,7 +81,7 @@ export class ForgotPasswordComponent {
       return;
     }
     this.sending = true;
-    this.auth.forgotPassword(this.form.getRawValue().email.trim()).subscribe({
+    this.auth.forgotPassword(this.form.getRawValue().email.trim()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.sent = true;
         this.sending = false;

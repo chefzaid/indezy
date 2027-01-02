@@ -3111,6 +3111,7 @@
       "notePlaceholder": "Who you spoke to, the rate you'd ask, why it's not for you…",
       "saveNote": "Save the note",
       "deleteNote": "Delete the note",
+      "deleteNoteConfirm": "Delete your private note on this offer?",
       "noteHint": "Private to your workspace; searched with the keywords. Ctrl+Enter saves, Esc cancels.",
       "applied": "Applied {{when}}",
       "apply": "I applied",

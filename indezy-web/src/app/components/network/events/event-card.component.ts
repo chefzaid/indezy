@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -29,6 +30,7 @@ export class EventCardComponent {
   private readonly meetups = inject(NetworkMeetupsService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   @Input({ required: true }) meetup!: NetworkMeetup;
   /** A smaller card, for a side column: no tags nor answers. */
@@ -44,7 +46,7 @@ export class EventCardComponent {
       return;
     }
     this.answering = true;
-    this.meetups.attend(this.meetup.id, this.meetup.mine === status ? null : status).subscribe({
+    this.meetups.attend(this.meetup.id, this.meetup.mine === status ? null : status).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: meetup => {
         this.answering = false;
         this.meetup = meetup;

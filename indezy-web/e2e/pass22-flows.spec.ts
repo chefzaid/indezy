@@ -534,6 +534,7 @@ test.describe('Pass 22 extended end-to-end flows', () => {
     await card.locator('.more-button').click();
     await page.locator('[data-edit-note]').click();
     await card.locator('[data-delete-note]').click();
+    await confirmDialog(page);
     await expect(card.locator('[data-note]')).toHaveCount(0);
     expect(savedNotes).toEqual(['Strong technical fit — ping recruiter Monday.', null]);
 

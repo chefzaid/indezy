@@ -183,9 +183,9 @@ export class DashboardRemindersComponent {
         this.handled.add(suggestion.interactionId);
         this.notifications.success('dashboard.suggestions.applied');
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.applyingSuggestions.delete(suggestion.interactionId);
-        this.notifications.error('dashboard.suggestions.error');
+        this.notifications.error(error?.status === 409 ? 'errors.recordChangedMeanwhile' : 'dashboard.suggestions.error');
       }
     });
   }

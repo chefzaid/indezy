@@ -222,7 +222,7 @@ export class InvoiceBankDialogComponent {
     from(chosen).pipe(concatMap(index => this.invoices.setPaid(this.matches![index].invoiceId!, this.matches![index].date).pipe(tap(invoice => {
       this.updated = [...this.updated, invoice];
       this.kept.delete(index);
-    }))), toArray()).subscribe({
+    }))), toArray(), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving = false;
         this.dialog.close(this.updated);

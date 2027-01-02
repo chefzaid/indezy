@@ -63,6 +63,16 @@ export class ProfilePrivacyComponent implements OnInit {
   preferences: UserPreferences | null = null;
   loadFailed = false;
   readonly saving = new Set<Switch>();
+  savingMemberSwitch = false;
+  savingUserSwitch = false;
+  private readonly memberSwitches = new Set<Switch>([
+    'contactSuggestions', 'esnSuggestions', 'privateCard', 'privateViewing',
+    'requests', 'readReceipts', 'typing', 'presence'
+  ]);
+
+  isSavingSwitch(key: Switch): boolean {
+    return this.saving.has(key) || (this.memberSwitches.has(key) ? this.savingMemberSwitch : this.savingUserSwitch);
+  }
 
   ngOnInit(): void {
     this.load();
@@ -122,15 +132,27 @@ export class ProfilePrivacyComponent implements OnInit {
 
   /** Saves a switch; failing, it goes back as it was. */
   set(key: Switch, event: MatSlideToggleChange): void {
-    if (this.saving.has(key)) {
+    if (this.isSavingSwitch(key)) {
+      event.source.checked = !event.checked;
       return;
     }
     const on = event.checked;
+    const isMember = this.memberSwitches.has(key);
     this.saving.add(key);
+    if (isMember) {
+      this.savingMemberSwitch = true;
+    } else {
+      this.savingUserSwitch = true;
+    }
     this.save(key, on).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving.delete(key);
-        if (key === 'shareRates' || key === 'shareEsnRecords' || key === 'weeklyReports' || key === 'messageEmails' || key === 'bookingEmails') {
+        if (isMember) {
+          this.savingMemberSwitch = false;
+        } else {
+          this.savingUserSwitch = false;
+        }
+        if (!isMember) {
           this.userMutated.emit();
         }
         this.notifications.success('profile.privacy.saved');
@@ -138,6 +160,11 @@ export class ProfilePrivacyComponent implements OnInit {
       },
       error: (error: unknown) => {
         this.saving.delete(key);
+        if (isMember) {
+          this.savingMemberSwitch = false;
+        } else {
+          this.savingUserSwitch = false;
+        }
         event.source.checked = !on;
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.notifications.error('errors.recordChangedMeanwhile');

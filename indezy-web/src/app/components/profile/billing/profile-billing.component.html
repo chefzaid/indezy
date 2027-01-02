@@ -336,6 +336,7 @@
       </mat-form-field>
       <app-billing-assets-section
         [version]="version"
+        [busy]="saving"
         (versionChanged)="onAssetVersionChanged($event)"
         (fontChanged)="onAssetFontChanged($event)"
         (reloadRequested)="syncVersion(true)">
@@ -357,7 +358,7 @@
         <button mat-stroked-button type="button" (click)="preview(true)" [disabled]="previewing || form.disabled" data-billing-preview-quote>
           <mat-icon>preview</mat-icon>{{ 'profile.billing.previewQuote' | translate }}
         </button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="saving || form.disabled" data-billing-save>{{ 'common.save' | translate }}</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="saving || assets.assetBusy || form.disabled" data-billing-save>{{ 'common.save' | translate }}</button>
       </div>
     </form>
   </mat-card-content>

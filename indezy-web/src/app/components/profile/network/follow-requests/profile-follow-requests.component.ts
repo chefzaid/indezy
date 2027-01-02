@@ -29,6 +29,7 @@ export class ProfileFollowRequestsComponent implements OnInit, OnChanges {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
   private loadSub?: Subscription;
+  private refreshMembershipSub?: Subscription;
 
   @Input({ required: true }) membership!: NetworkMembership;
   /** The membership once the card turned private or public. */
@@ -129,7 +130,8 @@ export class ProfileFollowRequestsComponent implements OnInit, OnChanges {
     this.saving = false;
     if (error instanceof HttpErrorResponse && error.status === 409) {
       this.notifications.error('errors.recordChangedMeanwhile');
-      this.network.membership().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      this.refreshMembershipSub?.unsubscribe();
+      this.refreshMembershipSub = this.network.membership().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: fresh => this.changed.emit(fresh),
         error: () => undefined
       });

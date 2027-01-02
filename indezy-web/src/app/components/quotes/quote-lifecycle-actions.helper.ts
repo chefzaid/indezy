@@ -23,6 +23,7 @@ export interface QuoteLifecycleHost {
   readonly cdr: ChangeDetectorRef;
   readonly destroyRef: DestroyRef;
   readonly busyQuoteIds: Set<number>;
+  readonly downloadingQuoteIds?: Set<number>;
   billingInFlight: boolean;
   quotes: Quote[];
   reload(): void;
@@ -99,11 +100,17 @@ export class QuoteLifecycleActionsHelper {
   }
 
   invoice(quote: Quote): void {
+    if (this.host.billingInFlight || this.host.busyQuoteIds.has(quote.id)) {
+      return;
+    }
     const req$ = quote.version !== undefined ? this.host.quoteService.invoice(quote.id, quote.version) : this.host.quoteService.invoice(quote.id);
     this.bill(req$, invoice => ({ ...quote, invoiceId: invoice.id }), 'quotes.invoiced');
   }
 
   deposit(quote: Quote): void {
+    if (this.host.billingInFlight || this.host.busyQuoteIds.has(quote.id)) {
+      return;
+    }
     const req$ = quote.version !== undefined ? this.host.quoteService.deposit(quote.id, quote.version) : this.host.quoteService.deposit(quote.id);
     this.bill(req$, invoice => ({ ...quote, depositInvoiceId: invoice.id }), 'quotes.depositInvoiced');
   }
@@ -136,10 +143,23 @@ export class QuoteLifecycleActionsHelper {
   }
 
   download(quote: Quote, word = false): void {
+    if (this.host.downloadingQuoteIds?.has(quote.id)) {
+      return;
+    }
+    this.host.downloadingQuoteIds?.add(quote.id);
+    this.host.cdr.markForCheck();
     (word ? this.host.quoteService.downloadDocx(quote.id) : this.host.quoteService.downloadPdf(quote.id))
       .pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
-        next: blob => saveBlob(blob, formatQuoteDownloadName(quote, word, blob)),
-        error: () => this.host.notifications.error(word ? 'invoices.wordError' : 'quotes.pdfError')
+        next: blob => {
+          this.host.downloadingQuoteIds?.delete(quote.id);
+          saveBlob(blob, formatQuoteDownloadName(quote, word, blob));
+          this.host.cdr.markForCheck();
+        },
+        error: () => {
+          this.host.downloadingQuoteIds?.delete(quote.id);
+          this.host.notifications.error(word ? 'invoices.wordError' : 'quotes.pdfError');
+          this.host.cdr.markForCheck();
+        }
       });
   }
 

@@ -179,7 +179,7 @@ export class TestimonialsSectionComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.renewingId = null;
         const msg = String(error.error?.message ?? '').toLowerCase();
-        if (error.status === 409 && (msg.includes('meanwhile') || msg.includes('concurrent') || msg.includes('optimistic') || msg.includes('version'))) {
+        if (error.status === 409 && /meanwhile|concurrent|optimistic|version|changed|modifi|stale/.test(msg)) {
           this.notifications.error('errors.recordChangedMeanwhile');
           this.load();
         } else {

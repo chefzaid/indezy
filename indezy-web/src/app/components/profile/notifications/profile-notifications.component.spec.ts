@@ -132,7 +132,7 @@ describe('ProfileNotificationsComponent', () => {
     expect(fixture.componentInstance.settings!.weeklyDigestSections).toEqual(['OFFERS']);
   });
 
-  it('holds the digest\'s sections while one is saved, so the next is not sent without it', () => {
+  it('holds the digest\'s sections and sibling User settings switches while one is saved to prevent self-409', () => {
     const fixture = create(of({ ...settings, weeklyReports: true }));
     const element: HTMLElement = fixture.nativeElement;
     const boxes = () => Array.from(element.querySelectorAll<HTMLInputElement>('[data-digest-section] input'));
@@ -143,30 +143,33 @@ describe('ProfileNotificationsComponent', () => {
     fixture.detectChanges();
 
     expect(boxes().every(box => box.disabled)).toBeTrue();
-    expect((element.querySelector('[data-switch="bookingEmails"] button') as HTMLButtonElement).disabled).toBeFalse();
+    expect((element.querySelector('[data-switch="bookingEmails"] button') as HTMLButtonElement).disabled).toBeTrue();
     answer.next({ ...settings, weeklyReports: true, weeklyDigestSections: DIGEST_SECTIONS.filter(section => section !== 'PIPELINE') });
     answer.complete();
     fixture.detectChanges();
     expect(boxes().filter(box => box.disabled)).toEqual([]);
+    expect((element.querySelector('[data-switch="bookingEmails"] button') as HTMLButtonElement).disabled).toBeFalse();
     expect(fixture.componentInstance.saving.size).toBe(0);
   });
 
-  it('keeps each switch as saved when the answers come in another order than the clicks', () => {
+  it('serializes User notification switches under a single lock so concurrent clicks cannot self-409', () => {
     const fixture = create();
     const component = fixture.componentInstance;
     const digest = new Subject<UserNotificationSettings>();
-    const booking = new Subject<UserNotificationSettings>();
-    users.updateNotificationSettings.and.returnValues(digest, booking);
+    users.updateNotificationSettings.and.returnValue(digest);
 
+    const bookingToggle = change(false);
     component.changed('weeklyReports', change(true));
-    component.changed('bookingEmails', change(false));
+    component.changed('bookingEmails', bookingToggle);
     fixture.detectChanges();
+    expect(users.updateNotificationSettings).toHaveBeenCalledTimes(1);
+    expect(bookingToggle.source.checked).toBeTrue();
     expect((fixture.nativeElement.querySelector('[data-switch="weeklyReports"] button') as HTMLButtonElement).disabled).toBeTrue();
-    // The booking emails' answer first, then the digest's, read before the booking emails changed.
-    booking.next({ ...settings, weeklyReports: true, bookingEmails: false });
+    expect((fixture.nativeElement.querySelector('[data-switch="bookingEmails"] button') as HTMLButtonElement).disabled).toBeTrue();
     digest.next({ ...settings, weeklyReports: true, bookingEmails: true });
+    digest.complete();
 
-    expect(component.settings).toEqual(jasmine.objectContaining({ weeklyReports: true, bookingEmails: false }));
+    expect(component.settings).toEqual(jasmine.objectContaining({ weeklyReports: true, bookingEmails: true }));
   });
 
   it('offers the network\'s section while the member network is on, keeping it when another changes', () => {

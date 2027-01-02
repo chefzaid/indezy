@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -89,6 +90,7 @@ export class ResetPasswordComponent {
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** The link's token after `#`, never sent to the server or another site; `?token=` from the links emailed before. */
   readonly token = emailLinkToken(inject(ActivatedRoute));
@@ -121,7 +123,7 @@ export class ResetPasswordComponent {
       return;
     }
     this.saving = true;
-    this.auth.resetPassword(this.token, this.form.getRawValue().password).subscribe({
+    this.auth.resetPassword(this.token, this.form.getRawValue().password).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         this.saving = false;
         if (response?.token) {

@@ -3111,6 +3111,7 @@
       "notePlaceholder": "Qui vous avez eu au téléphone, le TJM que vous demanderiez, pourquoi elle ne vous convient pas…",
       "saveNote": "Enregistrer la note",
       "deleteNote": "Supprimer la note",
+      "deleteNoteConfirm": "Supprimer votre note privée sur cette offre ?",
       "noteHint": "Privée à votre espace ; prise en compte par la recherche par mots-clés. Ctrl+Entrée enregistre, Échap annule.",
       "applied": "Candidature {{when}}",
       "apply": "J'ai postulé",

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, LOCALE_ID, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, LOCALE_ID, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -53,6 +54,7 @@ export class DashboardOffersComponent implements OnInit {
   private readonly translate = inject(TranslateService, { optional: true });
   private readonly changes = inject(ChangeDetectorRef);
   private readonly locale = inject(LOCALE_ID);
+  private readonly destroyRef = inject(DestroyRef);
 
   private get activeLocale(): string {
     return resolvedLocale(this.translate, this.locale);
@@ -65,7 +67,8 @@ export class DashboardOffersComponent implements OnInit {
       catchError(() => of(null))
     ).pipe(
       switchMap((page: OfferPage | null) => (page?.matchAvailable ? this.bestMissions() : of([] as Recommendation[]))
-        .pipe(map(missions => ({ page, missions }))))
+        .pipe(map(missions => ({ page, missions })))),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe(({ page, missions }) => {
       this.offers = page?.content ?? [];
       this.matched = !!page?.matchAvailable;

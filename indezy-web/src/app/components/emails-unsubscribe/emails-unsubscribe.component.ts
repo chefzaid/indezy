@@ -90,6 +90,7 @@ export class EmailsUnsubscribeComponent implements OnInit {
     this.loading = true;
     this.loadFailed = false;
     this.invalidLink = false;
+    this.changes.markForCheck();
     if (this.kind === 'saved-search') {
       this.loadSub = this.offers.publicSearchEmails(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: view => this.show(view),
@@ -114,6 +115,7 @@ export class EmailsUnsubscribeComponent implements OnInit {
     }
     this.sending = true;
     this.failed = false;
+    this.changes.markForCheck();
     const call: Observable<unknown> = this.kind === 'saved-search' ?
       this.offers.unsubscribeSearchEmails(this.token) :
       this.http.post<SimpleUnsubscribeStatus>(`${this.publicBase()}/unsubscribe`, null, this.tokenOptions(false));
@@ -146,6 +148,7 @@ export class EmailsUnsubscribeComponent implements OnInit {
     }
     this.sending = true;
     this.failed = false;
+    this.changes.markForCheck();
     const url = this.kind === 'saved-search' ?
       `${environment.apiUrl}/public/saved-search-emails/unsubscribe-all` :
       `${this.publicBase()}/unsubscribe-all`;

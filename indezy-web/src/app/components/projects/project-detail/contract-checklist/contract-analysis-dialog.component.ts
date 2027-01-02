@@ -216,6 +216,10 @@ export class ContractAnalysisDialogComponent {
       error: (error: { status?: number }) => {
         this.applying = false;
         this.notifications.error(error?.status === 409 ? 'errors.recordChangedMeanwhile' : 'contractAnalysis.applyError');
+        if (error?.status === 409) {
+          this.ref.close('conflict');
+          return;
+        }
         this.cdr.markForCheck();
       }
     });

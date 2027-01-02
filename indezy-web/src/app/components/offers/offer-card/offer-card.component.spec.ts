@@ -10,7 +10,9 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import fr from '../../../../assets/i18n/fr.json';
 import { Offer } from '../../../models/offer.models';
 import { OfferClusterDialogComponent } from '../offer-cluster-dialog/offer-cluster-dialog.component';
+import { of } from 'rxjs';
 import { OfferShareService } from '../../../services/offer/offer-share.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { OfferCardComponent } from './offer-card.component';
 
 describe('OfferCardComponent', () => {
@@ -26,14 +28,18 @@ describe('OfferCardComponent', () => {
   }
 
   let share: jasmine.SpyObj<OfferShareService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
 
   function create(value: Offer = offer(), inputs: Record<string, unknown> = {}): ComponentFixture<OfferCardComponent> {
     share = jasmine.createSpyObj('OfferShareService', ['copyLink']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     registerLocaleData(localeFr);
     TestBed.configureTestingModule({
       imports: [OfferCardComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: LOCALE_ID, useValue: 'fr-FR' },
-        { provide: OfferShareService, useValue: share }]
+        { provide: OfferShareService, useValue: share },
+        { provide: ConfirmDialogService, useValue: confirm }]
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('fr', fr);

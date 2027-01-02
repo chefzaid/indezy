@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
 import { FormGroup } from '@angular/forms';
@@ -75,11 +76,15 @@ export class AiRateSuggestionComponent {
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   suggestion: AiRateSuggestion | null = null;
   busy = false;
 
   suggest(): void {
+    if (this.busy) {
+      return;
+    }
     const value = this.form.getRawValue() as Record<string, unknown>;
     const text = (key: string): string | null => typeof value[key] === 'string' && (value[key] as string).trim() ? (value[key] as string).trim() : null;
     const number = (key: string): number | null => value[key] === '' || value[key] === null || value[key] === undefined ||
@@ -87,7 +92,7 @@ export class AiRateSuggestionComponent {
     this.busy = true;
     this.ai.suggestRate({ role: text('role'), techStack: text('techStack'), workMode: (value['workMode'] as never) || null,
       remoteDaysPerMonth: number('remoteDaysPerMonth'), place: text('workAddress'), durationInMonths: number('durationInMonths'),
-      description: text('description')?.slice(0, 4000) ?? null, language: documentLanguage(this.translate) }).subscribe({
+      description: text('description')?.slice(0, 4000) ?? null, language: documentLanguage(this.translate) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: suggestion => {
         this.busy = false;
         this.suggestion = suggestion;

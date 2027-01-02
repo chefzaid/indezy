@@ -204,10 +204,13 @@ export class PostCommentsComponent implements OnInit, OnChanges {
     });
   }
 
+  mutatingPost = false;
+
   pin(comment: NetworkComment): void {
-    if (this.busyIds.has(comment.id)) {
+    if (this.mutatingPost || this.busyIds.has(comment.id)) {
       return;
     }
+    this.mutatingPost = true;
     this.busyIds.add(comment.id);
     const target = comment.pinned ? null : comment.id;
     const req$ = this.post.version !== undefined
@@ -215,11 +218,16 @@ export class PostCommentsComponent implements OnInit, OnChanges {
       : this.network.pinComment(this.post.id, target);
     req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.mutatingPost = false;
         this.busyIds.delete(comment.id);
+        if (this.post.version !== undefined) {
+          this.post.version += 1;
+        }
         this.postMutated.emit();
         this.load();
       },
       error: (error: HttpErrorResponse) => {
+        this.mutatingPost = false;
         this.busyIds.delete(comment.id);
         if (error?.status === 409) {
           this.notifications.error('errors.recordChangedMeanwhile');
@@ -234,9 +242,10 @@ export class PostCommentsComponent implements OnInit, OnChanges {
 
   /** Marks a reply as the answer to the reader's question, or no longer. */
   markAnswer(comment: NetworkComment): void {
-    if (this.busyIds.has(comment.id)) {
+    if (this.mutatingPost || this.busyIds.has(comment.id)) {
       return;
     }
+    this.mutatingPost = true;
     this.busyIds.add(comment.id);
     const answer = comment.id === this.post.answerCommentId ? null : comment.id;
     const req$ = this.post.version !== undefined
@@ -244,11 +253,16 @@ export class PostCommentsComponent implements OnInit, OnChanges {
       : this.network.answer(this.post.id, answer);
     req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.mutatingPost = false;
         this.busyIds.delete(comment.id);
         this.post.answerCommentId = answer;
+        if (this.post.version !== undefined) {
+          this.post.version += 1;
+        }
         this.postMutated.emit();
       },
       error: (error: HttpErrorResponse) => {
+        this.mutatingPost = false;
         this.busyIds.delete(comment.id);
         if (error?.status === 409) {
           this.notifications.error('errors.recordChangedMeanwhile');

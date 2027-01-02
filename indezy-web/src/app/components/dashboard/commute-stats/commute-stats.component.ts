@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
@@ -51,6 +52,7 @@ export class CommuteStatsComponent implements OnInit {
   private readonly commutes = inject(CommuteService);
   private readonly auth = inject(AuthService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly longHours = LONG_COMMUTE_HOURS;
   stats: CommuteStats | null = null;
@@ -64,7 +66,7 @@ export class CommuteStatsComponent implements OnInit {
     if (!freelanceId) {
       return;
     }
-    this.commutes.getProjectsSortedByCommute(freelanceId, 'DRIVING').subscribe({
+    this.commutes.getProjectsSortedByCommute(freelanceId, 'DRIVING').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: results => {
         this.stats = commuteStats(results);
         this.changes.markForCheck();

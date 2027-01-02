@@ -1,7 +1,7 @@
 <div class="invoices-page">
   <app-page-header icon="receipt_long" [title]="'invoices.title' | translate" [subtitle]="'invoices.subtitle' | translate">
     @if (exportYears.length > 0) {
-      <button mat-stroked-button type="button" [matMenuTriggerFor]="exportMenu" data-export-invoices>
+      <button mat-stroked-button type="button" [matMenuTriggerFor]="exportMenu" [disabled]="exportingYear" data-export-invoices>
         <mat-icon>download</mat-icon>
         {{ 'invoices.export' | translate }}
       </button>
@@ -14,11 +14,11 @@
       </mat-menu>
       <mat-menu #exportFormats="matMenu">
         <ng-template matMenuContent let-year="year">
-          <button mat-menu-item type="button" (click)="exportYear(year, 'FEC')" data-export-fec>
+          <button mat-menu-item type="button" [disabled]="exportingYear" (click)="exportYear(year, 'FEC')" data-export-fec>
             <mat-icon>account_balance</mat-icon>
             <span>{{ 'invoices.exportFec' | translate }}</span>
           </button>
-          <button mat-menu-item type="button" (click)="exportYear(year, 'REGISTER')" data-export-register>
+          <button mat-menu-item type="button" [disabled]="exportingYear" (click)="exportYear(year, 'REGISTER')" data-export-register>
             <mat-icon>table_view</mat-icon>
             <span>{{ 'invoices.exportRegister' | translate }}</span>
           </button>
@@ -190,7 +190,7 @@
           </button>
           <mat-menu #actions="matMenu">
             @if (invoice.status === 'DRAFT') {
-              <button mat-menu-item type="button" (click)="write(invoice)"><mat-icon>edit</mat-icon>{{ 'invoices.edit' | translate }}</button>
+              <button mat-menu-item type="button" [disabled]="openingDialog || busyInvoiceIds.has(invoice.id)" (click)="write(invoice)"><mat-icon>edit</mat-icon>{{ 'invoices.edit' | translate }}</button>
               <button mat-menu-item type="button" [disabled]="busyInvoiceIds.has(invoice.id)" (click)="issue(invoice)"><mat-icon>send</mat-icon>{{ 'invoices.issue' | translate }}</button>
             }
             @if (invoice.status === 'ISSUED' || invoice.status === 'PAID') {
@@ -200,7 +200,7 @@
               <button mat-menu-item type="button" [disabled]="busyInvoiceIds.has(invoice.id) || creatingCreditNote" (click)="creditNote(invoice)"><mat-icon>undo</mat-icon>{{ 'invoices.createCreditNote' | translate }}</button>
             }
             @if (invoice.kind === 'INVOICE') {
-              <button mat-menu-item type="button" (click)="duplicate(invoice)" data-invoice-duplicate><mat-icon>content_copy</mat-icon>{{ 'invoices.duplicate' | translate }}</button>
+              <button mat-menu-item type="button" [disabled]="openingDialog || busyInvoiceIds.has(invoice.id)" (click)="duplicate(invoice)" data-invoice-duplicate><mat-icon>content_copy</mat-icon>{{ 'invoices.duplicate' | translate }}</button>
             }
             @if (invoice.kind !== 'CREDIT_NOTE' && invoice.status === 'ISSUED') {
               <button mat-menu-item type="button" [disabled]="busyInvoiceIds.has(invoice.id)" (click)="markPaid(invoice)"><mat-icon>paid</mat-icon>{{ 'invoices.markPaid' | translate }}</button>
@@ -211,8 +211,8 @@
             @if (invoice.status === 'PAID' || (invoice.paidAmount ?? 0) > 0) {
               <button mat-menu-item type="button" [disabled]="busyInvoiceIds.has(invoice.id)" (click)="markUnpaid(invoice)"><mat-icon>money_off</mat-icon>{{ 'invoices.markUnpaid' | translate }}</button>
             }
-            <button mat-menu-item type="button" (click)="download(invoice)"><mat-icon>picture_as_pdf</mat-icon>{{ 'invoices.pdf' | translate }}</button>
-            <button mat-menu-item type="button" (click)="download(invoice, true)" data-invoice-word><mat-icon>description</mat-icon>{{ 'invoices.word' | translate }}</button>
+            <button mat-menu-item type="button" [disabled]="downloadingInvoiceIds.has(invoice.id)" (click)="download(invoice)"><mat-icon>picture_as_pdf</mat-icon>{{ 'invoices.pdf' | translate }}</button>
+            <button mat-menu-item type="button" [disabled]="downloadingInvoiceIds.has(invoice.id)" (click)="download(invoice, true)" data-invoice-word><mat-icon>description</mat-icon>{{ 'invoices.word' | translate }}</button>
             @if (invoice.status === 'DRAFT') {
               <button mat-menu-item type="button" [disabled]="busyInvoiceIds.has(invoice.id)" (click)="remove(invoice)"><mat-icon>delete</mat-icon>{{ 'common.delete' | translate }}</button>
             }

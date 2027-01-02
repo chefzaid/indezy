@@ -195,7 +195,7 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
       messageParams: { name: this.getFullName() },
       confirmKey: 'contacts.privacy.erase',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
       if (!confirmed) {
         return;
       }

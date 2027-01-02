@@ -30,6 +30,8 @@ export class ContractChecklistComponent implements OnChanges {
   private readonly dialog = inject(MatDialog, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
   private saveSub?: Subscription;
+  private saving = false;
+  private pendingSave = false;
 
   openAnalyzer(): void {
     if (!this.project?.id || !this.dialog) {
@@ -39,7 +41,11 @@ export class ContractChecklistComponent implements OnChanges {
       data: { project: this.project },
       width: '660px',
       maxWidth: '96vw'
-    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((updated?: ProjectDto) => {
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((updated?: ProjectDto | 'conflict') => {
+      if (updated === 'conflict') {
+        this.conflict.emit();
+        return;
+      }
       if (updated) {
         this.project = updated;
         this.ngOnChanges();
@@ -51,6 +57,7 @@ export class ContractChecklistComponent implements OnChanges {
 
   @Input({ required: true }) project!: ProjectDto;
   @Output() readonly changed = new EventEmitter<ProjectDto>();
+  @Output() readonly conflict = new EventEmitter<void>();
 
   checks: ContractCheck[] = [];
 
@@ -79,20 +86,34 @@ export class ContractChecklistComponent implements OnChanges {
   }
 
   private save(): void {
+    if (this.saving) {
+      this.pendingSave = true;
+      return;
+    }
     const checks = this.checks.filter(check => check.checked || check.note?.trim())
       .map(check => ({ point: check.point, checked: check.checked, note: check.note?.trim() || null }));
-    this.saveSub?.unsubscribe();
+    this.saving = true;
+    this.pendingSave = false;
     const save$ = this.project.version !== undefined
       ? this.projectService.replaceContractChecks(this.project.id!, checks, this.project.version)
       : this.projectService.replaceContractChecks(this.project.id!, checks);
     this.saveSub = save$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: project => {
+        this.saving = false;
         this.project = { ...this.project, contractChecks: project.contractChecks ?? [], version: project.version ?? this.project.version };
         this.changed.emit(this.project);
         this.changes.markForCheck();
+        if (this.pendingSave) {
+          this.save();
+        }
       },
       error: (error: { status?: number }) => {
+        this.saving = false;
+        this.pendingSave = false;
         this.notifications.error(error?.status === 409 ? 'errors.recordChangedMeanwhile' : 'projects.contract.saveError');
+        if (error?.status === 409) {
+          this.conflict.emit();
+        }
         this.ngOnChanges();
         this.changes.markForCheck();
       }

@@ -1,4 +1,5 @@
-import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, Output, ChangeDetectionStrategy, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 
 import { ReactiveFormsModule, FormGroup } from '@angular/forms';
@@ -61,15 +62,18 @@ export class ProfilePersonalInfoComponent {
 
   @Output() save = new EventEmitter<void>();
   @Output() avatarUpload = new EventEmitter<Event>();
+  @Output() readonly userMutated = new EventEmitter<void>();
 
   readonly defaultAvatar = 'assets/images/default-avatar.svg';
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Fills the form from a CV read with AI, once what to take is reviewed; saving stays the member's. */
   importCv(): void {
     const data: CvImportData = { current: this.form.getRawValue(), languages: this.availableLanguages };
     this.dialog.open(ProfileCvImportDialogComponent, { data, width: '640px', maxWidth: '95vw', autoFocus: false }).afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(patch => {
         if (patch && Object.keys(patch).length) {
           const normalized: Record<string, unknown> = { ...patch };

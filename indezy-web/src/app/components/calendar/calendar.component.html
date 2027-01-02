@@ -8,7 +8,7 @@
       <mat-icon>event</mat-icon>{{ 'calendar.exportIcs' | translate }}
     </button>
     <mat-menu #icsMenu="matMenu">
-      <button mat-menu-item type="button" (click)="exportIcs()" data-calendar-export-ics>
+      <button mat-menu-item type="button" [disabled]="exportingIcs" (click)="exportIcs()" data-calendar-export-ics>
         <mat-icon>download</mat-icon>{{ 'calendar.downloadIcs' | translate }}
       </button>
       <button mat-menu-item type="button" (click)="copyFeedUrl(false)" [disabled]="copyingFeed" data-calendar-copy-feed>

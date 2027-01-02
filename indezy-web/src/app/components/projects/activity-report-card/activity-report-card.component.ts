@@ -205,7 +205,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     if (year === this.year && month === this.month) {
       return;
     }
-    this.confirmDiscard().subscribe(confirmed => {
+    this.confirmDiscard().pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
       if (confirmed) {
         this.year = year;
         this.month = month;

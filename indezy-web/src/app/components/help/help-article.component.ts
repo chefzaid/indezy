@@ -125,7 +125,7 @@ export class HelpArticleComponent implements OnInit {
       // Storage refused (private browsing): the question may come back.
     }
     this.http.post(`${environment.apiUrl}/public/help/${slug}/feedback`, { helpful },
-      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }).subscribe({
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => { this.submittingFeedback = false; this.changes.markForCheck(); },
         error: () => { this.submittingFeedback = false; this.changes.markForCheck(); }
       });

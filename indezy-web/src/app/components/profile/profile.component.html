@@ -24,7 +24,8 @@
               [userProfile]="userProfile"
               [isUpdating]="isUpdating"
               (save)="onUpdateProfile()"
-              (avatarUpload)="onAvatarUpload($event)">
+              (avatarUpload)="onAvatarUpload($event)"
+              (userMutated)="refreshProfileVersion()">
             </app-profile-personal-info>
             <app-profile-cv-card></app-profile-cv-card>
             <app-profile-cv-profiles></app-profile-cv-profiles>

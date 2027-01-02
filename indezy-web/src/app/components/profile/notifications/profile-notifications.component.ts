@@ -52,6 +52,8 @@ export class ProfileNotificationsComponent implements OnInit {
   loadFailed = false;
   sendingTestDigest = false;
   unsubscribingAll = false;
+  savingSettings = false;
+  savingNetworkChannel = false;
   /**
    * The settings being saved: their switch, or every section of the digest, waits for the answer, so a second click is
    * not sent with what the first had not saved yet.
@@ -121,7 +123,7 @@ export class ProfileNotificationsComponent implements OnInit {
   }
 
   setChannel(type: NetworkNotificationType, channel: NoticeChannel): void {
-    if (this.savingChannels.has(type) || !this.noticesOff) {
+    if (this.savingNetworkChannel || this.savingChannels.has(type) || !this.noticesOff) {
       return;
     }
     const off = this.noticesOff.filter(item => item !== type);
@@ -131,11 +133,12 @@ export class ProfileNotificationsComponent implements OnInit {
     const version = this.networkService.resolveMemberVersion
       ? this.networkService.resolveMemberVersion(this.networkNoticeVersion)
       : this.networkNoticeVersion;
+    this.savingNetworkChannel = true;
     this.savingChannels.add(type);
     const req$ = version !== undefined
       ? this.networkService.saveNotificationSettings(nextOff, nextEmailed, version)
       : this.networkService.saveNotificationSettings(nextOff, nextEmailed);
-    req$.pipe(finalize(() => this.savingChannels.delete(type)), takeUntilDestroyed(this.destroyRef)).subscribe({
+    req$.pipe(finalize(() => { this.savingNetworkChannel = false; this.savingChannels.delete(type); }), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.noticesOff = saved.off;
         this.noticesEmailed = saved.emailed ?? [];
@@ -222,15 +225,20 @@ export class ProfileNotificationsComponent implements OnInit {
   }
 
   private save(update: Partial<UserNotificationSettings>, undo: () => void, which?: Switch): void {
+    if (this.savingSettings) {
+      undo();
+      return;
+    }
     const keys = Object.keys(update) as (keyof UserNotificationSettings)[];
     const before = this.settings;
     const version = this.users.resolveUserVersion
       ? this.users.resolveUserVersion(this.settings?.version)
       : (this.users.currentUserVersion?.() ?? this.settings?.version);
     const payload = version !== undefined ? { ...update, version } : update;
+    this.savingSettings = true;
     keys.forEach(key => this.saving.add(key));
     this.users.updateNotificationSettings(payload).pipe(
-      finalize(() => keys.forEach(key => this.saving.delete(key))),
+      finalize(() => { this.savingSettings = false; keys.forEach(key => this.saving.delete(key)); }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: saved => {

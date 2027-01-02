@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -81,13 +82,14 @@ export const ESNS_SHOWN = 3;
 export class EsnScorecardsCardComponent implements OnInit {
   private readonly scorecards = inject(EsnScorecardService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly shown = ESNS_SHOWN;
   board: EsnBoard | null = null;
   all = false;
 
   ngOnInit(): void {
-    this.scorecards.board().subscribe({
+    this.scorecards.board().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: board => {
         this.board = Array.isArray(board?.companies) ? board : null;
         this.changes.markForCheck();

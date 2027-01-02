@@ -262,6 +262,9 @@ export class NetworkSearchResultsComponent implements OnInit {
 
   /** Follows a member found, asks to for a private card, or undoes either. */
   toggleFollow(handle: string): void {
+    if (this.pending.has(handle)) {
+      return;
+    }
     const undo = this.isFollowing(handle);
     this.pending.add(handle);
     (undo ? this.network.unfollow(handle) : this.network.follow(handle)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

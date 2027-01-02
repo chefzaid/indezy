@@ -84,13 +84,28 @@ export function downloadInvoiceFile(
   notifications: NotificationService,
   destroyRef: DestroyRef,
   invoice: Invoice,
-  word: boolean
+  word: boolean,
+  busyIds?: Set<number>,
+  onBusyChange?: () => void
 ): void {
+  if (busyIds?.has(invoice.id)) {
+    return;
+  }
+  busyIds?.add(invoice.id);
+  onBusyChange?.();
   (word ? invoiceService.downloadDocx(invoice.id) : invoiceService.downloadPdf(invoice.id))
     .pipe(takeUntilDestroyed(destroyRef))
     .subscribe({
-      next: blob => saveBlob(blob, formatInvoiceDownloadName(invoice, word, blob)),
-      error: () => notifications.error(word ? 'invoices.wordError' : 'invoices.pdfError')
+      next: blob => {
+        busyIds?.delete(invoice.id);
+        onBusyChange?.();
+        saveBlob(blob, formatInvoiceDownloadName(invoice, word, blob));
+      },
+      error: () => {
+        busyIds?.delete(invoice.id);
+        onBusyChange?.();
+        notifications.error(word ? 'invoices.wordError' : 'invoices.pdfError');
+      }
     });
 }
 
@@ -102,13 +117,20 @@ export function exportInvoicesForYear(
   destroyRef: DestroyRef,
   year: number,
   format: AccountingExportFormat,
-  billing: BillingIdentity | null
+  billing: BillingIdentity | null,
+  onDone?: () => void
 ): void {
   const english = translate.getCurrentLang() === 'en';
   invoiceService.exportYear(year, format, english ? 'EN' : 'FR')
     .pipe(takeUntilDestroyed(destroyRef))
     .subscribe({
-      next: blob => saveBlob(blob, formatInvoiceExportName(format, year, english, billing?.siret)),
-      error: () => notifications.error('invoices.exportError')
+      next: blob => {
+        onDone?.();
+        saveBlob(blob, formatInvoiceExportName(format, year, english, billing?.siret));
+      },
+      error: () => {
+        onDone?.();
+        notifications.error('invoices.exportError');
+      }
     });
 }

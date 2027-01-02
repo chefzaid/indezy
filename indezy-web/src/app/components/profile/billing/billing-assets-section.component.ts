@@ -30,6 +30,7 @@ export class BillingAssetsSectionComponent implements OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
 
   @Input() version?: number;
+  @Input() busy = false;
   @Output() readonly versionChanged = new EventEmitter<number | undefined>();
   @Output() readonly fontChanged = new EventEmitter<'SANS' | 'SERIF' | 'CUSTOM'>();
   @Output() readonly reloadRequested = new EventEmitter<void>();
@@ -44,6 +45,11 @@ export class BillingAssetsSectionComponent implements OnDestroy {
   uploadingTermsFile = false;
   uploadingLetterhead = false;
   removingFile = false;
+
+  /** True while any Freelance/BillingIdentity mutation is in flight, preventing concurrent self-409s. */
+  get assetBusy(): boolean {
+    return this.busy || this.uploadingLogo || this.uploadingTermsFile || this.uploadingLetterhead || this.uploadingFont || this.removingFile;
+  }
 
   private logoSub?: Subscription;
   private destroyed = false;
@@ -66,7 +72,7 @@ export class BillingAssetsSectionComponent implements OnDestroy {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file || this.uploadingLogo) {
+    if (!file || this.assetBusy) {
       return;
     }
     if (file.size > 2 * 1024 * 1024 || !/^image\/(png|jpeg)$/.test(file.type)) {
@@ -90,10 +96,13 @@ export class BillingAssetsSectionComponent implements OnDestroy {
   }
 
   removeLogo(): void {
-    if (this.removingFile) {
+    if (this.assetBusy) {
       return;
     }
     this.removeConfirmed(() => {
+      if (this.assetBusy) {
+        return;
+      }
       this.removingFile = true;
       (this.version !== undefined ? this.billing.removeLogo(this.version) : this.billing.removeLogo())
         .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -114,7 +123,7 @@ export class BillingAssetsSectionComponent implements OnDestroy {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file || this.uploadingTermsFile) {
+    if (!file || this.assetBusy) {
       return;
     }
     if (file.size > 5 * 1024 * 1024 || file.type !== 'application/pdf') {
@@ -148,10 +157,13 @@ export class BillingAssetsSectionComponent implements OnDestroy {
   }
 
   removeTermsFile(): void {
-    if (this.removingFile) {
+    if (this.assetBusy) {
       return;
     }
     this.removeConfirmed(() => {
+      if (this.assetBusy) {
+        return;
+      }
       this.removingFile = true;
       (this.version !== undefined ? this.billing.removeTermsFile(this.version) : this.billing.removeTermsFile())
         .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -172,7 +184,7 @@ export class BillingAssetsSectionComponent implements OnDestroy {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file || this.uploadingLetterhead) {
+    if (!file || this.assetBusy) {
       return;
     }
     if (file.size > 5 * 1024 * 1024 || file.type !== 'application/pdf') {
@@ -212,10 +224,13 @@ export class BillingAssetsSectionComponent implements OnDestroy {
   }
 
   removeLetterhead(): void {
-    if (this.removingFile) {
+    if (this.assetBusy) {
       return;
     }
     this.removeConfirmed(() => {
+      if (this.assetBusy) {
+        return;
+      }
       this.removingFile = true;
       (this.version !== undefined ? this.billing.removeLetterhead(this.version) : this.billing.removeLetterhead())
         .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -237,7 +252,7 @@ export class BillingAssetsSectionComponent implements OnDestroy {
     const input = event.target as HTMLInputElement;
     const files = [...(input.files ?? [])];
     input.value = '';
-    if (!files.length || this.uploadingFont) {
+    if (!files.length || this.assetBusy) {
       return;
     }
     if (files.length > 2 || files.some(file => file.size > 5 * 1024 * 1024 || !/\.(ttf|otf)$/i.test(file.name))) {
@@ -271,10 +286,13 @@ export class BillingAssetsSectionComponent implements OnDestroy {
   }
 
   removeFont(): void {
-    if (this.removingFile) {
+    if (this.assetBusy) {
       return;
     }
     this.removeConfirmed(() => {
+      if (this.assetBusy) {
+        return;
+      }
       this.removingFile = true;
       (this.version !== undefined ? this.billing.removeFont(this.version) : this.billing.removeFont())
         .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

@@ -1,8 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
+import { BillingService } from '../billing/billing.service';
 import { SharedReads } from '../shared-reads/shared-reads.service';
 import { Booking, BookingConfirmation, BookingConvertResult, BookingPage, BookingRequest, BookingSettings, PublicBookingPage } from '../../models';
 
@@ -12,6 +13,7 @@ import { Booking, BookingConfirmation, BookingConvertResult, BookingPage, Bookin
 })
 export class BookingService {
   private readonly API_URL = environment.apiUrl;
+  private readonly billingService = inject(BillingService, { optional: true });
 
   constructor(private readonly http: HttpClient, private readonly sharedReads: SharedReads) {}
 
@@ -58,13 +60,21 @@ export class BookingService {
 
   /** Gets (or initializes) the private token for subscribing to the workspace .ics feed. */
   calendarFeedToken(): Observable<{ token: string; version?: number }> {
-    return this.http.get<{ token: string; version?: number }>(`${this.API_URL}/calendar/feed-token`);
+    return this.http.get<{ token: string; version?: number }>(`${this.API_URL}/calendar/feed-token`).pipe(
+      tap(res => this.billingService?.syncBillingVersion?.(res?.version))
+    );
   }
 
   /** Rotates the private .ics feed token so the previous subscription URL stops working. */
   renewCalendarFeedToken(version?: number): Observable<{ token: string; version?: number }> {
-    const options = version !== undefined ? { params: { version: String(version) } } : {};
-    return this.http.post<{ token: string; version?: number }>(`${this.API_URL}/calendar/feed-token/renew`, null, options);
+    const resolved = this.billingService?.resolveBillingVersion ? this.billingService.resolveBillingVersion(version) : version;
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.post<{ token: string; version?: number }>(`${this.API_URL}/calendar/feed-token/renew`, null, options).pipe(
+      tap({
+        next: res => this.billingService?.syncBillingVersion?.(res?.version ?? null),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.billingService?.syncBillingVersion?.(null); } }
+      })
+    );
   }
 
   /** Public URL for downloading a booked call's .ics calendar invite. */

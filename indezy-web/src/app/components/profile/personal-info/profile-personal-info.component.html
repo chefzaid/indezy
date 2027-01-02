@@ -238,7 +238,7 @@
         <!-- Skills -->
         <div class="skills-section">
           <h3>{{ 'profile.skills' | translate }}</h3>
-          <app-profile-skills-editor [form]="form"></app-profile-skills-editor>
+          <app-profile-skills-editor [form]="form" (renamed)="userMutated.emit()"></app-profile-skills-editor>
         </div>
 
         <!-- Languages -->

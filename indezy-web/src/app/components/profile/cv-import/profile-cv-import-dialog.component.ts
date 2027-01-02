@@ -9,7 +9,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, catchError, first, forkJoin, of, tap, throwError } from 'rxjs';
+import { Observable, Subscription, catchError, first, forkJoin, of, tap, throwError } from 'rxjs';
 import { AiProfileImport, Education, Experience, SkillLevel, Training, UserProfile } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { CareerService } from '../../../services/career/career.service';
@@ -167,6 +167,7 @@ export class ProfileCvImportDialogComponent {
 
   /** The CV file kept in the profile, to read again for what the profile still lacks; none kept, none offered. */
   keptName: string | null = null;
+  private readSub?: Subscription;
 
   constructor() {
     askBeforeClosing(this.dialogRef, () => !!this.reading && !this.saving && this.anyChosen);
@@ -202,7 +203,9 @@ export class ProfileCvImportDialogComponent {
       return;
     }
     this.loading = true;
-    this.cvs.download().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.changes.markForCheck();
+    this.readSub?.unsubscribe();
+    this.readSub = this.cvs.download().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => this.readFile(new File([blob], name, { type: blob.type }), false, true),
       error: () => {
         this.loading = false;
@@ -214,6 +217,7 @@ export class ProfileCvImportDialogComponent {
 
   private readFile(file: File, linkedIn: boolean, kept = false): void {
     this.loading = true;
+    this.changes.markForCheck();
     this.cvFile = linkedIn || kept ? null : file;
     const known: Observable<Training[]> = this.trainings.list(true).pipe(catchError(() => of([])));
     const names = this.skillNamesService.names$.pipe(first(), catchError(() => of(SkillNames.NONE)));
@@ -223,7 +227,8 @@ export class ProfileCvImportDialogComponent {
     // Without AI (none set up, the allowance spent, the provider down), the CV is read by its headings instead.
     const source = linkedIn ? this.users.linkedInImport(file) : this.ai.profileImport(file).pipe(catchError((error: HttpErrorResponse) =>
       error.status === 400 ? throwError(() => error) : this.users.cvImport(file).pipe(tap(() => withoutAi = true))));
-    forkJoin([source, known, names, experiences, educations]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.readSub?.unsubscribe();
+    this.readSub = forkJoin([source, known, names, experiences, educations]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ([reading, trainings, skillNames, held, studied]) => {
         this.loading = false;
         if (withoutAi) {

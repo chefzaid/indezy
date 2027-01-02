@@ -273,6 +273,7 @@ export class AvailabilityEmailsComponent implements OnInit {
       return;
     }
     this.sending = true;
+    this.changes.markForCheck();
     if (this.days) {
       this.campaign().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(campaignId => this.schedule(recipients, campaignId));
       return;
@@ -383,6 +384,7 @@ export class AvailabilityEmailsComponent implements OnInit {
       return;
     }
     this.writing = true;
+    this.changes.markForCheck();
     this.ai.prospectionMessages(this.subject.trim(), this.body, ids, this.language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: messages => {
         this.writing = false;

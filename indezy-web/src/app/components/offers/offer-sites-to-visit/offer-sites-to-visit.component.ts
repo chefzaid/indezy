@@ -60,6 +60,9 @@ export class OfferSitesToVisitComponent {
   /** Shows the change at once, keeps the server's time, and puts the former one back when it fails. */
   private save(site: OfferLeftOutSite, visitedAt: string | null,
                request: () => ReturnType<OfferService['visitSite']>): void {
+    if (this.saving.has(site.site)) {
+      return;
+    }
     const before = site.visitedAt ?? null;
     this.saving.add(site.site);
     this.patch(site.site, visitedAt);
