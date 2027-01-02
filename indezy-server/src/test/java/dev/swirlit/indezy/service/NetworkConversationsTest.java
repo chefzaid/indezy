@@ -317,9 +317,10 @@ class NetworkConversationsTest {
         assertThat(shared.view(openListing, fakeSeen, m1, null).closed()).isEqualTo(NetworkMessageDtos.Closed.NOT_FOLLOWED);
         direct.setCreatedBy(1L);
         direct.setRequestStatus(NetworkMessageRequestStatus.PENDING);
-        when(messages.existsByConversationIdAndSenderId(32L, 1L)).thenReturn(false, true);
         assertThat(shared.view(openListing, fakeSeen, m1, null).closed()).isNull();
-        assertThat(shared.view(openListing, fakeSeen, m1, null).closed()).isEqualTo(NetworkMessageDtos.Closed.REQUEST_SENT);
+        NetworkConversations.Listing sentListing = new NetworkConversations.Listing(1L, Set.of(), Map.of(32L, List.of(m1, m2)),
+            Map.of(1L, alice, 2L, bob), Map.of(1L, aliceCard, 2L, bobCard), Set.of(), Map.of(), Set.of(32L));
+        assertThat(shared.view(sentListing, fakeSeen, m1, null).closed()).isEqualTo(NetworkMessageDtos.Closed.REQUEST_SENT);
         direct.setRequestStatus(NetworkMessageRequestStatus.ACCEPTED);
         assertThat(shared.view(openListing, fakeSeen, m1, null).closed()).isNull();
         direct.setRequestStatus(null);

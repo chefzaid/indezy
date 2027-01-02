@@ -88,7 +88,7 @@ class OfferSiteRunsTest {
         assertThat(status.getLastNew()).isEqualTo(7);
         assertThat(status.getConsecutiveFailures()).isZero();
         assertThat(status.getNextRunAt()).isEqualTo(NOW.plus(OfferSite.FREE_WORK.getRefreshInterval()));
-        verify(statuses).save(status);
+        verify(statuses).saveAndFlush(status);
     }
 
     @Test
@@ -117,6 +117,6 @@ class OfferSiteRunsTest {
         runs.succeeded(OfferSite.YEETS, NOW, 1, 1);
         runs.failed(OfferSite.YEETS, NOW, "boom");
 
-        verify(statuses, org.mockito.Mockito.times(2)).save(any(OfferSiteStatus.class));
+        verify(statuses, org.mockito.Mockito.times(2)).saveAndFlush(any(OfferSiteStatus.class));
     }
 }

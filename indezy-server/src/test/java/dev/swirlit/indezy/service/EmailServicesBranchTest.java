@@ -124,7 +124,10 @@ class EmailServicesBranchTest {
         when(conversations.findAllById(java.util.Set.of(20L))).thenReturn(List.of(conv));
         NetworkConversations.Seen seen = mock(NetworkConversations.Seen.class);
         when(seen.label()).thenReturn("Alice");
-        when(shared.seen(1L, conv)).thenReturn(Optional.of(seen));
+        NetworkConversations.Listing listing = new NetworkConversations.Listing(
+            1L, java.util.Set.of(), Map.of(), Map.of(), Map.of(), java.util.Set.of(), Map.of());
+        when(shared.listing(eq(1L), any())).thenReturn(listing);
+        when(shared.seen(listing, conv)).thenReturn(Optional.of(seen));
         Email mail = new Email("z@ex.com", "Unread", "txt", "<p>hi</p>", Map.of(), "k");
         when(composer.compose(any())).thenReturn(mail);
 

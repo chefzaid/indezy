@@ -151,11 +151,12 @@ class Batch29bServiceBranchTest {
             searchSvc, "toDto", halfGeo, List.of("Java"), null, related, profile, Instant.now(FIXED_CLOCK), false);
         assertThat(dto).isNotNull();
 
-        // JobOfferSpecifications: isCountQuery(long.class) & hasSkill("   ") where canonical is blank
+        // JobOfferSpecificationPredicates: isCountQuery(long.class) & hasSkill("   ") where canonical is blank
+        Class<?> specPredicates = Class.forName("dev.swirlit.indezy.repository.JobOfferSpecificationPredicates");
         CriteriaQuery<?> primitiveCount = mock(CriteriaQuery.class);
         when(primitiveCount.getResultType()).thenAnswer(inv -> long.class);
         assertThat((Boolean) ReflectionTestUtils.invokeMethod(
-            JobOfferSpecifications.class, "isCountQuery", primitiveCount)).isTrue();
+            specPredicates, "isCountQuery", primitiveCount)).isTrue();
         @SuppressWarnings("unchecked")
         jakarta.persistence.criteria.Subquery<Long> sub = mock(jakarta.persistence.criteria.Subquery.class);
         @SuppressWarnings("unchecked")
@@ -169,7 +170,7 @@ class Batch29bServiceBranchTest {
         when(root.join("skills")).thenReturn(join);
         when(cb.lower(any())).thenReturn(lowered);
         when(sub.select(any())).thenReturn(sub);
-        ReflectionTestUtils.invokeMethod(JobOfferSpecifications.class, "hasSkill", "   ", root, primitiveCount, cb);
+        ReflectionTestUtils.invokeMethod(specPredicates, "hasSkill", "   ", root, primitiveCount, cb);
     }
 
     @Test
