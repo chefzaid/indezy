@@ -72,7 +72,7 @@ test.describe('Pass 7 extended end-to-end flows', () => {
     await page.route('**/api/admin/network/sanctioned', route => route.fulfill({
       json: [{ accountId: 33, handle: 'spammer', name: 'Spam Bot', banned: true, bannedAt: '2026-12-15T12:00:00Z', suspendedUntil: null }]
     }));
-    await page.route('**/api/admin/network/sanctioned/33', route => {
+    await page.route('**/api/admin/network/sanctioned/33*', route => {
       liftedSanction = true;
       return route.fulfill({ json: [] });
     });
@@ -111,6 +111,7 @@ test.describe('Pass 7 extended end-to-end flows', () => {
     await page.getByRole('tab', { name: /Moderation/i }).click();
     await expect(page.locator('[data-sanctioned="33"]')).toBeVisible();
     await page.locator('[data-lift-sanction="33"]').click();
+    await page.locator('mat-dialog-container mat-dialog-actions button').last().click();
     await expect.poll(() => liftedSanction).toBe(true);
     await expect(page.locator('[data-sanctioned="33"]')).toHaveCount(0);
   });

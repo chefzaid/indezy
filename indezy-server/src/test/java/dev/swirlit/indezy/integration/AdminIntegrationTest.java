@@ -38,7 +38,8 @@ class AdminIntegrationTest extends TwoAccountsIntegrationTest {
         ResponseEntity<List> again = call(chief, HttpMethod.PUT, "/admin/features/YEARLY_REVIEW", Map.of("enabled", true), List.class);
 
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat((List<Map<String, Object>>) again.getBody()).contains(Map.of("flag", "YEARLY_REVIEW", "enabled", true));
+        assertThat((List<Map<String, Object>>) again.getBody()).anySatisfy(entry ->
+            assertThat(entry).containsEntry("flag", "YEARLY_REVIEW").containsEntry("enabled", true));
         assertThat(flagStates.findAll()).filteredOn(state -> state.getFlag() == FeatureFlag.YEARLY_REVIEW).hasSize(1);
     }
 
@@ -104,7 +105,8 @@ class AdminIntegrationTest extends TwoAccountsIntegrationTest {
         // A feature turned off answers 403 until it is on again.
         List<Map<String, Object>> features = call(chief, HttpMethod.PUT, "/admin/features/PUBLIC_PROFILES", Map.of("enabled", false),
             List.class).getBody();
-        assertThat(features).contains(Map.of("flag", "PUBLIC_PROFILES", "enabled", false));
+        assertThat(features).anySatisfy(entry ->
+            assertThat(entry).containsEntry("flag", "PUBLIC_PROFILES").containsEntry("enabled", false));
         try {
             ResponseEntity<Map> refused = call(bob, HttpMethod.GET, "/users/public-profile", null, Map.class);
             assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);

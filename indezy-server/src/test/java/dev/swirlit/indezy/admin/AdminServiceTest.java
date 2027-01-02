@@ -170,7 +170,7 @@ class AdminServiceTest {
         assertThat(service.offerSiteHealth(1L).refreshEnabled()).isTrue();
 
         when(flags.all()).thenReturn(Map.of(FeatureFlag.AI, true));
-        when(flags.set(FeatureFlag.AI, false)).thenReturn(Map.of(FeatureFlag.AI, false));
+        when(flags.set(FeatureFlag.AI, false, null)).thenReturn(Map.of(FeatureFlag.AI, false));
         assertThat(service.features()).hasSize(1);
         assertThat(service.setFeature(1L, FeatureFlag.AI, false).getFirst().enabled()).isFalse();
 

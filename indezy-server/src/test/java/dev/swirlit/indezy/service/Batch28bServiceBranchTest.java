@@ -113,12 +113,12 @@ class Batch28bServiceBranchTest {
         ReflectionTestUtils.invokeMethod(flags, "read", false);
         assertThat(flags.all()).isNotEmpty();
 
-        // RecurringExpenseService.inferCategory: assurance, rc pro, hiscox
-        assertThat((ExpenseCategory) ReflectionTestUtils.invokeMethod(RecurringExpenseService.class, "inferCategory", "Assurance pro"))
+        // ForwardedExpenseHelper.inferCategory: assurance, rc pro, hiscox
+        assertThat((ExpenseCategory) ReflectionTestUtils.invokeMethod(ForwardedExpenseHelper.class, "inferCategory", "Assurance pro"))
             .isEqualTo(ExpenseCategory.INSURANCE);
-        assertThat((ExpenseCategory) ReflectionTestUtils.invokeMethod(RecurringExpenseService.class, "inferCategory", "RC Pro annuelle"))
+        assertThat((ExpenseCategory) ReflectionTestUtils.invokeMethod(ForwardedExpenseHelper.class, "inferCategory", "RC Pro annuelle"))
             .isEqualTo(ExpenseCategory.INSURANCE);
-        assertThat((ExpenseCategory) ReflectionTestUtils.invokeMethod(RecurringExpenseService.class, "inferCategory", "Hiscox mensuel"))
+        assertThat((ExpenseCategory) ReflectionTestUtils.invokeMethod(ForwardedExpenseHelper.class, "inferCategory", "Hiscox mensuel"))
             .isEqualTo(ExpenseCategory.INSURANCE);
 
         // NonSolicitationService.sameClient: null left or null right

@@ -275,7 +275,7 @@ test.describe('Pass 11 extended end-to-end flows', () => {
       post = { ...post, preview: null, version: Number(post['version']) + 1 };
       await route.fulfill({ json: post });
     });
-    await page.route('**/api/network/posts/301/poll/close', async route => {
+    await page.route('**/api/network/posts/301/poll/close*', async route => {
       pollClosed = true;
       post = {
         ...post,
