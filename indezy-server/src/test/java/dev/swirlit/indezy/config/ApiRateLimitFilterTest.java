@@ -384,6 +384,26 @@ class ApiRateLimitFilterTest {
                 .as("GET %s", heavyGet)
                 .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         }
+        // Negative-suffix & edge branches in ApiRateLimitRouteClassifier
+        assertThat(ApiRateLimitFilter.redactPath("///")).isEqualTo("/");
+        assertThat(ApiRateLimitFilter.classify(request("PUT", "/api/public/profiles/alice", "1.2.3.4"), "/public/profiles/alice"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
+        assertThat(ApiRateLimitFilter.classify(request("PATCH", "/api/public/profiles/alice", "1.2.3.4"), "/public/profiles/alice"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/public/mission-portal/tok/other", "1.2.3.4"), "/public/mission-portal/tok/other"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
+        for (String[] generalEdge : new String[][] {
+            {"POST", "/users/webhooks/1/deliveries/other"}, {"GET", "/offers/sites/1/refresh"},
+            {"POST", "/bookings/1/other"}, {"POST", "/network/posts/1/other"},
+            {"DELETE", "/network/conversations/1/other"}, {"PUT", "/network/comments/1/other"},
+            {"PUT", "/network/events/1/other"}, {"PUT", "/network/tags/java/other"},
+            {"POST", "/network/reviews/1/other"}, {"POST", "/network/members/alice/other"},
+            {"PUT", "/quotes/1/other"}, {"PUT", "/invoices/1/other"}
+        }) {
+            assertThat(ApiRateLimitFilter.classify(request(generalEdge[0], "/api" + generalEdge[1], "1.2.3.4"), generalEdge[1]))
+                .as("%s %s", generalEdge[0], generalEdge[1])
+                .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
+        }
     }
 
     @Test

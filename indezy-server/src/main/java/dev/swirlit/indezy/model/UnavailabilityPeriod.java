@@ -16,7 +16,8 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "unavailability_periods", indexes = {
     @Index(name = "idx_unavailability_freelance", columnList = "freelance_id"),
-    @Index(name = "idx_unavailability_dates", columnList = "freelance_id, start_date, end_date")
+    @Index(name = "idx_unavailability_dates", columnList = "freelance_id, start_date, end_date"),
+    @Index(name = "idx_unavailability_freelance_end_start", columnList = "freelance_id, end_date, start_date")
 })
 @Getter
 @Setter

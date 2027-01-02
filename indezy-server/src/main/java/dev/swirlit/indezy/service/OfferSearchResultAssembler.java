@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -76,12 +77,21 @@ final class OfferSearchResultAssembler {
         if (JobOfferSpecifications.narrowed(request)) {
             return null;
         }
+        List<Object[]> allNoted = states.findAllNoted(freelanceId);
         Map<String, JobOfferSpecifications.Noted> byTerm = new HashMap<>();
         for (String word : words) {
-            List<Object[]> rows = states.findNoted(freelanceId, "%" + JobOfferSpecifications.escapeLike(word) + "%");
-            byTerm.put(word, new JobOfferSpecifications.Noted(
-                rows.stream().map(row -> (Long) row[0]).collect(Collectors.toSet()),
-                rows.stream().map(row -> (Long) row[1]).filter(Objects::nonNull).collect(Collectors.toSet())));
+            Set<Long> matchedOffers = new HashSet<>();
+            Set<Long> matchedGroups = new HashSet<>();
+            for (Object[] row : allNoted) {
+                String noteKey = (String) row[2];
+                if (noteKey != null && noteKey.contains(word)) {
+                    matchedOffers.add((Long) row[0]);
+                    if (row[1] != null) {
+                        matchedGroups.add((Long) row[1]);
+                    }
+                }
+            }
+            byTerm.put(word, new JobOfferSpecifications.Noted(matchedOffers, matchedGroups));
         }
         return new JobOfferSpecifications.NoteMatches(byTerm);
     }

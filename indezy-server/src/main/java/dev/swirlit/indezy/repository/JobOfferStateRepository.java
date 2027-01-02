@@ -36,6 +36,10 @@ public interface JobOfferStateRepository extends JpaRepository<JobOfferState, Lo
     @Query("select s.offer.id, s.offer.copyGroup from JobOfferState s where s.freelance.id = :freelanceId and s.noteKey like :pattern escape '\\'")
     List<Object[]> findNoted(@Param("freelanceId") Long freelanceId, @Param("pattern") String pattern);
 
+    /** All noted offers of a workspace as (offerId, copyGroup, noteKey) rows for single-query multi-word matching. */
+    @Query("select s.offer.id, s.offer.copyGroup, s.noteKey from JobOfferState s where s.freelance.id = :freelanceId and s.noteKey is not null")
+    List<Object[]> findAllNoted(@Param("freelanceId") Long freelanceId);
+
     /** How many of each publisher's offers the workspace hid since {@code since}, by the name they were published under. */
     @Query("select s.offer.company, count(s) from JobOfferState s where s.freelance.id = :freelanceId and s.hidden = true " +
         "and s.updatedAt >= :since and s.offer.company is not null group by s.offer.company")

@@ -385,16 +385,25 @@ public class OfferClusteringService {
         if (needed.isEmpty()) {
             return Map.of();
         }
-        Map<String, CompanyScorecardService.Scorecard> out = new HashMap<>();
+        Map<String, Client> matchedByKey = new LinkedHashMap<>();
         for (Client c : clients.findByFreelanceId(freelanceId)) {
             String key = JobOffer.companyKeyOf(c.getCompanyName());
-            if (key != null && needed.contains(key) && !out.containsKey(key)) {
-                CompanyScorecardService.Scorecard sc = scorecards.scorecard(c.getId());
-                if (sc.opportunities() > 0) {
-                    out.put(key, sc);
-                }
+            if (key != null && needed.contains(key)) {
+                matchedByKey.putIfAbsent(key, c);
             }
         }
+        if (matchedByKey.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, CompanyScorecardService.Scorecard> batch = scorecards.scorecardsForCompanies(
+            freelanceId, new ArrayList<>(matchedByKey.values()));
+        Map<String, CompanyScorecardService.Scorecard> out = new HashMap<>();
+        matchedByKey.forEach((key, client) -> {
+            CompanyScorecardService.Scorecard sc = batch.get(client.getId());
+            if (sc != null && sc.opportunities() > 0) {
+                out.put(key, sc);
+            }
+        });
         return out;
     }
 

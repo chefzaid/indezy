@@ -249,9 +249,7 @@ public class ContactService {
         if (campaignRecipientRepository != null) {
             campaignRecipientRepository.deleteByContactIdIn(ids);
         } else if (prospectionSequences != null) {
-            for (Long contactId : ids) {
-                prospectionSequences.stopForContact(contactId, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
-            }
+            prospectionSequences.stopForContacts(ids, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
         }
     }
 

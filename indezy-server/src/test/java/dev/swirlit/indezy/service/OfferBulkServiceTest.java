@@ -42,9 +42,9 @@ class OfferBulkServiceTest {
 
     @Test
     void addsEachMissionToThePipelineOnce() {
-        when(states.pipelineProject(3L, 7L)).thenReturn(Optional.empty());
-        when(states.pipelineProject(3L, 8L)).thenReturn(Optional.of(40L));
-        when(states.pipelineProject(3L, 9L)).thenThrow(new ResourceNotFoundException("Job offer not found with id: 9"));
+        when(states.pipelineProjects(3L, List.of(7L, 8L, 9L))).thenReturn(java.util.Map.of(
+            7L, Optional.empty(),
+            8L, Optional.of(40L)));
         ProjectDto created = new ProjectDto();
         created.setId(41L);
         when(imports.importOffer(3L, 7L)).thenReturn(created);

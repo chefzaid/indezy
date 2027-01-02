@@ -15,7 +15,10 @@ import java.time.Instant;
  * a row whose window ended is dropped every night.
  */
 @Entity
-@Table(name = "login_failures", indexes = @Index(name = "idx_login_failures_window_ends", columnList = "window_ends_at"))
+@Table(name = "login_failures", indexes = {
+    @Index(name = "idx_login_failures_window_ends", columnList = "window_ends_at"),
+    @Index(name = "idx_login_failures_key_window", columnList = "account_key, window_ends_at")
+})
 @Getter
 @Setter
 public class LoginFailure extends BaseEntity {

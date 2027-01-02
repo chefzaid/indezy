@@ -42,17 +42,23 @@ public class OfferBulkService {
 
     /** Adds each offer's mission to the pipeline, once: a mission already there, by any of its copies, is reported. */
     public OfferBulkImportDto importAll(Long freelanceId, OfferBulkImportRequest request) {
+        List<Long> uniqueIds = request.offerIds().stream().distinct().toList();
         List<OfferBulkImportDto.Imported> imported = new ArrayList<>();
         List<OfferBulkImportDto.Imported> already = new ArrayList<>();
         List<Long> missing = new ArrayList<>();
-        for (Long offerId : request.offerIds().stream().distinct().toList()) {
+        java.util.Map<Long, Optional<Long>> preloaded = states.pipelineProjects(freelanceId, uniqueIds);
+        for (Long offerId : uniqueIds) {
+            if (!preloaded.containsKey(offerId)) {
+                missing.add(offerId);
+                continue;
+            }
+            Optional<Long> project = preloaded.get(offerId);
+            if (project.isPresent()) {
+                already.add(new OfferBulkImportDto.Imported(offerId, project.get()));
+                continue;
+            }
             try {
-                Optional<Long> project = states.pipelineProject(freelanceId, offerId);
-                if (project.isPresent()) {
-                    already.add(new OfferBulkImportDto.Imported(offerId, project.get()));
-                } else {
-                    imported.add(new OfferBulkImportDto.Imported(offerId, imports.importOffer(freelanceId, offerId).getId()));
-                }
+                imported.add(new OfferBulkImportDto.Imported(offerId, imports.importOffer(freelanceId, offerId).getId()));
             } catch (ResourceNotFoundException gone) {
                 missing.add(offerId);
             }

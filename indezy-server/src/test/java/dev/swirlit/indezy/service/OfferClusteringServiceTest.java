@@ -272,8 +272,8 @@ class OfferClusteringServiceTest {
         when(offers.findById(1L)).thenReturn(Optional.of(o1));
         when(offers.findByClusterKey("ck-1")).thenReturn(List.of(o2)); // self missing -> added back
         when(clients.findByFreelanceId(1L)).thenReturn(List.of(mid));
-        when(scorecards.scorecard(9L)).thenReturn(
-            new CompanyScorecardService.Scorecard(4, 1, 2, 50, 12, 3, 15, 21, 2, 3, 30, 2));
+        when(scorecards.scorecardsForCompanies(eq(1L), any())).thenReturn(Map.of(9L,
+            new CompanyScorecardService.Scorecard(4, 1, 2, 50, 12, 3, 15, 21, 2, 3, 30, 2)));
 
         OfferClusterDtos.Detail detail = service.detail(1L, 1L);
         assertThat(detail.offerCount()).isEqualTo(2);
@@ -443,8 +443,8 @@ class OfferClusteringServiceTest {
         when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of(
             new OfferStateDto(1L, false, false, true, null, null, new OfferApplication(LocalDate.of(2026, 6, 1), null))));
         when(clients.findByFreelanceId(1L)).thenReturn(List.of(direct));
-        when(scorecards.scorecard(5L)).thenReturn(
-            new CompanyScorecardService.Scorecard(0, 0, 0, null, null, 0, null, null, 0, 0, null, 0));
+        when(scorecards.scorecardsForCompanies(eq(1L), any())).thenReturn(Map.of(5L,
+            new CompanyScorecardService.Scorecard(0, 0, 0, null, null, 0, null, null, 0, 0, null, 0)));
         OfferClusterDtos.Detail detail = service.detail(1L, 20L);
         assertThat(detail.alreadyInPipelineOfferId()).isEqualTo(1L);
         assertThat(detail.siblings().stream().allMatch(s -> s.scorecardMargin() == null)).isTrue();
@@ -645,8 +645,8 @@ class OfferClusteringServiceTest {
         other.setId(4L);
         other.setCompanyName("Unrelated");
         when(clients.findByFreelanceId(1L)).thenReturn(List.of(unnamed, other, dup1, dup2));
-        when(scorecards.scorecard(1L)).thenReturn(
-            new CompanyScorecardService.Scorecard(3, 1, 1, 33, 5, 1, 15, null, 0, 1, 10, 0));
+        when(scorecards.scorecardsForCompanies(eq(1L), any())).thenReturn(Map.of(1L,
+            new CompanyScorecardService.Scorecard(3, 1, 1, 33, 5, 1, 15, null, 0, 1, 10, 0)));
 
         Project midMatch = new Project();
         midMatch.setId(95L);

@@ -33,6 +33,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -283,14 +284,24 @@ public class NetworkMeetupService {
             .collect(Collectors.groupingBy(NetworkMeetupAttendee::getMeetupId));
         int reminded = 0;
         for (NetworkMeetup meetup : activeDue) {
-            List<Long> dueUsers = new java.util.ArrayList<>();
-            for (NetworkMeetupAttendee attendee : byMeetup.getOrDefault(meetup.getId(), List.of())) {
-                if (!Boolean.TRUE.equals(attendee.getReminded()) &&
-                        (attendee.getId() == null || attendees.claimReminder(attendee.getId()) == 1)) {
-                    attendee.setReminded(true);
-                    dueUsers.add(attendee.getUserId());
-                    reminded++;
+            List<NetworkMeetupAttendee> pending = byMeetup.getOrDefault(meetup.getId(), List.of()).stream()
+                .filter(attendee -> !Boolean.TRUE.equals(attendee.getReminded()))
+                .toList();
+            if (pending.isEmpty()) {
+                continue;
+            }
+            List<Long> persistedIds = pending.stream().map(NetworkMeetupAttendee::getId).filter(Objects::nonNull).toList();
+            if (!persistedIds.isEmpty()) {
+                int claimed = attendees.claimReminders(persistedIds);
+                if (claimed == 0) {
+                    continue;
                 }
+            }
+            List<Long> dueUsers = new java.util.ArrayList<>(pending.size());
+            for (NetworkMeetupAttendee attendee : pending) {
+                attendee.setReminded(true);
+                dueUsers.add(attendee.getUserId());
+                reminded++;
             }
             if (!dueUsers.isEmpty()) {
                 notices.meetups(dueUsers, NetworkNotificationType.MEETUP_REMINDER, meetup.getId());

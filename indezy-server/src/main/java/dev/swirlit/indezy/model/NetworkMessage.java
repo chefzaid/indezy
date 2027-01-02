@@ -23,6 +23,7 @@ import java.time.Instant;
     @Index(name = "idx_network_messages_sender_created", columnList = "sender_id, created_at"),
     @Index(name = "idx_network_messages_taken_project", columnList = "card_taken_project_id"),
     @Index(name = "idx_network_messages_reply_to", columnList = "reply_to_id"),
+    @Index(name = "idx_network_messages_conv_id", columnList = "conversation_id, id"),
     @Index(name = "idx_network_messages_conv_deleted_created", columnList = "conversation_id, deleted_at, created_at")})
 @Getter
 @Setter

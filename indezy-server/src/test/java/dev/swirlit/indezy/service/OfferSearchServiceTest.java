@@ -69,8 +69,9 @@ class OfferSearchServiceTest {
     void readsTheNotesNamingASearchsWordsOnlyWhenTheWordsAreItsOnlyFilter() {
         dev.swirlit.indezy.dto.OfferSearchRequest words = new dev.swirlit.indezy.dto.OfferSearchRequest();
         words.setQ("Léa java");
-        when(states.findNoted(7L, "%lea%")).thenReturn(java.util.List.<Object[]>of(new Object[] {4L, 40L}, new Object[] {5L, null}));
-        when(states.findNoted(7L, "%java%")).thenReturn(java.util.List.of());
+        when(states.findAllNoted(7L)).thenReturn(java.util.List.<Object[]>of(
+            new Object[] {4L, 40L, "parle a lea hier"},
+            new Object[] {5L, null, "lea rappelle"}));
 
         var notes = service.notesNaming(7L, words);
         org.assertj.core.api.Assertions.assertThat(notes.byTerm().get("lea").offers()).containsExactlyInAnyOrder(4L, 5L);
@@ -83,7 +84,7 @@ class OfferSearchServiceTest {
             .isEqualTo(dev.swirlit.indezy.repository.JobOfferSpecifications.NoteMatches.NONE);
         words.setRateMin(600);
         org.assertj.core.api.Assertions.assertThat(service.notesNaming(7L, words)).isNull();
-        org.mockito.Mockito.verify(states, org.mockito.Mockito.times(2)).findNoted(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.verify(states, org.mockito.Mockito.times(1)).findAllNoted(7L);
     }
 
     @Test

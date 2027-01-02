@@ -21,6 +21,8 @@ import java.time.LocalDate;
 @Table(name = "network_members", indexes = {
     @Index(name = "idx_network_members_active", columnList = "active"),
     @Index(name = "idx_network_members_active_private", columnList = "active, private_card"),
+    @Index(name = "idx_network_members_user_active", columnList = "user_id, active"),
+    @Index(name = "idx_network_members_handle_active", columnList = "handle, active"),
     @Index(name = "idx_network_members_banned_at", columnList = "banned_at"),
     @Index(name = "idx_network_members_suspended_until", columnList = "suspended_until"),
     @Index(name = "idx_network_members_pinned_post", columnList = "pinned_post_id")

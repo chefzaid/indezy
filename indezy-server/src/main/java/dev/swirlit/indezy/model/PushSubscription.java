@@ -9,7 +9,10 @@ import lombok.Setter;
 
 /** A browser of an account that accepted web push: where to send, and the keys to encrypt for it (RFC 8291). */
 @Entity
-@Table(name = "push_subscriptions", indexes = @Index(name = "idx_push_subscriptions_user", columnList = "user_id"))
+@Table(name = "push_subscriptions", indexes = {
+    @Index(name = "idx_push_subscriptions_user", columnList = "user_id"),
+    @Index(name = "idx_push_subscriptions_user_endpoint", columnList = "user_id, endpoint")
+})
 @Getter
 @Setter
 public class PushSubscription extends BaseEntity {

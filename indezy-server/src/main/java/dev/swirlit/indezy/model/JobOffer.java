@@ -48,7 +48,9 @@ import java.util.Objects;
         @Index(name = "idx_job_offers_expires_at", columnList = "expires_at"),
         @Index(name = "idx_job_offers_pricing_published", columnList = "pricing_kind, published_at"),
         @Index(name = "idx_job_offers_publisher_expires", columnList = "publisher_key, expires_at"),
-        @Index(name = "idx_job_offers_site_publisher_published", columnList = "site, publisher_key, published_at")
+        @Index(name = "idx_job_offers_site_publisher_published", columnList = "site, publisher_key, published_at"),
+        @Index(name = "idx_job_offers_published_expires", columnList = "published_at, expires_at"),
+        @Index(name = "idx_job_offers_site_opening", columnList = "site, opening_key")
     })
 @Getter
 @Setter

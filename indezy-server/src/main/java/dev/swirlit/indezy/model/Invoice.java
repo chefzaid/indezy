@@ -37,6 +37,7 @@ import java.util.List;
         @Index(name = "idx_invoices_freelance", columnList = "freelance_id"),
         @Index(name = "idx_invoices_freelance_created", columnList = "freelance_id, created_at"),
         @Index(name = "idx_invoices_freelance_status_due", columnList = "freelance_id, status, due_date"),
+        @Index(name = "idx_invoices_freelance_status_client", columnList = "freelance_id, status, client_id"),
         @Index(name = "idx_invoices_client", columnList = "client_id"),
         @Index(name = "idx_invoices_project", columnList = "project_id"),
         @Index(name = "idx_invoices_activity_report", columnList = "activity_report_id"),

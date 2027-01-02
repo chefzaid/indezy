@@ -14,7 +14,10 @@ import org.hibernate.type.SqlTypes;
  * drawn anew, PDFs checked for malware. It goes with its request.
  */
 @Entity
-@Table(name = "support_attachments", indexes = @Index(name = "idx_support_attachments_request", columnList = "request_id"))
+@Table(name = "support_attachments", indexes = {
+    @Index(name = "idx_support_attachments_request", columnList = "request_id"),
+    @Index(name = "idx_support_attachments_request_created", columnList = "request_id, created_at")
+})
 @Getter
 @Setter
 public class SupportAttachment extends BaseEntity {

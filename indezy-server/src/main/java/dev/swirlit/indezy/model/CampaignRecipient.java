@@ -17,6 +17,7 @@ import java.time.Instant;
 @Entity
 @Table(name = "campaign_recipients", indexes = {
     @Index(name = "idx_campaign_recipients_campaign", columnList = "campaign_id"),
+    @Index(name = "idx_campaign_recipients_campaign_id", columnList = "campaign_id, id"),
     @Index(name = "idx_campaign_recipients_contact", columnList = "contact_id"),
     @Index(name = "idx_campaign_recipients_freelance", columnList = "freelance_id"),
     @Index(name = "idx_campaign_recipients_freelance_campaign", columnList = "freelance_id, campaign_id"),

@@ -19,10 +19,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -110,6 +114,48 @@ public class OfferStateService {
     @Transactional(readOnly = true)
     public Optional<Long> pipelineProject(Long freelanceId, Long offerId) {
         return pipelineProject(groupStates(freelanceId, offerId));
+    }
+
+    /**
+     * Batched lookup of existing pipeline projects for a set of offers (including copy-group siblings):
+     * maps each found offer id to its imported project id (empty when not imported yet); missing offer ids are omitted.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, Optional<Long>> pipelineProjects(Long freelanceId, Collection<Long> offerIds) {
+        if (offerIds == null || offerIds.isEmpty()) {
+            return Map.of();
+        }
+        List<JobOffer> found = offers.findAllById(offerIds);
+        if (found.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> groups = found.stream().map(JobOffer::getCopyGroup).filter(Objects::nonNull).collect(Collectors.toSet());
+        List<JobOffer> siblings = groups.isEmpty() ? List.of() : offers.findByCopyGroupIn(groups);
+        Set<Long> allOfferIds = new HashSet<>();
+        found.forEach(offer -> allOfferIds.add(offer.getId()));
+        siblings.forEach(offer -> allOfferIds.add(offer.getId()));
+        Map<Long, Long> importedByOffer = new HashMap<>();
+        for (JobOfferState state : states.findByFreelanceIdAndOfferIdIn(freelanceId, allOfferIds)) {
+            if (state.getImportedProject() != null && state.getOffer() != null) {
+                importedByOffer.putIfAbsent(state.getOffer().getId(), state.getImportedProject().getId());
+            }
+        }
+        Map<Long, Long> importedByGroup = new HashMap<>();
+        for (JobOffer sibling : siblings) {
+            Long projectId = importedByOffer.get(sibling.getId());
+            if (projectId != null && sibling.getCopyGroup() != null) {
+                importedByGroup.putIfAbsent(sibling.getCopyGroup(), projectId);
+            }
+        }
+        Map<Long, Optional<Long>> result = new HashMap<>();
+        for (JobOffer offer : found) {
+            Long projectId = importedByOffer.get(offer.getId());
+            if (projectId == null && offer.getCopyGroup() != null) {
+                projectId = importedByGroup.get(offer.getCopyGroup());
+            }
+            result.put(offer.getId(), Optional.ofNullable(projectId));
+        }
+        return result;
     }
 
     static Optional<Long> pipelineProject(List<JobOfferState> group) {

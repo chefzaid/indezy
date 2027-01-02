@@ -85,10 +85,13 @@ public class NetworkIdeaService {
         int to = Math.min(from + PAGE_SIZE, found.size());
         Set<Long> mine = new HashSet<>(votes.ideasOf(userId));
         List<NetworkIdea> listed = found.subList(from, to);
-        // The authors' cards read together, not one idea at a time.
+        // The authors' cards and merge targets read together, not one idea at a time.
         Map<Long, NetworkDtos.MemberCard> authors = network.activeCards(listed.stream().map(NetworkIdea::getAuthorId).toList());
+        List<Long> mergedIds = listed.stream().map(NetworkIdea::getMergedIntoId).filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, NetworkIdea> mergedTargets = mergedIds.isEmpty() ? Map.of() : ideas.findAllById(mergedIds).stream()
+            .collect(java.util.stream.Collectors.toMap(NetworkIdea::getId, target -> target, (a, b) -> a));
         List<NetworkIdeaDtos.Idea> shown = listed.stream().map(idea -> view(idea, counts.getOrDefault(idea.getId(), 0L), mine.contains(idea.getId()),
-            userId, idea.getAuthorId() == null ? null : authors.get(idea.getAuthorId()))).toList();
+            userId, idea.getAuthorId() == null ? null : authors.get(idea.getAuthorId()), mergedTargets)).toList();
         return new NetworkIdeaDtos.Ideas(shown, Math.max(page, 0), to < found.size(), admin.isAdmin(userId));
     }
 
@@ -300,8 +303,19 @@ public class NetworkIdeaService {
     }
 
     private NetworkIdeaDtos.Idea view(NetworkIdea idea, long count, boolean voted, Long userId, NetworkDtos.MemberCard author) {
-        NetworkDtos.IdeaRef into = idea.getMergedIntoId() == null ? null : ideas.findById(idea.getMergedIntoId())
-            .map(found -> new NetworkDtos.IdeaRef(found.getId(), found.getTitle(), found.getStatus())).orElse(null);
+        return view(idea, count, voted, userId, author, null);
+    }
+
+    private NetworkIdeaDtos.Idea view(NetworkIdea idea, long count, boolean voted, Long userId, NetworkDtos.MemberCard author,
+                                      Map<Long, NetworkIdea> mergedTargets) {
+        NetworkDtos.IdeaRef into = null;
+        if (idea.getMergedIntoId() != null) {
+            NetworkIdea target = mergedTargets != null ? mergedTargets.get(idea.getMergedIntoId()) :
+                ideas.findById(idea.getMergedIntoId()).orElse(null);
+            if (target != null) {
+                into = new NetworkDtos.IdeaRef(target.getId(), target.getTitle(), target.getStatus());
+            }
+        }
         return new NetworkIdeaDtos.Idea(idea.getId(), idea.getTitle(), idea.getDescription(), idea.getStatus(), idea.getStatusNote(), count, voted,
             userId.equals(idea.getAuthorId()), author, idea.getCreatedAt(), idea.getStatusChangedAt(), into, idea.getVersion());
     }

@@ -27,7 +27,8 @@ import lombok.Setter;
         @Index(name = "idx_network_reviews_company", columnList = "company_key, status"),
         @Index(name = "idx_network_reviews_company_status_updated", columnList = "company_key, status, updated_at"),
         @Index(name = "idx_network_reviews_client", columnList = "client_id"),
-        @Index(name = "idx_network_reviews_status_updated", columnList = "status, updated_at")
+        @Index(name = "idx_network_reviews_status_updated", columnList = "status, updated_at"),
+        @Index(name = "idx_network_reviews_author_created", columnList = "author_id, created_at")
     },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_reviews_author_company_track",
         columnNames = {"author_id", "company_key", "track"}))
