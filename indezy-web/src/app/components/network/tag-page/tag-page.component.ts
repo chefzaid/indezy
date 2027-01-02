@@ -207,7 +207,7 @@ export class TagPageComponent implements OnInit {
     this.events = null;
     this.eventsSub = this.meetups.list('UPCOMING', tag).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
-        this.events = found.meetups.slice(0, 3);
+        this.events = (found?.meetups ?? []).slice(0, 3);
         this.changes.markForCheck();
       },
       error: () => undefined

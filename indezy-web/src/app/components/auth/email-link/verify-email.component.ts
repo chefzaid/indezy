@@ -45,7 +45,7 @@ import { emailLinkToken } from './email-link-token';
               <p class="state" role="status" data-verify-resent><mat-icon aria-hidden="true">mark_email_read</mat-icon>
                 <span>{{ 'auth.verification.resent' | translate }}</span></p>
             } @else {
-              <form (ngSubmit)="resend()" data-verify-resend-form>
+              <form (submit)="$event.preventDefault(); resend()" data-verify-resend-form>
                 <mat-form-field appearance="outline" class="full-width">
                   <mat-label>{{ 'auth.email' | translate }}</mat-label>
                   <input matInput type="email" [formControl]="resendEmail" maxlength="255" autocomplete="email" data-verify-resend-email>

@@ -490,11 +490,13 @@ test.describe('Pass 21 extended end-to-end flows', () => {
 
     await page.locator('[data-calendar-status-filter]').click();
     await page.getByRole('option', { name: /Planned/i }).click();
+    await expect(page.locator('mat-option')).toHaveCount(0);
     await expect(page.locator('.day-detail')).toContainText('Architecture Panel');
     await expect(page.locator('.day-detail')).not.toContainText('Intro Screening');
 
     await page.locator('[data-calendar-status-filter]').click();
     await page.getByRole('option', { name: /^All/i }).click();
+    await expect(page.locator('mat-option')).toHaveCount(0);
 
     await page.locator('[data-calendar-ics-menu]').click();
     await page.locator('[data-calendar-copy-feed]').click();

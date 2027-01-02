@@ -265,7 +265,7 @@ class ContactServiceTest {
 
         contactService.delete(1L);
 
-        verify(sequences).stopForContact(1L, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
+        verify(sequences).stopForContacts(List.of(1L), dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
         verify(contactRepository).deleteById(1L);
     }
 

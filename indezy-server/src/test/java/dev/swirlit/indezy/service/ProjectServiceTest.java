@@ -557,10 +557,10 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         assertThat(user.getSkillDetails().get("JavaScript").getYears()).isEqualTo(4);
         assertThat(cvOk.getSkills()).contains("JavaScript").doesNotContain("\"JS\"");
         assertThat(searchOk.getFilters()).contains("JavaScript");
-        verify(expRepo).saveAll(List.of(exp));
+        verify(expRepo).saveAllAndFlush(List.of(exp));
         verify(userRepo).saveAndFlush(user);
-        verify(cvRepo).saveAll(List.of(cvOk));
-        verify(searchRepo).saveAll(List.of(searchOk));
+        verify(cvRepo).saveAllAndFlush(List.of(cvOk));
+        verify(searchRepo).saveAllAndFlush(List.of(searchOk));
 
         // Moving skill detail when target key does not exist yet
         user.setSkills(new ArrayList<>(List.of("K8s")));
