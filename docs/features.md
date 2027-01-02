@@ -1413,7 +1413,7 @@ The **Booking link** card under the calendar lets recruiters book a call on a pu
 digits>`, without an account.
 
 - Settings: on or off, a title, a call's length (15 to 60 minutes), a gap around calls (0 to 30 minutes), the minimum notice (up
-  to 48 hours), how far ahead (7 to 60 days) and one range of hours per weekday, Paris time. **New link** replaces the
+  to 48 hours), how far ahead (7 to 60 days) and up to four split ranges of hours per weekday, Paris time. **New link** replaces the
   address and the old one stops working.
 - Free times leave out French public holidays and anything that would overlap with the gap, a booked call or a planned
   interview step (taken as one hour). The page shows them in the visitor's time zone and asks a name, an email, and
@@ -1616,13 +1616,13 @@ with the distance.
 - **Hide every offer from …**, or a name typed in **Profile → Offer feed**, blocks a publisher whatever its spelling, up
   to 200 per workspace. Above the results, a publisher of which the workspace hid five offers or more in 30 days (its
   spellings together), never kept nor applied to, is offered to block (**Hide all its offers**, three at most,
-  `GET /api/offers/blocked-publishers/suggestions`); **Not now** leaves it, not offered again on that device.
+  `GET /api/offers/blocked-publishers/suggestions`); **Not now** leaves it, persisted on the account (`offer_suggestion_dismissals`) so it is not offered again across devices.
 - Below it, a sector word that five or more of the offers hidden in 30 days mention, a quarter of them at least, and no
   offer kept or applied to, is offered to leave out (two at most, one per sector, `GET /api/offers/hidden-words/suggestions`).
   Only a fixed list of sector words is read (banque, bancaire, assurance, defense, energie, pharma, telecom,
   aeronautique, casino, crypto, immobilier…), so a suggestion never names a skill or a client. **Leave them out** adds the
   word to **Leave out offers mentioning** for this search (saving the search keeps it); a word the search leaves out
-  already is not offered, and **Not now** is remembered on that device.
+  already is not offered, and **Not now** is remembered on the account (`offer_suggestion_dismissals`).
 - **Market** opens a snapshot of what the filters find: offer count, median and middle half of the rates, share
   reaching the profile's target with a rate histogram, work modes, top skills and publishers and daily publications
   over 30 days, refreshed once a minute at most, ending with [trends](#market-trends).

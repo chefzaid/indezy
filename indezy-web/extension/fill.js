@@ -93,7 +93,7 @@ export function fillFields(values, cv) {
   const NON_PERSONAL_URL = /\b(twitter|x|facebook|instagram|tiktok|youtube|company|entreprise|employer|employeur|client|agency|agence|school|ecole|recruiter|recruteur|job|offer|offre|photo|avatar|image|logo|video|calendar|calendly|booking|meeting|cv|resume|curriculum|gitlab|dribbble|behance|stackoverflow|mastodon|bluesky|threads|webhook|callback|api)\b/;
   const NON_CV_FILE = /\b(cover.?letter|lettre|motivation|portfolio|rib|iban|kbis|identity|identite|passport|passeport|id.?card|cni|photo|avatar|logo|invoice|facture|receipt|justificatif|attestation|urssaf|rc.?pro|insurance|assurance|contract|contrat|nda|diplom[ae]|certificat[e]?|transcript|releve|picture|image|screenshot|capture|banner|banniere|payslip|paie|bulletin|sirene|statuts|signature|tampon|stamp|letterhead|cgv|terms|reference|recommendation|recommandation|visa|permit|permis|sejour)\b/;
   const isDisabled = field => Boolean(field.disabled || (typeof field.matches === 'function' && field.matches(':disabled')));
-  const splitCamel = value => value ? value.replace(/([a-z\d])([A-Z])/g, '$1 $2') : '';
+  const splitCamel = value => value ? value.replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').replace(/([a-z\d])([A-Z])/g, '$1 $2') : '';
   const describe = field => {
     const labels = [...(field.labels ?? [])].map(label => label.textContent).join(' ');
     const root = typeof field.getRootNode === 'function' ? field.getRootNode() : null;
@@ -168,7 +168,7 @@ export function fillFields(values, cv) {
         transfer.items.add(new File([bytes], cv.name, { type: cv.type }));
         cvField.files = transfer.files;
         cvField.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-        cvField.dispatchEvent(new Event('change', { bubbles: true }));
+        cvField.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
         filled++;
       } catch {
         // Malformed CV payload or restricted DataTransfer must not block filling the rest of the form.
@@ -258,10 +258,10 @@ export function fillFields(values, cv) {
           (THIRD_PARTY_CONTACT.test(text) || NON_PERSONAL_CONTACT.test(text) || (kind === 'phone' && NON_PERSONAL_PHONE.test(text)))) {
         kind = undefined;
       }
-      if ((kind === 'linkedin' || kind === 'github') && !auto && NON_PERSONAL_SOCIAL.test(text)) {
+      if ((kind === 'linkedin' || kind === 'github') && (!auto || auto === 'website') && NON_PERSONAL_SOCIAL.test(text)) {
         kind = undefined;
       }
-      if (kind === 'website' && !auto && NON_PERSONAL_URL.test(text)) {
+      if (kind === 'website' && (!auto || auto === 'website') && NON_PERSONAL_URL.test(text)) {
         kind = undefined;
       }
     }
@@ -292,7 +292,7 @@ export function fillFields(values, cv) {
       field.value = value;
     }
     field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-    field.dispatchEvent(new Event('change', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
     filled++;
   }
   return filled;

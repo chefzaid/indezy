@@ -156,6 +156,9 @@ test('handles parameterized MIME types, empty stems, trailing dots, and escaped 
   assert.equal(parseContentDispositionFilename('attachment; note="see filename=evil.pdf"; filename=real.pdf'), 'real.pdf');
   assert.equal(parseContentDispositionFilename('attachment; filename = "CV.pdf"'), 'CV.pdf');
   assert.equal(parseContentDispositionFilename("attachment; filename* = UTF-8''Mon%20CV.docx"), 'Mon CV.docx');
+  assert.equal(parseContentDispositionFilename('attachment; filename="  ...cv.pdf"'), 'cv.pdf');
+  assert.equal(parseContentDispositionFilename('attachment; filename="  ...  "'), null);
+  assert.equal(parseContentDispositionFilename("attachment; filename=\"resume.pdf\"; filename*=UTF-8''%2F"), 'resume.pdf');
   assert.equal(resolveCvMimeType('application/octet-stream', 'CV.pdf.'), 'application/pdf');
   assert.equal(resolveCvMimeType('application/octet-stream', 'CV.docx..'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 

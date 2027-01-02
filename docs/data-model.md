@@ -145,7 +145,7 @@ their own natural or surrogate keys instead.
 | `NetworkCommentLike` | `network_comment_likes` | member and comment (by id) | by hand, or with its comment, its post or either account |
 | `NetworkPageView` | `network_page_views` | viewer and member (by id), once a day per pair | nightly, 90 days after it; with either account |
 | `NetworkPostImpression` | `network_post_impressions` | post and viewer (by id), one row per pair with how many times | with its post, or the viewer's account |
-| `NetworkCommunity` | `network_communities` | shared by its members, created by a member (by id) | by its creator or an administrator (its posts stay, out of it); kept when its creator's account goes |
+| `NetworkCommunity` | `network_communities` | shared by its members, created by a member (nullable `creator_id`) | by its creator or an administrator (its posts stay, out of it); kept when its creator's account goes (`creator_id` cleared to `NULL` and earliest active member auto-promoted if no moderator remains) |
 | `NetworkCommunityMember` | `network_community_members` | community and member (by id), a moderator or not, removed or not | on leaving, with its community, or with its account |
 | `NetworkPollVote` | `network_poll_votes` | member and post (by id) | with its post or either account; a change rewrites it |
 | `NetworkPostDismissal` | `network_post_dismissals` | member and post (by id), once each | with its post or the member's account |
@@ -246,7 +246,8 @@ Deletion rules:
 - An account deleted after its 30 days on hold takes its network rows with it: its card, posts with everything under
   them, comments, reactions, follows both ways, requests, mutes and blocks both ways, notifications it got or caused,
   reports it made or drew, drafts, held posts and files; surviving group conversations transfer `created_by` ownership
-  to the earliest remaining member, and `network_messages.card_taken_project_id` references to purged projects are
+  to the earliest remaining member, surviving communities clear `creator_id` to `NULL` and auto-promote the earliest
+  active non-removed, non-pending member to moderator when no moderator remains, and `network_messages.card_taken_project_id` references to purged projects are
   cleared. The conversations and the messages it sent, with their files, stay for the other side, from a former member.
 - Files never attached to a post, a message or a held post are dropped every night a day after upload.
 - `network_members.pinned_post_id` names the member's own post pinned on their page, cleared when that post is deleted;

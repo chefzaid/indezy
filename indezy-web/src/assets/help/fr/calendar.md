@@ -32,7 +32,7 @@ La carte **Lien de réservation**, sous le calendrier, donne aux recruteurs une 
 3. Donnez un **Titre de la page**.
 4. Choisissez la **Durée d'un appel** (15 à 60 minutes) et la **Marge autour de chaque appel** (0 à 30 minutes).
 5. Réglez le **Délai minimum** (jusqu'à 48 heures) et **Réservable jusqu'à** (7 à 60 jours à l'avance).
-6. Sous **Heures ouvertes**, indiquez une plage horaire pour chaque jour où vous acceptez des appels.
+6. Sous **Heures ouvertes**, indiquez une ou plusieurs plages horaires (jusqu'à 4 plages par jour) pour chaque jour où vous acceptez des appels.
 7. Enregistrez, puis cliquez sur **Copier le lien** et collez-le dans vos e-mails ou votre signature. Lorsque votre profil public est activé, un bouton **Réserver un appel** y pointe directement.
 
 Les heures sont celles de Paris et les jours fériés français sont exclus. Le visiteur voit les créneaux dans son propre fuseau horaire.

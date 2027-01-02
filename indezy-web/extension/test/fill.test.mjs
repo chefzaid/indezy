@@ -1303,3 +1303,73 @@ test('skips billing/shipping autocomplete across all field kinds and guards metr
     globalThis.File = OriginalFile;
   }
 });
+
+test('splits uppercase-acronym camelCase, guards autocomplete="url" third-party links, and dispatches composed change events', () => {
+  const dispatched = [];
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    type: attrs.type ?? 'text',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: ev => {
+      dispatched.push({ name: attrs.name ?? attrs.id, type: ev.type, bubbles: ev.bubbles, composed: ev.composed });
+      return true;
+    }
+  });
+  const hrContactEmail = makeField({ type: 'email', name: 'HRContactEmail' });
+  const tjmExpected = makeField({ type: 'number', name: 'TJMExpected' });
+  const cvFile = makeField({ type: 'file', name: 'CVFile' });
+  const companyLinkedin = makeField({ type: 'url', autocomplete: 'url', name: 'company_linkedin' });
+  const companyWebsite = makeField({ type: 'url', autocomplete: 'url', name: 'company_website' });
+  const myWebsite = makeField({ type: 'url', autocomplete: 'url', name: 'personal_website' });
+
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [cvFile];
+      if (selector === 'input') return [hrContactEmail, tjmExpected, companyLinkedin, companyWebsite, myWebsite];
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(
+      valuesOf({
+        email: 'lea@example.test', targetDailyRate: 720,
+        linkedin: 'https://linkedin.com/in/lea', website: 'https://lea.dev'
+      }),
+      { name: 'cv.pdf', type: 'application/pdf', base64: btoa('%PDF') }
+    );
+    assert.equal(filled, 3);
+    assert.equal(hrContactEmail.value, '');
+    assert.equal(tjmExpected.value, '720');
+    assert.equal(cvFile.files.length, 1);
+    assert.equal(companyLinkedin.value, '');
+    assert.equal(companyWebsite.value, '');
+    assert.equal(myWebsite.value, 'https://lea.dev');
+    const cvChange = dispatched.find(e => e.name === 'CVFile' && e.type === 'change');
+    const textChange = dispatched.find(e => e.name === 'TJMExpected' && e.type === 'change');
+    assert.equal(cvChange?.composed, true);
+    assert.equal(textChange?.composed, true);
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
+  }
+});

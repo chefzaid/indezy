@@ -349,6 +349,29 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
   assert.equal(colonCountFr.ceoApprovalPercent, 74);
   assert.equal(colonCountFr.reviewCount, 450);
 
+  const starHistogramGlyph = parseGlassdoorSnapshot({
+    title: 'Capgemini : Présentation',
+    text: '5 ★ (42%)\n4 ★ (31%)\n1,200 reviews',
+    url: 'https://www.glassdoor.fr/Overview/Capgemini.htm'
+  });
+  assert.equal(starHistogramGlyph, null);
+
+  const starHistogramUnparen = parseGlassdoorSnapshot({
+    title: 'Capgemini : Présentation',
+    text: '5 stars 42%\n4 stars 31%\n3.8 out of 5\n1,200 reviews',
+    url: 'https://www.glassdoor.fr/Overview/Capgemini.htm'
+  });
+  assert.equal(starHistogramUnparen.companyName, 'Capgemini');
+  assert.equal(starHistogramUnparen.overallRating, 3.8);
+
+  const avisColonPrefix = parseGlassdoorSnapshot({
+    title: 'Avis : Capgemini | Glassdoor',
+    text: 'Note globale 4,0 · 300 avis',
+    url: 'https://www.glassdoor.fr/Avis/Capgemini.htm'
+  });
+  assert.equal(avisColonPrefix.companyName, 'Capgemini');
+  assert.equal(avisColonPrefix.overallRating, 4);
+
   const merged = mergeGlassdoorSnapshots(
     { source: 'GLASSDOOR', companyName: null, overallRating: 4.1, recommendPercent: null, ceoApprovalPercent: null, reviewCount: null, sourceUrl: 'https://www.glassdoor.com/Overview/Acme.htm' },
     { source: 'GLASSDOOR', companyName: 'Acme', overallRating: 3.9, recommendPercent: 81, ceoApprovalPercent: 88, reviewCount: 540, sourceUrl: 'https://www.glassdoor.com/Overview/Acme.htm' }

@@ -41,6 +41,7 @@ async function listProfiles(address, secret, preserveSelection = false, clearOnU
     }
     if (resetKept || cvProfile.value !== 'kept') {
       cvProfile.value = '';
+      cvChanged = false;
     }
   };
   if (!secret) {

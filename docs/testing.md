@@ -62,8 +62,8 @@ A few suites enforce a rule for all new code:
 
 - `WorkspaceIsolationIntegrationTest`: one account never reads or changes another's records. Add a case for a new
   workspace-owned resource.
-- `SensitiveToStringTest`: no class of the `dto` and `model` packages — nor records in `admin`, `ai`, `config`, `controller`, `mail`, `pdf`, `push`, `realtime`, `scraping`, `security`, and `service` — prints a password, token, two-factor secret or
-  code, backup code, API key, Web Push key (`p256dh`/`auth`), or `*Email`/`*Phone`/`*Iban`/`*Bic`/`*Siret`/`*Siren`/`*VatNumber`/`*RecipientName`/`*ConsultantName`/`*AuthorName`/`*FreelancerName` contact/financial field (see
+- `SensitiveToStringTest`: no class of the `dto` and `model` packages — nor records / Lombok `@Value` classes in `admin`, `ai`, `config`, `controller`, `mail`, `media`, `pdf`, `push`, `realtime`, `scraping`, `security`, `service`, `simulator`, and `util` — prints a password, token, two-factor secret or
+  code, backup code, API key, Web Push key (`p256dh`/`auth`), or `*Email`/`*Phone`/`*Iban`/`*Bic`/`*Siret`/`*Siren`/`*VatNumber`/`*RecipientName`/`*ConsultantName`/`*AuthorName`/`*FreelancerName`/`*ContactName(s)`/`*ClientName`/`*PostalCode` contact/financial field (see
   [Development](./development.md#adding-backend-features)).
 - `OpenApiDocumentationIntegrationTest`: every operation has a summary, its success status and its error answers, and
   every example under `src/main/resources/openapi/examples/` fits its schema.

@@ -75,7 +75,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
-    traefik.ingress.kubernetes.io/router.middlewares: apps-indezy-inflight-limit@kubernetescrd,apps-indezy-rate-limit@kubernetescrd,apps-indezy-sso@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: apps-indezy-inflight-limit@kubernetescrd,apps-indezy-rate-limit@kubernetescrd,apps-indezy-upload-limit@kubernetescrd,apps-indezy-sso@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:

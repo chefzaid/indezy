@@ -32,7 +32,7 @@ The **Booking link** card, below the calendar, gives recruiters a public page to
 3. Give a **Title of the page**.
 4. Choose the **Call length** (15 to 60 minutes) and the **Gap around each call** (0 to 30 minutes).
 5. Set the **Minimum notice** (up to 48 hours) and **Booked up to** (7 to 60 days ahead).
-6. Under **Hours you open**, give one range of hours for each day you take calls.
+6. Under **Hours you open**, give one or more ranges of hours (up to 4 split ranges per day) for each day you take calls.
 7. Save, then click **Copy the link** and paste it in your emails or signature. When your public profile is enabled, it also displays a **Book a call** button linking directly to this page.
 
 Hours are in Paris time and French public holidays are left out. Visitors see the times in their own time zone.

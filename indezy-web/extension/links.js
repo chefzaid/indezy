@@ -174,17 +174,23 @@ export function parseContentDispositionFilename(disposition) {
       decoded = null;
     }
   }
-  const candidate = decoded || (plain && !plain.startsWith('=?') ? plain : null);
-  if (!candidate) {
-    return null;
+  const sanitize = value => {
+    if (!value) {
+      return null;
+    }
+    return value
+      .replace(/[\x00-\x1f\x7f]/g, '')
+      .split(/[\\/]/)
+      .pop()
+      .trim()
+      .replace(/^\.+/, '')
+      .trim() || null;
+  };
+  const decodedSanitized = sanitize(decoded);
+  if (decodedSanitized) {
+    return decodedSanitized;
   }
-  const sanitized = candidate
-    .replace(/[\x00-\x1f\x7f]/g, '')
-    .split(/[\\/]/)
-    .pop()
-    .replace(/^\.+/, '')
-    .trim();
-  return sanitized || null;
+  return plain && !plain.startsWith('=?') ? sanitize(plain) : null;
 }
 
 /**

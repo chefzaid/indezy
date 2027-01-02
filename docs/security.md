@@ -437,7 +437,7 @@ Spring MVC logs each request and response body at `DEBUG` through its `toString`
 - the `User` and `Freelance` entities, which hold the password hash and the two-factor secret, generate no `toString`
 - JSON serialization is unchanged: the excluded fields are still read from requests and returned in responses
 
-`SensitiveToStringTest` scans the `dto` and `model` packages — plus all records in `admin`, `ai`, `config`, `controller`, `mail`, `pdf`, `push`, `realtime`, `scraping`, `security`, and `service` — and fails when a class holding a field named like a password (or its hash), a secret, a token, a two-factor code (a bare `code` included), a backup code, an API key, or a Web Push key (`p256dh`/`auth`) prints it, when such a class, or a class nested in one, prints the email or a name, or when a class holding an email, phone, IBAN, BIC, SIRET, SIREN, VAT number, recipient name, consultant name, author name, or freelancer name (`*Email`, `*Phone`, `*Iban`, `*Bic`, `*Siret`, `*Siren`, `*VatNumber`, `*RecipientName`, `*ConsultantName`, `*AuthorName`, `*FreelancerName`) prints a name, email, phone, IBAN, BIC, SIRET, SIREN, VAT number, or address. `UserManagementIntegrationTest` verifies and disables two-factor authentication over HTTP with these bodies logged at `DEBUG`, and checks that the log of each request shows `TwoFactorCodeRequest()` without the code.
+`SensitiveToStringTest` scans the `dto` and `model` packages — plus all records (and Lombok `@Value` classes) in `admin`, `ai`, `config`, `controller`, `mail`, `media`, `pdf`, `push`, `realtime`, `scraping`, `security`, `service`, `simulator`, and `util` — and fails when a class holding a field named like a password (or its hash), a secret, a token, a two-factor code (a bare `code` included), a backup code, an API key, or a Web Push key (`p256dh`/`auth`) prints it, when such a class, or a class nested in one, prints the email or a name, or when a class holding an email, phone, IBAN, BIC, SIRET, SIREN, VAT number, recipient name, consultant name, author name, freelancer name, contact name, client name, or postal code (`*Email`, `*Phone`, `*Iban`, `*Bic`, `*Siret`, `*Siren`, `*VatNumber`, `*RecipientName`, `*ConsultantName`, `*AuthorName`, `*FreelancerName`, `*ContactName(s)`, `*ClientName`, `*PostalCode`) prints a name, email, phone, IBAN, BIC, SIRET, SIREN, VAT number, or address. `UserManagementIntegrationTest` verifies and disables two-factor authentication over HTTP with these bodies logged at `DEBUG`, and checks that the log of each request shows `TwoFactorCodeRequest()` without the code.
 
 ## External APIs
 
@@ -544,8 +544,7 @@ spring:
       max-request-size: 51MB
 ```
 
-The 50 MB file limit covers opportunity files, compliance documents, the network's files and imports; avatars keep
-their own 512 KB limit in `UserService`. The 51 MB request limit leaves room for multipart encoding, under the
+The 50 MB multipart ceiling covers opportunity files, compliance documents, and network files; tighter per-surface limits apply to workspace JSON imports and LinkedIn archive imports (20 MB), expense receipts, kept CVs, and AI CV imports (10 MB), support attachments and billing templates/fonts/letterheads/quote-terms PDFs (5 MB), billing logos (2 MB), and avatars (512 KB in `UserService`). The 51 MB request limit leaves room for multipart encoding, under the
 ingress's 52 MiB body limit (`indezy-upload-limit`) and the platform's ClamAV, which takes 52 MiB. Both standard and
 devcontainer profiles enforce it.
 
@@ -678,10 +677,11 @@ API mocked, `/api/auth/sso` included, and service workers blocked so the mocks a
 
 The service worker keeps the latest answers of the main read endpoints in the browser's cache storage for seven days
 (`ngsw-config.json`, data group `workspace-reads`), so the app reads them offline. It keeps no download (PDF, export,
-file, compliance document), no live external-HTTP, capability, share-link, or operational-queue endpoint (`!/api/invoices/exchange-rate`,
+file, compliance document), no banking/billing PII (`/api/users/billing`), no live external-HTTP, capability, share-link, cross-member network, or operational-queue endpoint (`!/api/invoices/exchange-rate`,
 `!/api/invoices/template-preview`, `!/api/invoices/invoiceable-reports`, `!/api/interview-steps/*/ics`, `!/api/contacts/*/personal-data`,
 `!/api/clients/*/health`, `!/api/clients/*/external-benchmarks`, `!/api/clients/*/scorecard/members`, `!/api/contacts/emails/**`,
-`!/api/contacts/*/emails/**`, `!/api/network/reviews/nudges`, `/api/users/capabilities`, `/api/projects/*/portal-links`,
+`!/api/contacts/*/emails/**`, `/api/network/reviews/**`, `/api/network/esn-scorecards`, `/api/bookings`, `/api/testimonials`,
+`/api/compliance-documents`, `/api/users/capabilities`, `/api/projects/*/portal-links`,
 `/api/compliance-packs`, `/api/expenses/forwarded`, `/api/network/companies*`,
 or `/api/users/cv-profiles/{closest,results}`), no session, API token or account export, nothing of the admin console or of the public
 pages, and no write. Signing out deletes that data group's caches (`clearOfflineData`) and clears user-scoped
@@ -695,9 +695,11 @@ them, like the pages it shows.
 
 A webhook makes the server post to an address the user typed, so it is guarded against server-side request forgery:
 
-- the address must be `https://`, without credentials or fragment; its host is resolved when the webhook is written
+- the address must be `https://` on the standard HTTPS port (443), without credentials or fragment; its host is resolved when the webhook is written
   and again before every attempt, and refused when any of its addresses is loopback, private (RFC 1918), link-local
-  (cloud metadata included), carrier-grade NAT (`100.64.0.0/10`), unique-local IPv6, multicast, unspecified or `0.0.0.0/8`;
+  (cloud metadata included), carrier-grade NAT (`100.64.0.0/10`), IETF/TEST-NET/benchmarking/reserved (`192.0.0.0/24`,
+  `192.0.2.0/24`, `198.18.0.0/15`, `198.51.100.0/24`, `203.0.113.0/24`, `240.0.0.0/4`), unique-local IPv6, multicast,
+  unspecified or `0.0.0.0/8`;
 - redirects are not followed, the connection times out after 5 seconds and the answer after 10; its body is not read;
 - tests lift the address check with `indezy.webhooks.allow-private-addresses=true` to reach a local receiver, never
   in production.

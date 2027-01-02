@@ -75,8 +75,8 @@ export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
   }
   const cleanText = String(text || '').replace(/\u00a0/g, ' ');
   const cleanTitle = String(title || '').trim();
-  const prefixMatch = cleanTitle.match(/^(?:Working at|Overview of|(?:(?:Employee\s+)?Reviews|Salaries|Interviews|Benefits|Jobs)\s+(?:for|at|of)|Travailler chez|Pr[ée]sentation\s+(?:de\s+|d['’])|(?:Avis\s+(?:des\s+(?:employ[ée]s|salari[ée]s)|d['’]employ[ée]s|de\s+salari[ée]s)|Salaires|Avantages|Entretiens|Questions\s+d['’]entretien|Offres\s+d['’]emploi)\s+(?:chez\s+|sur\s+(?:l['’]entreprise\s+|la\s+soci[ée]t[ée]\s+)?|de\s+(?:l['’]entreprise\s+|la\s+soci[ée]t[ée]\s+)?|d['’])|Avis(?:\s+(?:sur(?:\s+(?:l['’]entreprise|la\s+soci[ée]t[ée]))?\s+|chez\s+|de(?:\s+(?:l['’]entreprise|la\s+soci[ée]t[ée]))?\s+|d['’])|\s+))\s*([^|–—:]+)/i);
-  const suffixMatch = cleanTitle.match(/^([^|–—:]+?)(?:\s*:\s*(?:\d[\d\s,.]*[km]?\+?\s+|(?:employee|company|job)\s+)?(?:salaires|avis|avantages|entretiens|reviews|salaries|overview|interviews|benefits|jobs)|\s*(?:[-–—]\s*)?(?:Avis|Reviews|Overview|Salaries|Pr[ée]sentation|Salaires|Entretiens|Interviews|Benefits|Avantages|Jobs))\b/i);
+  const prefixMatch = cleanTitle.match(/^(?:Working at|Overview of|(?:(?:Employee\s+)?Reviews|Salaries|Interviews|Benefits|Jobs)\s+(?:for|at|of)|Travailler chez|Pr[ée]sentation\s+(?:de\s+|d['’])|(?:Avis\s+(?:des\s+(?:employ[ée]s|salari[ée]s)|d['’]employ[ée]s|de\s+salari[ée]s)|Salaires|Avantages|Entretiens|Questions\s+d['’]entretien|Offres\s+d['’]emploi)\s+(?:chez\s+|sur\s+(?:l['’]entreprise\s+|la\s+soci[ée]t[ée]\s+)?|de\s+(?:l['’]entreprise\s+|la\s+soci[ée]t[ée]\s+)?|d['’])|Avis(?:\s+(?:sur(?:\s+(?:l['’]entreprise|la\s+soci[ée]t[ée]))?\s+|chez\s+|de(?:\s+(?:l['’]entreprise|la\s+soci[ée]t[ée]))?\s+|d['’])|\s*:\s*|\s+))\s*([^|–—:]+)/i);
+  const suffixMatch = cleanTitle.match(/^([^|–—:]+?)(?:\s*:\s*(?:\d[\d\s,.]*[km]?\+?\s+|(?:employee|company|job)\s+)?(?:salaires|avis|avantages|entretiens|pr[ée]sentation|reviews|salaries|overview|interviews|benefits|jobs)|\s*(?:[-–—]\s*)?(?:Avis|Reviews|Overview|Salaries|Pr[ée]sentation|Salaires|Entretiens|Interviews|Benefits|Avantages|Jobs))\b/i);
   const fallbackMatch = cleanTitle.match(/^([^|–—:]+?)(?:\s*:\s*[^|]+)?\s*\|\s*Glassdoor\b/i);
   const rawCompany = (prefixMatch?.[1] ?? suffixMatch?.[1] ?? fallbackMatch?.[1] ?? '').trim();
   const companyName = rawCompany.replace(/\s+[-–—]\s+.*$/, '').replace(/[\s\-–—:]+$/, '').trim() || null;
@@ -85,7 +85,7 @@ export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
     ?? cleanText.match(/\b([1-5](?:[.,]\d{1,2})?)\s*(?:\/\s*5|(?:[ée]toiles?\s+)?sur\s+5|(?:stars?\s+)?out\s+of\s+5)\b/i)
     ?? cleanText.match(/(?<!\b(?:filter|sort|your|my|by|star)\s)\bRating\b(?:\s*\([^)]{1,30}\))?[^\d\r\n]{0,20}([1-5](?:[.,]\d{1,2})?)\b/i)
     ?? cleanText.match(/\b([1-5][.,]\d{1,2})\s*(?:(?:[ée]toiles?|stars?)\b|[★⭐])/i)
-    ?? cleanText.match(/\b([1-5])\s*(?:[★⭐]|(?:[ée]toiles?|stars?)\b(?!\s*\(\s*\d+\s*%\s*\)))/i);
+    ?? cleanText.match(/\b([1-5])\s*(?:[★⭐]|(?:[ée]toiles?|stars?)\b)(?!\s*(?:\(\s*)?\d+\s*%)/i);
   const overallRating = parseRating(overallMatch?.[1]);
 
   const recommendMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:(?:des\s+(?:employ[ée]s|salari[ée]s)\s+)?recommand(?:e|ent|erai(?:t|ent))|(?:de\s+)?recommandation\b|(?:of\s+employees\s+)?(?:would\s+)?recommend(?:\s+to\s+a\s+friend)?)/i)

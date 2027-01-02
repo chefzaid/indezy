@@ -74,7 +74,6 @@
         "/api/expenses",
         "/api/expenses/recurring",
         "/api/trainings",
-        "/api/bookings",
         "/api/calendar/unavailability",
         "/api/finance/cashflow",
         "/api/simulators/scenarios",
@@ -85,14 +84,8 @@
         "/api/users/educations",
         "/api/users/notifications",
         "/api/skills/aliases",
-        "/api/testimonials",
-        "/api/compliance-documents",
-        "/api/network/reviews/**",
-        "!/api/network/reviews/nudges",
-        "/api/network/esn-scorecards",
         "/api/users/profile",
-        "/api/users/preferences",
-        "/api/users/billing"
+        "/api/users/preferences"
       ],
       "cacheConfig": {
         "strategy": "freshness",
