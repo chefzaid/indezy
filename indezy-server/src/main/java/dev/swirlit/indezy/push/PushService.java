@@ -232,8 +232,15 @@ public class PushService {
     /** Turns events on or off, those not named left as they were. */
     @org.springframework.transaction.annotation.Transactional
     public Map<PushEvent, Boolean> setEvents(Long userId, Map<PushEvent, Boolean> changes) {
+        return setEvents(userId, changes, null);
+    }
+
+    /** Turns events on or off, enforcing an optional optimistic-lock version on the account row. */
+    @org.springframework.transaction.annotation.Transactional
+    public Map<PushEvent, Boolean> setEvents(Long userId, Map<PushEvent, Boolean> changes, Long version) {
         User user = users.findById(userId)
             .orElseThrow(() -> new dev.swirlit.indezy.exception.ResourceNotFoundException("User not found"));
+        dev.swirlit.indezy.service.OptimisticLocks.check(User.class, userId, version, user.getVersion());
         java.util.Set<PushEvent> off = eventsOff(user);
         changes.forEach((event, on) -> {
             if (event != null && on != null) {

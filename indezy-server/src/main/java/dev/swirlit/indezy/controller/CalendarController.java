@@ -48,8 +48,9 @@ public class CalendarController {
 
     @Operation(summary = "Rotate the private .ics feed token; the previous URL stops working")
     @PostMapping("/feed-token/renew")
-    public Map<String, String> renewFeedToken() {
+    public Map<String, String> renewFeedToken(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) Long version) {
         Long freelanceId = accessGuard.requireWorkspace(null);
-        return Map.of("token", calendar.renewFeedToken(freelanceId));
+        return Map.of("token", calendar.renewFeedToken(freelanceId, version));
     }
 }

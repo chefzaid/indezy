@@ -87,13 +87,15 @@ public class AiAutopilotController {
 
     @Operation(summary = "Give the member a new inbox watcher address; the previous one receives nothing from then on")
     @PostMapping("/inbox-watcher/address")
-    public InboxWatcherService.Watcher renewInboxAddress() {
-        return inboxWatcher.renew(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null));
+    public InboxWatcherService.Watcher renewInboxAddress(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) Long version) {
+        return inboxWatcher.renew(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), version);
     }
 
     @Operation(summary = "Pause/disable the inbox watcher by clearing its private address")
     @DeleteMapping("/inbox-watcher/address")
-    public InboxWatcherService.Watcher disableInboxAddress() {
-        return inboxWatcher.disable(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null));
+    public InboxWatcherService.Watcher disableInboxAddress(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) Long version) {
+        return inboxWatcher.disable(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), version);
     }
 }

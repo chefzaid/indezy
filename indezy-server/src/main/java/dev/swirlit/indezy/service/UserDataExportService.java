@@ -348,6 +348,7 @@ public class UserDataExportService {
             List<Map<String, Object>> items = notifRepo
                 .findByRecipientIdOrderByCreatedAtDescIdDesc(userId, Pageable.unpaged()).stream()
                 .map(n -> orderedMap("id", n.getId(), "type", n.getType(), "postId", n.getPostId(),
+                    "communityId", n.getCommunityId(), "meetupId", n.getMeetupId(), "ideaId", n.getIdeaId(),
                     "read", n.isRead(), "createdAt", n.getCreatedAt()))
                 .toList();
             export.put("networkNotifications", items);

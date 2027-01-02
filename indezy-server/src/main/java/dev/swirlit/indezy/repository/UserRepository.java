@@ -114,7 +114,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByMessageEmailToken(String token);
 
     /** Unlinks any public profile CV reference pointing to a CV profile that is being deleted. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update User u set u.publicCvProfileId = null where u.publicCvProfileId = :profileId")
     int unlinkPublicCvProfile(@Param("profileId") Long profileId);
 

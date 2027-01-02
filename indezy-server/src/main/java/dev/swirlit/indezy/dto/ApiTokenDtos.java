@@ -19,9 +19,14 @@ public final class ApiTokenDtos {
 
     /** A token as listed; no scopes means it reads the whole workspace. */
     public record Token(Long id, String name, String tokenStart, LocalDateTime createdAt, LocalDateTime lastUsedAt,
-                        LocalDateTime expiresAt, List<ApiTokenScope> scopes) {
+                        LocalDateTime expiresAt, List<ApiTokenScope> scopes, Long version) {
         public Token {
             scopes = scopes == null ? List.of() : List.copyOf(scopes);
+        }
+
+        public Token(Long id, String name, String tokenStart, LocalDateTime createdAt, LocalDateTime lastUsedAt,
+                     LocalDateTime expiresAt, List<ApiTokenScope> scopes) {
+            this(id, name, tokenStart, createdAt, lastUsedAt, expiresAt, scopes, null);
         }
 
         @Override

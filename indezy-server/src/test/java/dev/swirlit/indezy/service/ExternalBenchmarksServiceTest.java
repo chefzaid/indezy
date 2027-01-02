@@ -48,6 +48,7 @@ class ExternalBenchmarksServiceTest {
         client.setSiren("330703844");
         when(clients.findById(20L)).thenReturn(Optional.of(client));
         when(snapshots.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(snapshots.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test
@@ -87,14 +88,14 @@ class ExternalBenchmarksServiceTest {
     @Test
     void validatesSnapshotUrlSavesDeletesAndExports() {
         ExternalBenchmarksDtos.SnapshotRequest badUrl = new ExternalBenchmarksDtos.SnapshotRequest(
-            "GLASSDOOR", new BigDecimal("3.8"), null, null, null, null, null, null, null, "javascript:alert(1)", null);
+            "GLASSDOOR", new BigDecimal("3.8"), null, null, null, null, null, null, null, "javascript:alert(1)", null, null);
         assertThatThrownBy(() -> service.saveSnapshot(10L, 20L, badUrl)).isInstanceOf(InvalidStateException.class);
 
         when(directory.profileBySiren("330703844")).thenReturn(Optional.empty());
         when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR")).thenReturn(Optional.empty());
         ExternalBenchmarksDtos.SnapshotRequest ok = new ExternalBenchmarksDtos.SnapshotRequest(
             null, new BigDecimal("4.2"), new BigDecimal("4.0"), new BigDecimal("3.9"), new BigDecimal("3.7"),
-            new BigDecimal("4.1"), 78, 82, 320, "https://www.glassdoor.fr/Avis/Acme", "Captured manually");
+            new BigDecimal("4.1"), 78, 82, 320, "https://www.glassdoor.fr/Avis/Acme", "Captured manually", null);
         service.saveSnapshot(10L, 20L, ok);
         verify(snapshots).saveAndFlush(any(ExternalCompanySnapshot.class));
 
@@ -151,7 +152,7 @@ class ExternalBenchmarksServiceTest {
 
         when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 20L, "WTTJ")).thenReturn(Optional.empty());
         service.saveSnapshot(10L, 20L, new ExternalBenchmarksDtos.SnapshotRequest(
-            "wttj", new BigDecimal("4.0"), null, null, null, null, null, null, null, "http://example.com", "  "));
+            "wttj", new BigDecimal("4.0"), null, null, null, null, null, null, null, "http://example.com", "  ", null));
         service.deleteSnapshot(10L, 20L, "wttj");
         verify(snapshots).deleteByFreelanceIdAndClientIdAndSource(10L, 20L, "WTTJ");
 
@@ -166,9 +167,9 @@ class ExternalBenchmarksServiceTest {
         when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR")).thenReturn(Optional.empty());
         when(directory.profileBySiren("330703844")).thenReturn(Optional.empty());
         service.saveSnapshot(10L, 20L, new ExternalBenchmarksDtos.SnapshotRequest(
-            "   ", null, null, null, null, null, null, null, null, null, null));
+            "   ", null, null, null, null, null, null, null, null, null, null, null));
         service.saveSnapshot(10L, 20L, new ExternalBenchmarksDtos.SnapshotRequest(
-            "   ", null, null, null, null, null, null, null, null, "   ", null));
+            "   ", null, null, null, null, null, null, null, null, "   ", null, null));
         service.deleteSnapshot(10L, 20L, "   ");
         verify(snapshots).deleteByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR");
 

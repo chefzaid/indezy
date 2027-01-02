@@ -108,6 +108,9 @@ public class ExternalBenchmarksService {
             ExternalCompanySnapshot entity = snapshots
                 .findByFreelanceIdAndClientIdAndSource(freelanceId, clientId, source)
                 .orElseGet(ExternalCompanySnapshot::new);
+            if (entity.getId() != null) {
+                OptimisticLocks.check(ExternalCompanySnapshot.class, entity.getId(), req.version(), entity.getVersion());
+            }
             entity.setFreelanceId(freelanceId);
             entity.setClientId(clientId);
             entity.setSource(source);
@@ -230,6 +233,6 @@ public class ExternalBenchmarksService {
         return new ExternalBenchmarksDtos.Snapshot(
             s.getId(), s.getClientId(), companyName, s.getSource(), s.getOverallRating(), s.getCultureRating(),
             s.getWorkLifeRating(), s.getManagementRating(), s.getCompensationRating(), s.getRecommendPercent(),
-            s.getCeoApprovalPercent(), s.getReviewCount(), s.getSourceUrl(), s.getCapturedAt(), s.getNotes());
+            s.getCeoApprovalPercent(), s.getReviewCount(), s.getSourceUrl(), s.getCapturedAt(), s.getNotes(), s.getVersion());
     }
 }

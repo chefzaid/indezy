@@ -135,10 +135,17 @@ public class InboxWatcherService {
     /** A new address for the member, the previous one then receiving nothing. */
     @Transactional
     public Watcher renew(Long userId, Long freelanceId) {
+        return renew(userId, freelanceId, null);
+    }
+
+    /** A new address for the member, enforcing an optional optimistic-lock version on the account row. */
+    @Transactional
+    public Watcher renew(Long userId, Long freelanceId, Long version) {
         if (!properties.replies()) {
             return watcher(userId, freelanceId);
         }
         User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        OptimisticLocks.check(User.class, userId, version, user.getVersion());
         byte[] bytes = new byte[TOKEN_BYTES];
         RANDOM.nextBytes(bytes);
         user.setInboxToken(HexFormat.of().formatHex(bytes));
@@ -149,7 +156,14 @@ public class InboxWatcherService {
     /** Pauses/disables the inbox watcher by clearing its private address until re-enabled. */
     @Transactional
     public Watcher disable(Long userId, Long freelanceId) {
+        return disable(userId, freelanceId, null);
+    }
+
+    /** Pauses/disables the inbox watcher, enforcing an optional optimistic-lock version on the account row. */
+    @Transactional
+    public Watcher disable(Long userId, Long freelanceId, Long version) {
         User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        OptimisticLocks.check(User.class, userId, version, user.getVersion());
         user.setInboxToken(null);
         users.saveAndFlush(user);
         return watcher(userId, freelanceId);

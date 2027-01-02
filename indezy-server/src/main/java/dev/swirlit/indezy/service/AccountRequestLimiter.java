@@ -31,8 +31,7 @@ public class AccountRequestLimiter {
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
 
     /** {@code indezy.auth.requests-per-hour}: {@value #MAX_REQUESTS} by default; the tests, all from one address, raise it. */
-    @Autowired
-    public AccountRequestLimiter(@Value("${indezy.auth.requests-per-hour:" + MAX_REQUESTS + "}") int maxRequests) {
+    public AccountRequestLimiter(int maxRequests) {
         this(Clock.systemUTC(), maxRequests);
     }
 
@@ -44,7 +43,8 @@ public class AccountRequestLimiter {
         this(clock, MAX_REQUESTS);
     }
 
-    AccountRequestLimiter(Clock clock, int maxRequests) {
+    @Autowired
+    AccountRequestLimiter(Clock clock, @Value("${indezy.auth.requests-per-hour:" + MAX_REQUESTS + "}") int maxRequests) {
         this.clock = clock;
         this.maxRequests = maxRequests;
     }

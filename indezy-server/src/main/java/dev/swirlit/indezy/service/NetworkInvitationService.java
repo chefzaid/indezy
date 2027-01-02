@@ -88,6 +88,11 @@ public class NetworkInvitationService {
      */
     public NetworkInvitationDtos.ContactStanding invite(Long userId, Long contactId) {
         record Invitation(Long id, String token, String email, String firstName, String inviter, DocumentLanguage language) {
+
+            @Override
+            public String toString() {
+                return "Invitation[id=" + id + "]";
+            }
         }
         Invitation invitation = transactions.write(() -> {
             network.requireMember(userId);
@@ -160,6 +165,11 @@ public class NetworkInvitationService {
     /** Re-sends an unjoined invitation, enforcing an optional optimistic-lock version. */
     public NetworkInvitationDtos.SentInvitation resend(Long userId, Long invitationId, Long version) {
         record Resend(Long id, String token, String email, String firstName, String inviter, DocumentLanguage language, LocalDateTime previousResentAt) {
+
+            @Override
+            public String toString() {
+                return "Resend[id=" + id + "]";
+            }
         }
         Resend prepared = transactions.write(() -> {
             network.requireMember(userId);

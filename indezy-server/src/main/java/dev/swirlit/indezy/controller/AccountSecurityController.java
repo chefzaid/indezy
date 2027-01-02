@@ -102,7 +102,8 @@ public class AccountSecurityController {
     @Operation(summary = "Revoke an API token")
     @DeleteMapping("/api-tokens/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void revokeApiToken(@PathVariable Long id) {
-        apiTokens.revoke(SecurityUtils.getCurrentUserId(), id);
+    public void revokeApiToken(@PathVariable Long id,
+                               @org.springframework.web.bind.annotation.RequestParam(required = false) Long version) {
+        apiTokens.revoke(SecurityUtils.getCurrentUserId(), id, version);
     }
 }

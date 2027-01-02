@@ -93,6 +93,11 @@ public class ResendMailer {
      * gives it, its subject, and its text (the plain part, else the HTML part without its tags).
      */
     public record Received(String from, String subject, String text) {
+
+        @Override
+        public String toString() {
+            return "Received[…]";
+        }
     }
 
     /** Reads the received email {@code emailId} ({@code GET /emails/receiving/{id}}). */

@@ -156,6 +156,13 @@ public class AiController {
         return postings.read(SecurityUtils.getCurrentUserId(), request.text());
     }
 
+    private dev.swirlit.indezy.media.MalwareScanner malwareScanner;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setMalwareScanner(dev.swirlit.indezy.media.MalwareScanner malwareScanner) {
+        this.malwareScanner = malwareScanner;
+    }
+
     @Operation(summary = "Read a CV (PDF or docx) into the profile's fields, to pick from; nothing is kept")
     @PostMapping(value = "/profile-import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ProfileImportAiService.Reading profileImport(@RequestParam("file") MultipartFile file) throws IOException {
@@ -163,7 +170,9 @@ public class AiController {
         if (file == null || file.isEmpty() || file.getSize() > ProfileImportAiService.FILE_MAX_BYTES) {
             throw new IllegalArgumentException("A CV of 10 MB at most");
         }
-        return profileImports.read(SecurityUtils.getCurrentUserId(), file.getOriginalFilename(), file.getBytes());
+        byte[] bytes = file.getBytes();
+        scanUpload(bytes);
+        return profileImports.read(SecurityUtils.getCurrentUserId(), file.getOriginalFilename(), bytes);
     }
 
     @Operation(summary = "The text of a job posting saved as a PDF, to check before reading it", description = "No AI: 5 MB and 10 pages at most")
@@ -173,7 +182,17 @@ public class AiController {
         if (file == null || file.isEmpty() || file.getSize() > PostingAiService.PDF_MAX_BYTES) {
             throw new IllegalArgumentException("A PDF of 5 MB at most");
         }
-        return PostingAiService.pdfText(file.getBytes());
+        byte[] bytes = file.getBytes();
+        scanUpload(bytes);
+        return PostingAiService.pdfText(bytes);
+    }
+
+    private void scanUpload(byte[] bytes) {
+        if (malwareScanner != null) {
+            malwareScanner.scan(bytes).ifPresent(sig -> {
+                throw new IllegalArgumentException(dev.swirlit.indezy.media.MalwareScanner.refusal(sig));
+            });
+        }
     }
 
     @Operation(summary = "Weigh an opportunity against the profile: fit, pros and cons, soft criteria, questions, rate")

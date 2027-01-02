@@ -10,6 +10,7 @@ import dev.swirlit.indezy.model.enums.NetworkRestrictionKind;
 import dev.swirlit.indezy.model.enums.NetworkReviewKind;
 import dev.swirlit.indezy.repository.CompanyWatchRepository;
 import dev.swirlit.indezy.repository.NetworkCommunityMemberRepository;
+import dev.swirlit.indezy.repository.NetworkCommunityRepository;
 import dev.swirlit.indezy.repository.NetworkConversationMemberRepository;
 import dev.swirlit.indezy.repository.NetworkConversationRepository;
 import dev.swirlit.indezy.repository.NetworkFileRepository;
@@ -79,6 +80,12 @@ public class NetworkDataExport {
     private NetworkPageViewRepository pageViews;
     private NetworkConversationMemberRepository conversationMembers;
     private NetworkConversationRepository conversations;
+    private NetworkCommunityRepository communityRepo;
+
+    @Autowired(required = false)
+    void setCommunityRepo(NetworkCommunityRepository communityRepo) {
+        this.communityRepo = communityRepo;
+    }
 
     @Autowired(required = false)
     void setPageViews(NetworkPageViewRepository pageViews) {
@@ -171,6 +178,9 @@ public class NetworkDataExport {
     public record ConversationMembership(Long conversationId, String groupTitle, boolean muted, boolean archived, LocalDateTime lastReadAt) {
     }
 
+    public record CreatedCommunity(Long id, String slug, String name, boolean privateCommunity, LocalDateTime createdAt) {
+    }
+
     /** All of it, in one block of the export. */
     public record Export(List<Event> eventsOrganized, List<Answer> eventsAnswered, List<MeetupComment> meetupComments,
                          List<Invitation> invitationsSent, List<Restriction> blocksAndMutes, List<Report> reportsMade,
@@ -178,7 +188,8 @@ public class NetworkDataExport {
                          List<PollVote> pollVotes, List<MissionTaken> missionsTaken, List<Reaction> messageReactions,
                          List<Long> postsSetAside, List<Held> heldForModeration, List<Version> earlierPostVersions, List<File> files,
                          List<Long> reviewHelpfulVotes, List<WatchedCompany> watchedCompanies, List<AuthoredIdea> ideasAuthored,
-                         List<PageVisit> pagesViewed, List<ConversationMembership> conversationMemberships) {
+                         List<PageVisit> pagesViewed, List<ConversationMembership> conversationMemberships,
+                         List<CreatedCommunity> communitiesCreated) {
 
         public Export {
             eventsOrganized = List.copyOf(eventsOrganized);
@@ -202,6 +213,7 @@ public class NetworkDataExport {
             ideasAuthored = ideasAuthored == null ? List.of() : List.copyOf(ideasAuthored);
             pagesViewed = pagesViewed == null ? List.of() : List.copyOf(pagesViewed);
             conversationMemberships = conversationMemberships == null ? List.of() : List.copyOf(conversationMemberships);
+            communitiesCreated = communitiesCreated == null ? List.of() : List.copyOf(communitiesCreated);
         }
     }
 
@@ -270,6 +282,8 @@ public class NetworkDataExport {
                 .map(idea -> new AuthoredIdea(idea.getId(), idea.getTitle(), idea.getDescription(),
                     idea.getStatus() == null ? null : idea.getStatus().name(), idea.getCreatedAt())).toList(),
             viewed.stream().map(v -> new PageVisit(handles.get(v.getMemberId()), v.getViewedAt(), Boolean.TRUE.equals(v.getPrivateVisit()))).toList(),
-            memberships);
+            memberships,
+            communityRepo == null ? List.of() : communityRepo.findByCreatorIdOrderByCreatedAtAsc(userId).stream()
+                .map(c -> new CreatedCommunity(c.getId(), c.getSlug(), c.getName(), c.isPrivate(), c.getCreatedAt())).toList());
     }
 }

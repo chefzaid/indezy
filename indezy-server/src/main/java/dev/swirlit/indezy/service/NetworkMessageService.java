@@ -155,10 +155,17 @@ public class NetworkMessageService {
     /** Deletes the reader's own message for both sides within 15 minutes of sending it; "Message deleted" stays. */
     @Transactional
     public NetworkMessageDtos.Message delete(Long userId, Long messageId) {
+        return delete(userId, messageId, null);
+    }
+
+    /** Deletes the reader's own message for both sides within 15 minutes, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public NetworkMessageDtos.Message delete(Long userId, Long messageId, Long version) {
         if (networkLimits != null) {
             networkLimits.notSuspended(userId);
         }
         NetworkMessage message = ownInWindow(userId, messageId, "deleted");
+        OptimisticLocks.check(NetworkMessage.class, messageId, version, message.getVersion());
         message.setText("");
         message.setCard(null);
         message.setPreview(null);
@@ -190,7 +197,7 @@ public class NetworkMessageService {
             given.setMessageId(messageId);
             given.setUserId(userId);
             given.setReaction(reaction);
-            reactions.save(given);
+            reactions.saveAndFlush(given);
         }
         changed(message);
         return views(List.of(message), userId).getFirst();

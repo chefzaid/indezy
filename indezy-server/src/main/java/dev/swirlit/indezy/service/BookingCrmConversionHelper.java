@@ -100,7 +100,7 @@ final class BookingCrmConversionHelper {
         if (existingContact.isPresent() && (contact.getPhone() == null || contact.getPhone().isBlank()) &&
             booking.getPhone() != null && !booking.getPhone().isBlank()) {
             contact.setPhone(booking.getPhone().strip());
-            deps.contacts().save(contact);
+            deps.contacts().saveAndFlush(contact);
         }
         boolean contactWasLinked = booking.getContactId() != null;
         booking.setContactId(contact.getId());

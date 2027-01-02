@@ -155,7 +155,12 @@ public class RecurringExpenseService {
 
     @Transactional
     public ForwardingAddress forwardingAddress(Long userId, boolean rotate) {
-        return forwardedHelper().forwardingAddress(userId, rotate);
+        return forwardingAddress(userId, rotate, null);
+    }
+
+    @Transactional
+    public ForwardingAddress forwardingAddress(Long userId, boolean rotate, Long version) {
+        return forwardedHelper().forwardingAddress(userId, rotate, version);
     }
 
     /** Ingests an email forwarded to {@code expenses+<token>@<replyDomain>} into a PENDING_REVIEW draft. */

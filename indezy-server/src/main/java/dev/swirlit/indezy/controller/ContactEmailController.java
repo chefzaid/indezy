@@ -156,6 +156,11 @@ public class ContactEmailController {
         public ScheduleRequest {
             emails = emails == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(emails));
         }
+
+        @Override
+        public String toString() {
+            return "ScheduleRequest[count=" + (emails == null ? 0 : emails.size()) + ", days=" + days + ", dailyMax=" + dailyMax + "]";
+        }
     }
 
     @Operation(summary = "Send emails to contacts later, spread over working days",
@@ -177,6 +182,11 @@ public class ContactEmailController {
 
         public ReminderRequest {
             emails = emails == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(emails));
+        }
+
+        @Override
+        public String toString() {
+            return "ReminderRequest[campaignId=" + campaignId + ", count=" + (emails == null ? 0 : emails.size()) + "]";
         }
     }
 
@@ -229,9 +239,9 @@ public class ContactEmailController {
     @Operation(summary = "Resend's webhook for an answer to an email sent from Indezy",
         description = "Signed by Resend (Svix headers); an answer to a reply address marks the email answered and is forwarded to the member")
     @PostMapping(value = "/public/emails/inbound", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Void> inbound(@RequestHeader(value = "svix-id", required = false) String id,
-            @RequestHeader(value = "svix-timestamp", required = false) String timestamp,
-            @RequestHeader(value = "svix-signature", required = false) String signature,
+    public ResponseEntity<Void> inbound(@RequestHeader(value = "svix-id", required = false) @jakarta.validation.constraints.Size(max = 200) String id,
+            @RequestHeader(value = "svix-timestamp", required = false) @jakarta.validation.constraints.Size(max = 200) String timestamp,
+            @RequestHeader(value = "svix-signature", required = false) @jakarta.validation.constraints.Size(max = 1024) String signature,
             @RequestBody String body) throws InterruptedException {
         if (body != null && body.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_INBOUND_WEBHOOK_BYTES) {
             return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build();

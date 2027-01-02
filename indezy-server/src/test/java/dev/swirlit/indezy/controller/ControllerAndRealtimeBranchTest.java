@@ -283,7 +283,7 @@ class ControllerAndRealtimeBranchTest {
             recCtrl.listRecurring();
             recCtrl.updateRecurring(1L, null);
             recCtrl.deleteRecurring(1L);
-            recCtrl.rotateForwardingAddress();
+            recCtrl.rotateForwardingAddress(null);
             recCtrl.dismissForwarded(2L, null);
             verify(recSvc).dismissForwarded(7L, 2L, null);
 
@@ -556,8 +556,8 @@ class ControllerAndRealtimeBranchTest {
             var msgCtrl = new NetworkMessageController(convSvc, null, grpSvc);
             assertThatThrownBy(() -> msgCtrl.accept(5L, null))
                 .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
-            msgCtrl.removeMember(5L, "bob");
-            verify(grpSvc).removeMember(99L, 5L, "bob");
+            msgCtrl.removeMember(5L, "bob", null);
+            verify(grpSvc).removeMember(99L, 5L, "bob", null);
 
             // OfferController.publisherByQuery
             var pubSvc = mock(dev.swirlit.indezy.service.OfferPublisherInsightService.class);

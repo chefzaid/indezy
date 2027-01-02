@@ -256,7 +256,7 @@ class NetworkMessageServiceTest {
         // React: create, update, remove, reject on deleted
         when(reactions.findByMessageIdAndUserId(20L, 1L)).thenReturn(Optional.empty());
         service.react(1L, 20L, NetworkReaction.LIKE);
-        verify(reactions).save(any(NetworkMessageReaction.class));
+        verify(reactions).saveAndFlush(any(NetworkMessageReaction.class));
         NetworkMessageReaction existing = new NetworkMessageReaction();
         when(reactions.findByMessageIdAndUserId(20L, 1L)).thenReturn(Optional.of(existing));
         service.react(1L, 20L, null);

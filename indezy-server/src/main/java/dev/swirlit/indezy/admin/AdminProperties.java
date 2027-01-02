@@ -21,4 +21,9 @@ public record AdminProperties(@DefaultValue List<String> emails) {
     public boolean isAdmin(String email) {
         return email != null && emails.contains(email.strip().toLowerCase(Locale.ROOT));
     }
+
+    @Override
+    public String toString() {
+        return "AdminProperties[count=" + emails.size() + "]";
+    }
 }

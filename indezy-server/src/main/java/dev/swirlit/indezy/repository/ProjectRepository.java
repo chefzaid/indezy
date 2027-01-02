@@ -52,14 +52,14 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     List<Project> findByCompany(@Param("companyId") Long companyId);
 
     /** Archives a workspace's pipeline opportunities (contact, interviews, offer) last updated at or before {@code idleSince}. */
-    @Modifying(clearAutomatically = true)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Project p set p.archivedAt = :now where p.freelance.id = :freelanceId and p.archivedAt is null " +
         "and p.status in (dev.swirlit.indezy.model.enums.ProjectStatus.CONTACT, dev.swirlit.indezy.model.enums.ProjectStatus.INTERVIEW, " +
         "dev.swirlit.indezy.model.enums.ProjectStatus.OFFER) and p.updatedAt <= :idleSince")
     int archiveIdle(@Param("freelanceId") Long freelanceId, @Param("idleSince") LocalDateTime idleSince, @Param("now") LocalDateTime now);
 
     /** Says who refused the refused opportunities that do not, when they were refused for one of {@code reasons}. */
-    @Modifying(clearAutomatically = true)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Project p set p.refusedBy = :refusedBy where p.status = dev.swirlit.indezy.model.enums.ProjectStatus.LOST " +
         "and p.refusedBy is null and p.lostReason in :reasons")
     int setRefusedByWhereUnsaid(@Param("refusedBy") RefusedBy refusedBy, @Param("reasons") Collection<LostReason> reasons);
@@ -119,12 +119,12 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
                                                @Param("to") LocalDateTime to);
 
     /** Detaches every opportunity from a source before the source is deleted. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE Project p SET p.source = NULL WHERE p.source.id = :sourceId")
     int clearSource(@Param("sourceId") Long sourceId);
 
     /** Detaches every opportunity from several sources before they are deleted in bulk. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE Project p SET p.source = NULL WHERE p.source.id IN :sourceIds")
     int clearSources(@Param("sourceIds") Collection<Long> sourceIds);
 
@@ -134,7 +134,7 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     int reassignSource(@Param("sourceId") Long sourceId, @Param("targetId") Long targetId);
 
     /** Detaches every opportunity from a season before the season is deleted. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE Project p SET p.season = NULL WHERE p.season.id = :seasonId")
     int clearSeason(@Param("seasonId") Long seasonId);
 
@@ -147,6 +147,9 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Project p SET p.secondaryActivityValidator = NULL WHERE p.secondaryActivityValidator.id IN :contactIds")
     int clearSecondaryActivityValidator(@Param("contactIds") Collection<Long> contactIds);
+
+    /** Projects where the given contact is assigned as primary or secondary CRA activity validator. */
+    List<Project> findByActivityValidatorIdOrSecondaryActivityValidatorId(Long validatorId, Long secondaryValidatorId);
 
     /** Owner workspace of the project, used by access checks without loading the entity graph. */
     @Query("SELECT p.freelance.id FROM Project p WHERE p.id = :id")

@@ -293,22 +293,18 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (delete && (lower.equals("/contacts/emails/scheduled") ||
                 lower.startsWith("/contacts/emails/scheduled/campaign/"))) ||
             (post && lower.startsWith("/offers/") && lower.endsWith("/application")) ||
-            (get && (lower.equals("/offers/publishers") || lower.startsWith("/offers/publishers/") ||
-                (lower.startsWith("/offers/") && lower.endsWith("/cluster")) ||
-                lower.equals("/offers/searches/alerts") || lower.equals("/offers/searches/suggestions") ||
-                lower.equals("/offers/blocked-publishers/suggestions") ||
-                lower.equals("/offers/hidden-words/suggestions") ||
-                lower.equals("/contacts/emails/cv-profiles") ||
-                lower.equals("/contacts/emails/availability-recipients") ||
-                lower.equals("/users/cv-profiles/results") ||
-                lower.equals("/network/suggestions") ||
-                lower.equals("/network/reviews/nudges") ||
-                lower.equals("/invoices/payment-delays") ||
-                lower.equals("/invoices/ceilings") ||
-                lower.equals("/invoices/contributions") ||
-                lower.startsWith("/invoices/des/") ||
-                lower.equals("/invoices/tax-calendar") ||
-                lower.startsWith("/expenses/summary/"))) ||
+            (get && isHeavyApiGet(lower)) ||
+            (post && ((lower.startsWith("/network/posts/") && lower.endsWith("/pipeline")) ||
+                (lower.startsWith("/network/messages/") && lower.endsWith("/pipeline")) ||
+                lower.equals("/crm/capture-commit") ||
+                lower.equals("/network/companies/add-to-crm"))) ||
+            (put && ((lower.startsWith("/projects/kanban/") && lower.endsWith("/reorder")) ||
+                lower.equals("/users/cv-profiles/order") ||
+                (lower.startsWith("/network/communities/") && lower.contains("/moderators/")))) ||
+            (patch && lower.startsWith("/interview-steps/by-project/") && lower.endsWith("/reorder")) ||
+            (delete && (lower.startsWith("/network/communities/") ||
+                lower.startsWith("/network/events/") ||
+                (lower.startsWith("/projects/") && lower.contains("/portal-links/")))) ||
             (post && lower.startsWith("/pipeline-templates/") && lower.contains("/apply/")) ||
             (post && lower.startsWith("/projects/") && lower.endsWith("/contract-analysis/apply")) ||
             (put && lower.startsWith("/network/ideas/") && lower.endsWith("/status")) ||
@@ -324,7 +320,35 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (patch && lower.equals("/projects/bulk")) ||
             ((lower.startsWith("/compliance-documents/") || lower.startsWith("/expenses/receipts/") ||
                 lower.startsWith("/projects/attachments/")) && lower.endsWith("/content")) ||
-            lower.equals("/finance/cashflow") ||
+            isHeavyApiCompute(lower, post);
+    }
+
+    private static boolean isHeavyApiGet(String lower) {
+        return lower.equals("/offers/publishers") || lower.startsWith("/offers/publishers/") ||
+            (lower.startsWith("/offers/") && lower.endsWith("/cluster")) ||
+            lower.equals("/offers/searches/alerts") || lower.equals("/offers/searches/suggestions") ||
+            lower.equals("/offers/blocked-publishers/suggestions") ||
+            lower.equals("/offers/hidden-words/suggestions") ||
+            lower.equals("/contacts/emails/cv-profiles") ||
+            lower.equals("/contacts/emails/availability-recipients") ||
+            lower.equals("/users/cv-profiles/results") ||
+            lower.equals("/users/cv-profiles/closest") ||
+            lower.startsWith("/users/cv-profiles/closest-to-project/") ||
+            lower.equals("/users/storage") ||
+            lower.equals("/simulators/prefill") ||
+            (lower.startsWith("/network/posts/") && lower.endsWith("/stats")) ||
+            lower.equals("/network/suggestions") ||
+            lower.equals("/network/reviews/nudges") ||
+            lower.equals("/invoices/payment-delays") ||
+            lower.equals("/invoices/ceilings") ||
+            lower.equals("/invoices/contributions") ||
+            lower.startsWith("/invoices/des/") ||
+            lower.equals("/invoices/tax-calendar") ||
+            lower.startsWith("/expenses/summary/");
+    }
+
+    private static boolean isHeavyApiCompute(String lower, boolean post) {
+        return lower.equals("/finance/cashflow") ||
             lower.equals("/finance/cashflow/simulate") ||
             lower.equals("/network/benchmark") ||
             lower.equals("/analytics/skill-roi") ||

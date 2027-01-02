@@ -79,10 +79,18 @@ public class ApiTokenService {
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void revoke(Long userId, Long tokenId) {
+        revoke(userId, tokenId, null);
+    }
+
+    /** Revokes an active API token, enforcing an optional optimistic-lock version. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void revoke(Long userId, Long tokenId, Long version) {
         String name = transactions.write(() -> {
             ApiToken token = tokens.findByIdAndUserIdAndRevokedAtIsNull(tokenId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("API token not found"));
+            OptimisticLocks.check(ApiToken.class, tokenId, version, token.getVersion());
             token.setRevokedAt(LocalDateTime.now(clock));
+            tokens.saveAndFlush(token);
             return token.getName();
         });
         events.record(userId, AccountEventType.API_TOKEN_REVOKED, name);
@@ -116,6 +124,6 @@ public class ApiTokenService {
 
     private static ApiTokenDtos.Token toDto(ApiToken token) {
         return new ApiTokenDtos.Token(token.getId(), token.getName(), token.getTokenStart(), token.getCreatedAt(),
-            token.getLastUsedAt(), token.getExpiresAt(), token.getScopes().stream().sorted().toList());
+            token.getLastUsedAt(), token.getExpiresAt(), token.getScopes().stream().sorted().toList(), token.getVersion());
     }
 }

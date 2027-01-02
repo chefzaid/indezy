@@ -81,7 +81,7 @@ public class NetworkPageViewService {
             });
         view.setViewedAt(now);
         view.setPrivateVisit(viewer.viewsPrivately());
-        views.save(view);
+        views.saveAndFlush(view);
     }
 
     /** Who viewed the reader's page in the last 90 days (first page). */

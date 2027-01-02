@@ -121,7 +121,7 @@ public class NetworkPipelineService {
         take.setUserId(userId);
         take.setProjectId(created.getId());
         take.setNamed(named);
-        takes.save(take);
+        takes.saveAndFlush(take);
         log.info("Member {} took mission {} into project {}", userId, postId, created.getId());
         return created;
     }

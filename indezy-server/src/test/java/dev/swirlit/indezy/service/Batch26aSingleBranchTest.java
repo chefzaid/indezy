@@ -89,13 +89,13 @@ class Batch26aSingleBranchTest {
 
         PushService push = mock(PushService.class);
         PushController pushController = new PushController(push);
-        assertThatThrownBy(() -> pushController.setEvents(null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> pushController.setEvents(null, null)).isInstanceOf(IllegalArgumentException.class);
         SecurityContextHolder.getContext().setAuthentication(
             new UsernamePasswordAuthenticationToken(7L, null, List.of()));
         try {
             pushController.key();
             pushController.events();
-            pushController.setEvents(Map.of(PushEvent.values()[0], true));
+            pushController.setEvents(Map.of(PushEvent.values()[0], true), null);
             pushController.listSubscriptions();
             pushController.subscribe(new PushDtos.Subscription("https://push.test/1", new PushDtos.Keys("p256", "auth")));
             pushController.deleteSubscription(1L);

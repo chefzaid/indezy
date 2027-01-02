@@ -97,12 +97,12 @@ public class ActivityReportService {
         }
     }
 
-    @Autowired
     public ActivityReportService(ActivityReportRepository activityReportRepository, ProjectRepository projectRepository,
                                  ContactRepository contactRepository, ActivityReportPdfRenderer pdfRenderer) {
         this(activityReportRepository, projectRepository, contactRepository, pdfRenderer, Clock.systemUTC());
     }
 
+    @Autowired
     ActivityReportService(ActivityReportRepository activityReportRepository, ProjectRepository projectRepository,
                           ContactRepository contactRepository, ActivityReportPdfRenderer pdfRenderer, Clock clock) {
         this.activityReportRepository = activityReportRepository;

@@ -167,7 +167,8 @@ public class AccountPurge {
         rows += jdbc.update("DELETE FROM network_notifications WHERE recipient_id = ? OR actor_id = ?", u, u);
         // The ideas proposed stay for those who voted for them, from a former member.
         rows += jdbc.update("UPDATE network_ideas SET author_id = NULL WHERE author_id = ?", u);
-        rows += jdbc.update("UPDATE project_subcontractors SET network_member_id = NULL WHERE network_member_id = ?", u);
+        rows += jdbc.update("UPDATE project_subcontractors SET network_member_id = NULL " +
+            "WHERE network_member_id = ? OR network_member_id IN (SELECT id FROM network_members WHERE user_id = ?)", u, u);
         rows += jdbc.update("DELETE FROM network_follows WHERE follower_id = ? OR followed_id = ?", u, u);
         rows += jdbc.update("DELETE FROM network_follow_requests WHERE member_id = ? OR requester_id = ?", u, u);
         rows += jdbc.update("DELETE FROM network_restrictions WHERE owner_id = ? OR target_id = ?", u, u);

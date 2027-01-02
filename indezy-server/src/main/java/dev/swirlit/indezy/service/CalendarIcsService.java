@@ -94,8 +94,15 @@ public class CalendarIcsService {
     /** Replaces the workspace's private calendar feed token so the previous subscription URL stops working. */
     @Transactional
     public String renewFeedToken(Long freelanceId) {
+        return renewFeedToken(freelanceId, null);
+    }
+
+    /** Replaces the workspace's private calendar feed token, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public String renewFeedToken(Long freelanceId, Long version) {
         Freelance freelance = freelances.findById(freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
+        OptimisticLocks.check(Freelance.class, freelanceId, version, freelance.getVersion());
         String raw = Tokens.random();
         storeFeedToken(freelance, raw);
         return raw;
@@ -117,6 +124,11 @@ public class CalendarIcsService {
             String workAddress = project != null ? project.getWorkAddress() : null;
             return new StepSnapshot(step.getId(), step.getDate(), step.getTitle(), role, company,
                 workAddress, step.getNotes(), step.getStatus());
+        }
+
+        @Override
+        public String toString() {
+            return "StepSnapshot[id=" + id + ", status=" + status + "]";
         }
     }
 

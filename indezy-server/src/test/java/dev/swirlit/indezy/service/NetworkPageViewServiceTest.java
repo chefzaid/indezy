@@ -79,12 +79,12 @@ class NetworkPageViewServiceTest {
         when(network.requireMember(1L)).thenReturn(alice);
         when(follows.visible(alice, "u1")).thenReturn(alice);
         service.record(1L, "u1");
-        verify(views, never()).save(any());
+        verify(views, never()).saveAndFlush(any());
 
         when(follows.visible(alice, "u2")).thenReturn(bob);
         when(views.findByViewerIdAndMemberIdAndViewedOn(1L, 2L, NOW_DT.toLocalDate())).thenReturn(Optional.empty());
         service.record(1L, "u2");
-        verify(views).save(any(NetworkPageView.class));
+        verify(views).saveAndFlush(any(NetworkPageView.class));
 
         NetworkPageView existing = view(1L, 2L, NOW_DT.minusHours(2), false);
         alice.setPrivateViewing(true);

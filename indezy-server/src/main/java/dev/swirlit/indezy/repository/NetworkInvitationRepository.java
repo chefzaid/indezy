@@ -33,15 +33,15 @@ public interface NetworkInvitationRepository extends JpaRepository<NetworkInvita
 
     boolean existsByContactId(Long contactId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE NetworkInvitation i SET i.contactId = NULL WHERE i.contactId IN :contactIds")
     int clearContact(@Param("contactIds") Collection<Long> contactIds);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM NetworkInvitation i WHERE i.contactId IN :contactIds")
     int deleteByContactIdIn(@Param("contactIds") Collection<Long> contactIds);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM NetworkInvitation i WHERE i.inviterId = :inviterId AND i.emailHash IN :emailHashes")
     int deleteByInviterIdAndEmailHashIn(@Param("inviterId") Long inviterId, @Param("emailHashes") Collection<String> emailHashes);
 }

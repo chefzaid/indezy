@@ -123,7 +123,14 @@ public class NetworkService {
     /** Leaves: the card is no longer shown to anyone. */
     @Transactional
     public void leave(Long userId) {
+        leave(userId, null);
+    }
+
+    /** Leaves the network, enforcing an optional optimistic-lock version on the member row. */
+    @Transactional
+    public void leave(Long userId, Long version) {
         members.findByUserId(userId).filter(NetworkMember::isActive).ifPresent(member -> {
+            OptimisticLocks.check(NetworkMember.class, member.getId(), version, member.getVersion());
             member.setActive(false);
             members.saveAndFlush(member);
             log.info("Account {} left the network", userId);
@@ -334,8 +341,15 @@ public class NetworkService {
      * The registry is asked outside any transaction: it can take seconds.
      */
     public NetworkDtos.Membership verify(Long userId) {
+        return verify(userId, null);
+    }
+
+    /** Verifies the member's billing SIRET against the public registry, enforcing an optional optimistic-lock version. */
+    public NetworkDtos.Membership verify(Long userId, Long version) {
         Claim claim = transactions.read(() -> {
-            notSuspended(requireMember(userId));
+            NetworkMember member = requireMember(userId);
+            notSuspended(member);
+            OptimisticLocks.check(NetworkMember.class, member.getId(), version, member.getVersion());
             User user = user(userId);
             String siret = siret(user).orElseThrow(() -> new InvalidStateException("Add your SIRET in Profile → Billing to be verified"));
             return new Claim(siret, NetworkCardBuilder.upper(user.getFirstName()), NetworkCardBuilder.upper(user.getLastName()));
@@ -357,6 +371,8 @@ public class NetworkService {
         }
         return transactions.write(() -> {
             NetworkMember member = requireMember(userId);
+            notSuspended(member);
+            OptimisticLocks.check(NetworkMember.class, member.getId(), version, member.getVersion());
             User user = user(userId);
             // The SIRET verified is the one the registry was asked about, though the billing may have changed meanwhile.
             member.setVerifiedSiret(siret);
@@ -369,6 +385,11 @@ public class NetworkService {
 
     /** Who the member says they are: their billing SIRET and their names as the registry writes them. */
     private record Claim(String siret, String first, String last) {
+
+        @Override
+        public String toString() {
+            return "Claim[…]";
+        }
     }
 
     private User user(Long userId) {

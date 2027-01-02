@@ -154,8 +154,9 @@ public class NetworkCommunityController {
     @Operation(summary = "Remove a member from a community, who cannot join again", description = "A moderator only by the creator")
     @DeleteMapping("/{slug}/members/{handle}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removeMember(@PathVariable @Size(max = 80) String slug, @PathVariable @Size(max = 60) String handle) {
-        communities.removeMember(SecurityUtils.getCurrentUserId(), slug, handle);
+    public void removeMember(@PathVariable @Size(max = 80) String slug, @PathVariable @Size(max = 60) String handle,
+                             @RequestParam(required = false) Long version) {
+        communities.removeMember(SecurityUtils.getCurrentUserId(), slug, handle, version);
     }
 
     @Operation(summary = "Name a member a co-moderator: the creator or the administrators")

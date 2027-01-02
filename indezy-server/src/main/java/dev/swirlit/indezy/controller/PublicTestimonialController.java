@@ -7,8 +7,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/public/testimonials")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "Testimonial writing", description = "A testimonial written through its link, without an account")
 public class PublicTestimonialController {
 
@@ -39,14 +42,16 @@ public class PublicTestimonialController {
 
     @Operation(summary = "Who asks the testimonial, and whether it was already written")
     @GetMapping
-    public TestimonialDtos.PublicRequest open(@Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) String token) {
+    public TestimonialDtos.PublicRequest open(
+            @Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) @Size(max = 200) String token) {
         return testimonials.open(token);
     }
 
     @Operation(summary = "Write the testimonial", description = "Once, its author agreeing to be named with it on the public profile")
     @PostMapping
-    public TestimonialDtos.PublicRequest answer(@Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) String token,
-                                                @Valid @RequestBody TestimonialDtos.Answer answer) {
+    public TestimonialDtos.PublicRequest answer(
+            @Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) @Size(max = 200) String token,
+            @Valid @RequestBody TestimonialDtos.Answer answer) {
         TestimonialDtos.PublicRequest response = testimonials.answer(token, answer);
         TestimonialRequestEmails sender = this.emails;
         if (sender != null) {

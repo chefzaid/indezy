@@ -83,11 +83,18 @@ public class NetworkGroupService {
     /** Adds members to the reader's own group, each following them or followed by them, up to 20 members in all. */
     @Transactional
     public NetworkMessageDtos.Conversation addMembers(Long userId, Long groupId, NetworkMessageDtos.NewMembers request) {
+        return addMembers(userId, groupId, request, null);
+    }
+
+    /** Adds members to the reader's own group, enforcing an optional optimistic-lock version on the group conversation. */
+    @Transactional
+    public NetworkMessageDtos.Conversation addMembers(Long userId, Long groupId, NetworkMessageDtos.NewMembers request, Long version) {
         NetworkMember creator = network.requireMember(userId);
         if (networkLimits != null) {
             networkLimits.notSuspended(userId);
         }
         NetworkConversation group = ownGroup(userId, groupId);
+        OptimisticLocks.check(group, version);
         Set<Long> present = new LinkedHashSet<>(participants.findByConversationId(groupId).stream().map(NetworkConversationMember::getUserId).toList());
         Set<Long> added = joining(creator, request.handles(), present);
         addAll(group, added);
@@ -113,11 +120,18 @@ public class NetworkGroupService {
     /** Removes another member from the reader's own group (creator only). */
     @Transactional
     public NetworkMessageDtos.Conversation removeMember(Long userId, Long groupId, String handle) {
+        return removeMember(userId, groupId, handle, null);
+    }
+
+    /** Removes another member from the reader's own group (creator only), enforcing an optional optimistic-lock version. */
+    @Transactional
+    public NetworkMessageDtos.Conversation removeMember(Long userId, Long groupId, String handle, Long version) {
         NetworkMember creator = network.requireMember(userId);
         if (networkLimits != null) {
             networkLimits.notSuspended(userId);
         }
         NetworkConversation group = ownGroup(userId, groupId);
+        OptimisticLocks.check(group, version);
         NetworkMember target = follows.visible(creator, handle.strip().toLowerCase(Locale.ROOT));
         if (target.getUserId().equals(userId)) {
             throw new InvalidStateException("Use leave to exit your own group");

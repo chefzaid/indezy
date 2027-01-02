@@ -220,6 +220,11 @@ public class ContactEmailService {
 
     /** An email ready to go, recorded in the contact's exchanges, with the copy its sender asked for. */
     private record Prepared(Email email, Long interactionId, ContactInteractionDto dto, Email copy) {
+
+        @Override
+        public String toString() {
+            return "Prepared[interactionId=" + interactionId + "]";
+        }
     }
 
     /**

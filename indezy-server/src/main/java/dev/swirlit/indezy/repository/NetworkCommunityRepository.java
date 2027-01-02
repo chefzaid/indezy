@@ -16,5 +16,7 @@ public interface NetworkCommunityRepository extends JpaRepository<NetworkCommuni
 
     long countByCreatorId(Long creatorId);
 
+    List<NetworkCommunity> findByCreatorIdOrderByCreatedAtAsc(Long creatorId);
+
     List<NetworkCommunity> findByPrivateCommunityTrue();
 }

@@ -8,9 +8,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/public/activity-reports")
 @RequiredArgsConstructor
+@Validated
 @Slf4j
 @Tag(name = "Activity Report Validation", description = "Public validation of activity reports through their link")
 public class PublicActivityReportController {
@@ -33,7 +36,7 @@ public class PublicActivityReportController {
     @Operation(summary = "Open a report to validate", description = "The mission, consultant and month behind the link")
     @GetMapping
     public PublicActivityReportDto getReport(
-            @Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) String token) {
+            @Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) @Size(max = 200) String token) {
         log.debug("GET /public/activity-reports");
         return activityReportService.getPublicReport(token);
     }
@@ -41,7 +44,7 @@ public class PublicActivityReportController {
     @Operation(summary = "Download the report to validate as PDF")
     @GetMapping("/pdf")
     public ResponseEntity<byte[]> downloadPdf(
-            @Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) String token) {
+            @Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) @Size(max = 200) String token) {
         log.debug("GET /public/activity-reports/pdf");
         return PdfResponses.attachment(activityReportService.renderPublicPdf(token));
     }
@@ -51,7 +54,7 @@ public class PublicActivityReportController {
             "emailed the answer.")
     @PostMapping("/decision")
     public PublicActivityReportDto decide(
-            @Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) String token,
+            @Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) @Size(max = 200) String token,
             @Valid @RequestBody ActivityReportDecisionRequest request) {
         log.debug("POST /public/activity-reports/decision");
         PublicActivityReportDto decided = activityReportService.decide(token, request);

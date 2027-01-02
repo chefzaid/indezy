@@ -23,7 +23,7 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
                                      List<PortalLinkRecord> missionPortalLinks, List<SequenceEnrollment> sequenceEnrollments,
                                      List<ForwardedExpenseRecord> forwardedExpenseDrafts, List<ValidatedReportRecord> validatedActivityReports,
                                      List<CompliancePackRecord> compliancePacks, List<CvShareRecord> cvShares,
-                                     List<ReferralRecord> referrals) {
+                                     List<ReferralRecord> referrals, List<ValidatorAssignment> validatorAssignments) {
 
     public ContactPersonalDataDto {
         exchanges = exchanges == null ? List.of() : List.copyOf(exchanges);
@@ -41,6 +41,15 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
         compliancePacks = compliancePacks == null ? List.of() : List.copyOf(compliancePacks);
         cvShares = cvShares == null ? List.of() : List.copyOf(cvShares);
         referrals = referrals == null ? List.of() : List.copyOf(referrals);
+        validatorAssignments = validatorAssignments == null ? List.of() : List.copyOf(validatorAssignments);
+    }
+
+    /** Active project CRA validator assignment referencing this contact. */
+    public record ValidatorAssignment(Long projectId, String role, boolean secondary) {
+        @Override
+        public String toString() {
+            return "ValidatorAssignment[" + projectId + "," + secondary + "]";
+        }
     }
 
     /** A mission co-optation / referral matching the contact's full name or email. */

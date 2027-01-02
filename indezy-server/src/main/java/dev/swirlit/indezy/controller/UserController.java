@@ -239,6 +239,13 @@ public class UserController {
         }
     }
 
+    private dev.swirlit.indezy.media.MalwareScanner malwareScanner;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setMalwareScanner(dev.swirlit.indezy.media.MalwareScanner malwareScanner) {
+        this.malwareScanner = malwareScanner;
+    }
+
     @Operation(summary = "Preview the import of an account export into the workspace",
         description = "Lists each record as new, already there or invalid, writing nothing; 400 for a file that is not an export")
     @PostMapping(value = "/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -246,7 +253,9 @@ public class UserController {
         if (file == null || file.isEmpty() || file.getSize() > WorkspaceImportService.MAX_BYTES) {
             throw new IllegalArgumentException("An export file holds 20 MB at most");
         }
-        return workspaceImportService.preview(currentWorkspace(), file.getBytes());
+        byte[] bytes = file.getBytes();
+        scanImportUpload(bytes);
+        return workspaceImportService.preview(currentWorkspace(), bytes);
     }
 
     @Operation(summary = "Import an account export into the workspace",
@@ -256,9 +265,19 @@ public class UserController {
         if (file == null || file.isEmpty() || file.getSize() > WorkspaceImportService.MAX_BYTES) {
             throw new IllegalArgumentException("An export file holds 20 MB at most");
         }
-        WorkspaceImportReport report = workspaceImportService.apply(currentWorkspace(), file.getBytes());
+        byte[] bytes = file.getBytes();
+        scanImportUpload(bytes);
+        WorkspaceImportReport report = workspaceImportService.apply(currentWorkspace(), bytes);
         accountEvents.record(SecurityUtils.getCurrentUserId(), AccountEventType.DATA_IMPORTED, null);
         return report;
+    }
+
+    private void scanImportUpload(byte[] bytes) {
+        if (malwareScanner != null) {
+            malwareScanner.scan(bytes).ifPresent(sig -> {
+                throw new IllegalArgumentException(dev.swirlit.indezy.media.MalwareScanner.refusal(sig));
+            });
+        }
     }
 
     private Long currentWorkspace() {

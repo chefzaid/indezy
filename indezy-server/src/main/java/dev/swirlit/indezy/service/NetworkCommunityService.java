@@ -345,7 +345,13 @@ public class NetworkCommunityService {
     /** Removes a member from a community, who cannot join it again; never its creator, and a moderator only by the creator. */
     @Transactional
     public void removeMember(Long userId, String slug, String handle) {
-        NetworkCommunityModerationHelper.removeMember(this, userId, slug, handle);
+        removeMember(userId, slug, handle, null);
+    }
+
+    /** Removes a member from a community, enforcing an optional optimistic-lock version on the target membership. */
+    @Transactional
+    public void removeMember(Long userId, String slug, String handle, Long version) {
+        NetworkCommunityModerationHelper.removeMember(this, userId, slug, handle, version);
     }
 
     /** Names a member a co-moderator, or no longer: the creator or the administrators. */

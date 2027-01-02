@@ -68,7 +68,8 @@ public final class ExternalBenchmarksDtos {
         Integer reviewCount,
         String sourceUrl,
         LocalDateTime capturedAt,
-        String notes) {
+        String notes,
+        Long version) {
     }
 
     /** Payload to save or update a private Glassdoor/external snapshot on a client. */
@@ -83,7 +84,8 @@ public final class ExternalBenchmarksDtos {
         @Min(0) @Max(100) Integer ceoApprovalPercent,
         @Min(0) @Max(5000000) Integer reviewCount,
         @Size(max = ExternalCompanySnapshot.URL_MAX) String sourceUrl,
-        @Size(max = ExternalCompanySnapshot.NOTES_MAX) String notes) {
+        @Size(max = ExternalCompanySnapshot.NOTES_MAX) String notes,
+        Long version) {
     }
 
     /**

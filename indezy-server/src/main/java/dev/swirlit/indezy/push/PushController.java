@@ -53,11 +53,12 @@ public class PushController {
 
     @Operation(summary = "Turn web push events on or off", description = "Those not named stay as they are")
     @PutMapping("/push/events")
-    public Map<PushEvent, Boolean> setEvents(@RequestBody(required = false) @Size(max = 20) Map<@NotNull PushEvent, @NotNull Boolean> changes) {
+    public Map<PushEvent, Boolean> setEvents(@RequestBody(required = false) @Size(max = 20) Map<@NotNull PushEvent, @NotNull Boolean> changes,
+                                             @org.springframework.web.bind.annotation.RequestParam(required = false) Long version) {
         if (changes == null) {
             throw new IllegalArgumentException("Changes are required");
         }
-        return push.setEvents(SecurityUtils.getCurrentUserId(), changes);
+        return push.setEvents(SecurityUtils.getCurrentUserId(), changes, version);
     }
 
     @Operation(summary = "List registered browser push subscriptions for the current account")

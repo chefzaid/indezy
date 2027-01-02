@@ -19,7 +19,7 @@ public interface SubcontractorEntryRepository extends JpaRepository<Subcontracto
 
     void deleteBySubcontractorProjectId(Long projectId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update SubcontractorEntry e set e.expenseId = null where e.expenseId = :expenseId")
     void clearExpenseId(@Param("expenseId") Long expenseId);
 }

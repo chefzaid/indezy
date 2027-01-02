@@ -123,6 +123,11 @@ public class ProfileImportAiService {
             education = education == null ? List.of() : List.copyOf(education.stream().filter(Objects::nonNull).toList());
             recommendations = recommendations == null ? List.of() : List.copyOf(recommendations.stream().filter(Objects::nonNull).toList());
         }
+
+        @Override
+        public String toString() {
+            return "Reading[skills=" + skills.size() + ", positions=" + positions.size() + ", education=" + education.size() + "]";
+        }
     }
 
     public Reading read(Long userId, String fileName, byte[] content) {

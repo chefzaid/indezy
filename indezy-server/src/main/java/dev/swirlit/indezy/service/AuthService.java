@@ -118,6 +118,11 @@ public class AuthService {
 
     private record TwoFactorCheck(Long step, boolean consumedRecovery, String remainingRecoveryCodes) {
         static final TwoFactorCheck NOT_REQUIRED = new TwoFactorCheck(null, false, null);
+
+        @Override
+        public String toString() {
+            return "TwoFactorCheck[step=" + step + ", consumedRecovery=" + consumedRecovery + "]";
+        }
     }
 
     /** Accounts with two-factor authentication enabled must also present a valid, non-replayed TOTP or one-time recovery code. */
@@ -150,6 +155,11 @@ public class AuthService {
     public LoginResponse register(RegisterRequest request) {
         log.debug("Attempting registration");
         record Registered(User user, Long freelanceId, AccountEmailService.Pending link, String token) {
+
+            @Override
+            public String toString() {
+                return "Registered[freelanceId=" + freelanceId + "]";
+            }
         }
         String passwordHash = passwordEncoder.encode(request.getPassword());
         Registered registered = transactions.write(() -> {

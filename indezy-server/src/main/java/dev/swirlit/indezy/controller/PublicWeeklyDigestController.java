@@ -26,19 +26,19 @@ public class PublicWeeklyDigestController {
 
     @Operation(summary = "Check whether a weekly digest unsubscribe token is valid and currently subscribed")
     @GetMapping("/status")
-    public WeeklyDigestService.UnsubscribeStatus status(@RequestHeader(TOKEN_HEADER) String token) {
+    public WeeklyDigestService.UnsubscribeStatus status(@RequestHeader(TOKEN_HEADER) @jakarta.validation.constraints.Size(max = 200) String token) {
         return digests.describe(token);
     }
 
     @Operation(summary = "Stop the weekly digest from the no-login browser unsubscribe page")
     @PostMapping("/unsubscribe")
-    public WeeklyDigestService.UnsubscribeStatus unsubscribeFromBrowser(@RequestHeader(TOKEN_HEADER) String token) {
+    public WeeklyDigestService.UnsubscribeStatus unsubscribeFromBrowser(@RequestHeader(TOKEN_HEADER) @jakarta.validation.constraints.Size(max = 200) String token) {
         return digests.unsubscribe(token);
     }
 
     @Operation(summary = "Stop all non-transactional emails from the weekly digest unsubscribe page")
     @PostMapping("/unsubscribe-all")
-    public WeeklyDigestService.UnsubscribeStatus unsubscribeAll(@RequestHeader(TOKEN_HEADER) String token) {
+    public WeeklyDigestService.UnsubscribeStatus unsubscribeAll(@RequestHeader(TOKEN_HEADER) @jakarta.validation.constraints.Size(max = 200) String token) {
         return digests.unsubscribeAll(token);
     }
 

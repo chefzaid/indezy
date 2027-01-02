@@ -129,6 +129,11 @@ public final class LinkedInProfilePdf {
 
     /** The left column's contact details, a link's kind written after it ("www.linkedin.com/in/alice (LinkedIn)"). */
     record Contact(String phone, String website, String linkedin, String github) {
+
+        @Override
+        public String toString() {
+            return "Contact[…]";
+        }
     }
 
     static Contact contact(List<String> lines) {

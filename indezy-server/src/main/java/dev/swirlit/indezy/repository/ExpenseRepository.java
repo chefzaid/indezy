@@ -26,12 +26,12 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     List<Expense> findToRebill(@Param("projectId") Long projectId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /** Frees the expenses a deleted draft rebilled, for the next invoice of their month. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE Expense e SET e.invoiceId = NULL WHERE e.invoiceId = :invoiceId")
     int release(@Param("invoiceId") Long invoiceId);
 
     /** Detaches expenses from a project being deleted so tax/accounting expense records are preserved. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE Expense e SET e.projectId = NULL WHERE e.projectId = :projectId")
     int clearProject(@Param("projectId") Long projectId);
 

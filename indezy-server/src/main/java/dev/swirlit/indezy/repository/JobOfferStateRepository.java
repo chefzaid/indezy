@@ -52,11 +52,11 @@ public interface JobOfferStateRepository extends JpaRepository<JobOfferState, Lo
         "and (s.saved = true or s.application is not null) and s.offer.company is not null")
     List<String> findKeptPublishers(@Param("freelanceId") Long freelanceId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update JobOfferState s set s.importedProject = null where s.importedProject.id = :projectId")
     int clearImportedProject(@Param("projectId") Long projectId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from JobOfferState s where s.offer.id in :offerIds")
     int deleteByOfferIdIn(@Param("offerIds") Collection<Long> offerIds);
 }

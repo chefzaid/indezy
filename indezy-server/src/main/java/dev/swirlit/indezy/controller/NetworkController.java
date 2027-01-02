@@ -68,15 +68,15 @@ public class NetworkController {
     @Operation(summary = "Leave the network: the card is hidden at once")
     @DeleteMapping("/membership")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void leave() {
-        network.leave(SecurityUtils.getCurrentUserId());
+    public void leave(@RequestParam(required = false) Long version) {
+        network.leave(SecurityUtils.getCurrentUserId(), version);
     }
 
     @Operation(summary = "Verify the member against the public company registry, from the billing SIRET",
         description = "409 without a SIRET, for an establishment the registry does not have active or that names someone else; 503 when it cannot be asked")
     @PostMapping("/membership/verification")
-    public NetworkDtos.Membership verify() {
-        return network.verify(SecurityUtils.getCurrentUserId());
+    public NetworkDtos.Membership verify(@RequestParam(required = false) Long version) {
+        return network.verify(SecurityUtils.getCurrentUserId(), version);
     }
 
     @Operation(summary = "Whether a handle can be taken")

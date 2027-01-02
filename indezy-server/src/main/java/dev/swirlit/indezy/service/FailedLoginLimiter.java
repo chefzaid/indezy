@@ -24,12 +24,12 @@ public class FailedLoginLimiter {
     private final RecentAttempts failures;
 
     /** {@code indezy.auth.failed-logins-per-hour}: {@value #MAX_FAILURES} by default; the tests, all from one address, raise it. */
-    @Autowired
-    public FailedLoginLimiter(@Value("${indezy.auth.failed-logins-per-hour:" + MAX_FAILURES + "}") int maxFailures) {
+    public FailedLoginLimiter(int maxFailures) {
         this(Clock.systemUTC(), maxFailures);
     }
 
-    FailedLoginLimiter(Clock clock, int maxFailures) {
+    @Autowired
+    FailedLoginLimiter(Clock clock, @Value("${indezy.auth.failed-logins-per-hour:" + MAX_FAILURES + "}") int maxFailures) {
         this.clock = clock;
         this.failures = new RecentAttempts(maxFailures, WINDOW, KEPT);
     }

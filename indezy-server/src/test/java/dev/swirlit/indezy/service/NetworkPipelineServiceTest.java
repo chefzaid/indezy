@@ -180,7 +180,7 @@ class NetworkPipelineServiceTest {
         assertThat(cap.getValue().getDailyRate()).isEqualTo(750);
         assertThat(cap.getValue().getSeasonId()).isEqualTo(7L);
         assertThat(cap.getValue().getWorkMode()).isEqualTo(WorkMode.HYBRID);
-        verify(takes).save(existing);
+        verify(takes).saveAndFlush(existing);
 
         // Fallback branches: rateMin -> targetDailyRate -> 0, null remoteDays, null client/city, existing client/source
         d.setRateMax(null);

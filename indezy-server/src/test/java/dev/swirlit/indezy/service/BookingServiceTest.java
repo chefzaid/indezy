@@ -334,7 +334,7 @@ class BookingServiceTest {
         assertThat(res.clientId()).isEqualTo(12L);
         assertThat(res.contactId()).isEqualTo(22L);
         assertThat(existingContact.getPhone()).isEqualTo("0699887766");
-        verify(contacts).save(existingContact);
+        verify(contacts).saveAndFlush(existingContact);
         verify(interactions).save(any());
 
         // Export and missing CRM dependencies guard

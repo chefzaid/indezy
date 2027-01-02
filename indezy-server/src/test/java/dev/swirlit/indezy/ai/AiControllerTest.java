@@ -89,8 +89,8 @@ class AiControllerTest {
         assertThat(autopilotController.dismissDraft(4L).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
 
         autopilotController.inboxWatcher();
-        autopilotController.renewInboxAddress();
-        autopilotController.disableInboxAddress();
+        autopilotController.renewInboxAddress(null);
+        autopilotController.disableInboxAddress(null);
         controller.status();
         controller.setKey(mock(AiDtos.OwnKey.class));
         controller.setTaskModels(mock(AiDtos.TaskModels.class));

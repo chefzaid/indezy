@@ -32,7 +32,7 @@ public interface InboxEmailRepository extends JpaRepository<InboxEmail, Long> {
         "WHERE e.freelanceId = :freelanceId AND LOWER(e.sender) IN :emails")
     int anonymizeBySenders(@Param("freelanceId") Long freelanceId, @Param("emails") Collection<String> emails);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE InboxEmail e SET e.projectId = NULL WHERE e.projectId = :projectId")
     int clearProject(@Param("projectId") Long projectId);
 }

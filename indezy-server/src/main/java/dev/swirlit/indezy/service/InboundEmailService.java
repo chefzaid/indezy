@@ -109,6 +109,11 @@ public class InboundEmailService {
 
     /** What recording an answer needs, read before the AI sorts it: the email of Indezy answered and who to forward it to. */
     private record Answered(Long originalId, String summary, String freelancer, DocumentLanguage language, String contactName, String contactEmail) {
+
+        @Override
+        public String toString() {
+            return "Answered[originalId=" + originalId + "]";
+        }
     }
 
     /**
@@ -222,7 +227,7 @@ public class InboundEmailService {
                         contact.setEmailBouncedAt(now);
                         contact.setEmailBounceReason(reason);
                     }
-                    repo.save(contact);
+                    repo.saveAndFlush(contact);
                     if (prospectionSequences != null) {
                         prospectionSequences.stopForContact(contact.getId(),
                             complained ? dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC :

@@ -94,6 +94,7 @@ public class AccountSessionService {
         AccountSession session = open.get();
         session.setLastSeenAt(now);
         session.setExpiresAt(now.plus(jwtUtil.lifetime()));
+        sessions.saveAndFlush(session);
         return jwtUtil.generateToken(user.getEmail(), user.getId(), session.getSessionKey());
     }
 

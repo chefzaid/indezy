@@ -119,6 +119,12 @@ public class UserService {
     /** Largest accepted avatar image; the web app downscales photos to 256px before uploading. */
     static final long MAX_AVATAR_BYTES = 512L * 1024;
     private static final Set<String> AVATAR_TYPES = Set.of("image/png", "image/jpeg", "image/webp", "image/gif");
+    private dev.swirlit.indezy.media.MalwareScanner malwareScanner;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setMalwareScanner(dev.swirlit.indezy.media.MalwareScanner malwareScanner) {
+        this.malwareScanner = malwareScanner;
+    }
 
     /**
      * Stores the user's avatar as a data URL in the database and returns it. Keeping the image
@@ -142,7 +148,13 @@ public class UserService {
             throw new IllegalArgumentException("Avatar image is larger than 512 KB");
         }
 
-        NetworkImages.Image image = NetworkImages.process(file.getBytes());
+        byte[] bytes = file.getBytes();
+        if (malwareScanner != null) {
+            malwareScanner.scan(bytes).ifPresent(sig -> {
+                throw new IllegalArgumentException(dev.swirlit.indezy.media.MalwareScanner.refusal(sig));
+            });
+        }
+        NetworkImages.Image image = NetworkImages.process(bytes);
         String avatarUrl = "data:" + image.contentType() + ";base64," + Base64.getEncoder().encodeToString(image.content());
         transactions.run(() -> {
             User user = userRepository.findById(userId)

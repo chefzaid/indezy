@@ -82,8 +82,9 @@ public class RecurringExpenseController {
 
     @PostMapping("/forwarding-address/rotate")
     @Operation(summary = "Rotate the workspace's email-to-expense forwarding token")
-    public ForwardingAddress rotateForwardingAddress() {
-        return service.forwardingAddress(SecurityUtils.getCurrentUserId(), true);
+    public ForwardingAddress rotateForwardingAddress(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) Long version) {
+        return service.forwardingAddress(SecurityUtils.getCurrentUserId(), true, version);
     }
 
     @GetMapping("/forwarded")

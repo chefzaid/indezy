@@ -292,6 +292,11 @@ final class VoiceCaptureDeterministicParser {
             return c == null ? null : new ContactSnapshot(c.getId(), c.getFirstName(), c.getLastName(), c.getFullName(),
                 c.getJobTitle(), c.getEmail(), c.getPhone(), ClientSnapshot.of(c.getClient()));
         }
+
+        @Override
+        public String toString() {
+            return "ContactSnapshot[id=" + id + "]";
+        }
     }
 
     record ProjectSnapshot(Long id, String role, Integer dailyRate, ClientSnapshot client, ClientSnapshot middleman) {
@@ -323,5 +328,10 @@ final class VoiceCaptureDeterministicParser {
         String summary,
         LocalDate nextActionOn,
         String nextActionLabel) {
+
+        @Override
+        public String toString() {
+            return "Extracted[hasOpportunity=" + hasOpportunity + ", status=" + status + "]";
+        }
     }
 }

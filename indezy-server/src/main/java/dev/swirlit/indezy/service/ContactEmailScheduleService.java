@@ -99,6 +99,11 @@ public class ContactEmailScheduleService {
         public Plan {
             emails = List.copyOf(emails);
         }
+
+        @Override
+        public String toString() {
+            return "Plan[count=" + emails.size() + ", days=" + days + ", dailyMax=" + dailyMax + "]";
+        }
     }
 
     /** An email waiting to go (or failed after retries): to whom, about what, when, and any failure details. */

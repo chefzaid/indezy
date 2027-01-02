@@ -72,7 +72,13 @@ public class ContactPrivacyService {
     private CompliancePackRepository compliancePacks;
     private CvShareRepository cvShares;
     private ProjectReferralRepository referrals;
+    private dev.swirlit.indezy.repository.ProjectRepository projects;
     private Transactions transactions = Transactions.inline();
+
+    @Autowired(required = false)
+    void setProjectRepository(dev.swirlit.indezy.repository.ProjectRepository projectRepo) {
+        this.projects = projectRepo;
+    }
 
     @Autowired(required = false)
     void setProjectReferralRepository(ProjectReferralRepository referralRepo) {
@@ -218,12 +224,20 @@ public class ContactPrivacyService {
                         r.getReferrer(), r.getDirection() == null ? null : r.getDirection().name(),
                         r.getStatus() == null ? null : r.getStatus().name(), r.getNote()))
                     .toList();
+        dev.swirlit.indezy.repository.ProjectRepository projectRepo = this.projects;
+        List<ContactPersonalDataDto.ValidatorAssignment> validatorAssignments = projectRepo == null ? List.of() :
+            projectRepo.findByActivityValidatorIdOrSecondaryActivityValidatorId(contactId, contactId).stream()
+                .map(p -> new ContactPersonalDataDto.ValidatorAssignment(
+                    p.getId(), p.getRole(),
+                    p.getSecondaryActivityValidator() != null && contactId.equals(p.getSecondaryActivityValidator().getId())))
+                .toList();
         return new ContactPersonalDataDto(keeper(contact.getFreelance()), LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)),
             contact.getFirstName(), contact.getLastName(), contact.getJobTitle(), contact.getEmail(), contact.getPhone(),
             contact.getClient() == null ? null : contact.getClient().getCompanyName(),
             contact.getNotes(), contact.getLegalBasis(), Boolean.TRUE.equals(contact.getDoNotContact()), contact.getCreatedAt(),
             contact.getUpdatedAt(), exchanges, links, waiting, drafts, forwarded, recommendations, invited, bookedCalls,
-            subcontracting, portalLinks, sequenceEnrollments, expenseDrafts, validatedReports, packs, shares, referralRecords);
+            subcontracting, portalLinks, sequenceEnrollments, expenseDrafts, validatedReports, packs, shares, referralRecords,
+            validatorAssignments);
     }
 
     private List<ContactPersonalDataDto.SubcontractingRecord> loadSubcontracting(Long contactId, Long freelanceId, String fullName) {

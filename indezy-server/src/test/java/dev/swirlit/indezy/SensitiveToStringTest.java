@@ -43,13 +43,14 @@ class SensitiveToStringTest {
 
     private static final List<String> SCANNED_PACKAGES = List.of("dev.swirlit.indezy.dto", "dev.swirlit.indezy.model");
     private static final List<String> RECORD_PACKAGES = List.of(
-        "dev.swirlit.indezy.controller", "dev.swirlit.indezy.mail", "dev.swirlit.indezy.service");
+        "dev.swirlit.indezy.admin", "dev.swirlit.indezy.ai", "dev.swirlit.indezy.controller",
+        "dev.swirlit.indezy.mail", "dev.swirlit.indezy.push", "dev.swirlit.indezy.service");
     /** A bare {@code code} is the two-factor code of a request; a qualified one, such as a postal code, is not a secret. */
     private static final Pattern SECRET_FIELD =
         Pattern.compile("(?i)code|.*(password|secret|token|totp|otpauth|backupcode|recoverycode|apikey).*");
     private static final Set<String> IDENTITY_FIELDS = Set.of("email", "phone", "firstName", "lastName", "fullName", "address");
     /** A person's contact or banking details: a class holding one holds personal data. */
-    private static final Pattern CONTACT_FIELD = Pattern.compile("(?i).*(email|phone|iban|bic)$");
+    private static final Pattern CONTACT_FIELD = Pattern.compile("(?i).*(emails?|phone|iban|bic)$");
 
     @Test
     void scan_ShouldFindEveryClassHoldingASecretOrNestedInOne() {
@@ -92,7 +93,7 @@ class SensitiveToStringTest {
         RECORD_PACKAGES.stream()
             .flatMap(basePackage -> scanner.findCandidateComponents(basePackage).stream())
             .<Class<?>>map(definition -> ClassUtils.resolveClassName(definition.getBeanClassName(), null))
-            .filter(type -> type.isRecord() && Modifier.isPublic(type.getModifiers()) && !protectedFields(type).isEmpty())
+            .filter(type -> type.isRecord() && !protectedFields(type).isEmpty())
             .forEach(result::add);
         return result;
     }

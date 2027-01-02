@@ -155,7 +155,7 @@ public class TagRenameService {
             }
         }
         if (changed) {
-            userRepository.save(user);
+            userRepository.saveAndFlush(user);
         }
     }
 

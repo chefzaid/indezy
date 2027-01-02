@@ -56,6 +56,12 @@ public class AiDataExport {
             autopilotPacks = List.copyOf(autopilotPacks);
             inboxEmails = List.copyOf(inboxEmails);
         }
+
+        @Override
+        public String toString() {
+            return "Export[verdicts=" + offerVerdicts.size() + ", drafts=" + autopilotDrafts.size() +
+                ", packs=" + autopilotPacks.size() + ", inbox=" + inboxEmails.size() + "]";
+        }
     }
 
     @Transactional(readOnly = true)

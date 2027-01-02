@@ -61,7 +61,14 @@ final class ForwardedExpenseHelper {
     }
 
     ForwardingAddress forwardingAddress(Long userId, boolean rotate) {
+        return forwardingAddress(userId, rotate, null);
+    }
+
+    ForwardingAddress forwardingAddress(Long userId, boolean rotate, Long version) {
         User user = deps.userRepo().findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (rotate) {
+            OptimisticLocks.check(User.class, userId, version, user.getVersion());
+        }
         if (rotate || user.getExpenseForwardToken() == null || user.getExpenseForwardToken().isBlank()) {
             byte[] bytes = new byte[20];
             RANDOM.nextBytes(bytes);

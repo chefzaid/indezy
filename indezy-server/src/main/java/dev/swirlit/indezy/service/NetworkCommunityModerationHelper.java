@@ -66,10 +66,11 @@ final class NetworkCommunityModerationHelper {
         log.info("Member {} removed post {} from community {}", userId, postId, community.getId());
     }
 
-    static void removeMember(NetworkCommunityService service, Long userId, String slug, String handle) {
+    static void removeMember(NetworkCommunityService service, Long userId, String slug, String handle, Long version) {
         NetworkCommunity community = service.moderated(userId, slug);
         service.requireNotSuspended(userId);
         NetworkCommunityMember target = service.target(community, handle);
+        OptimisticLocks.check(NetworkCommunityMember.class, target.getId(), version, target.getVersion());
         boolean creatorOrAdmin = community.getCreatorId().equals(userId) || service.admin.isAdmin(userId);
         if (target.getUserId().equals(community.getCreatorId()) || target.isModerator() && !creatorOrAdmin) {
             throw new AccessDeniedException("This member cannot be removed by this moderator");

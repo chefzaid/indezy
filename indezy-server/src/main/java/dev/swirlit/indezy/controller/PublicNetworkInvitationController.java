@@ -32,13 +32,13 @@ public class PublicNetworkInvitationController {
 
     @Operation(summary = "Who invites, and whether the address declined every invitation")
     @GetMapping
-    public NetworkInvitationDtos.PublicInvitation read(@Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) String token) {
+    public NetworkInvitationDtos.PublicInvitation read(@Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) @jakarta.validation.constraints.Size(max = 200) String token) {
         return invitations.read(token);
     }
 
     @Operation(summary = "Never be invited to the network again")
     @PostMapping("/decline")
-    public NetworkInvitationDtos.PublicInvitation decline(@Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) String token) {
+    public NetworkInvitationDtos.PublicInvitation decline(@Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) @jakarta.validation.constraints.Size(max = 200) String token) {
         return invitations.decline(token);
     }
 

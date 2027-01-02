@@ -43,6 +43,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/projects")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Projects", description = "Opportunities, the Kanban pipeline and the dashboard")
 public class ProjectController {
 
@@ -205,7 +206,7 @@ public class ProjectController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> reorderKanbanColumn(@PathVariable Long freelanceId,
                                                     @RequestBody @NotNull @Size(max = ProjectService.KANBAN_REORDER_MAX)
-                                                    List<Long> orderedProjectIds) {
+                                                    List<@NotNull Long> orderedProjectIds) {
         accessGuard.requireFreelance(freelanceId);
         projectService.reorderKanbanColumn(freelanceId, orderedProjectIds);
         return ResponseEntity.noContent().build();

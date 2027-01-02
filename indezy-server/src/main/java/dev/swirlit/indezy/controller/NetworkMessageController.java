@@ -89,8 +89,9 @@ public class NetworkMessageController {
 
     @Operation(summary = "Add members to one's own group, who all follow its creator")
     @PostMapping("/groups/{id}/members")
-    public NetworkMessageDtos.Conversation addMembers(@PathVariable Long id, @Valid @RequestBody NetworkMessageDtos.NewMembers request) {
-        return groups.addMembers(SecurityUtils.getCurrentUserId(), id, request);
+    public NetworkMessageDtos.Conversation addMembers(@PathVariable Long id, @Valid @RequestBody NetworkMessageDtos.NewMembers request,
+                                                      @RequestParam(required = false) Long version) {
+        return groups.addMembers(SecurityUtils.getCurrentUserId(), id, request, version);
     }
 
     @Operation(summary = "Rename one's own group")
@@ -108,8 +109,9 @@ public class NetworkMessageController {
 
     @Operation(summary = "Remove a member from one's own group (creator only)")
     @DeleteMapping("/groups/{id}/members/{handle}")
-    public NetworkMessageDtos.Conversation removeMember(@PathVariable Long id, @PathVariable @Size(max = 60) String handle) {
-        return groups.removeMember(SecurityUtils.getCurrentUserId(), id, handle);
+    public NetworkMessageDtos.Conversation removeMember(@PathVariable Long id, @PathVariable @Size(max = 60) String handle,
+                                                        @RequestParam(required = false) Long version) {
+        return groups.removeMember(SecurityUtils.getCurrentUserId(), id, handle, version);
     }
 
     @Operation(summary = "How many conversations have unread messages, the muted aside")
@@ -157,8 +159,8 @@ public class NetworkMessageController {
 
     @Operation(summary = "Delete one's message for both sides within 15 minutes of sending it")
     @DeleteMapping("/messages/{id}")
-    public NetworkMessageDtos.Message delete(@PathVariable Long id) {
-        return messages.delete(SecurityUtils.getCurrentUserId(), id);
+    public NetworkMessageDtos.Message delete(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return messages.delete(SecurityUtils.getCurrentUserId(), id, version);
     }
 
     @Operation(summary = "Add the opportunity a message shares to one's pipeline, once",

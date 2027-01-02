@@ -35,11 +35,11 @@ public interface NetworkReviewRepository extends JpaRepository<NetworkReview, Lo
 
     List<NetworkReview> findByStatusOrderByUpdatedAtDescIdDesc(NetworkReviewStatus status);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE NetworkReview r SET r.clientId = NULL WHERE r.clientId = :clientId")
     int clearClient(@Param("clientId") Long clientId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE NetworkReview r SET r.clientId = NULL WHERE r.clientId IN :clientIds")
     int clearClients(@Param("clientIds") Collection<Long> clientIds);
 }

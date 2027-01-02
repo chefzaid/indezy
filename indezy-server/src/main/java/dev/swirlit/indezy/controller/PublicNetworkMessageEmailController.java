@@ -26,19 +26,19 @@ public class PublicNetworkMessageEmailController {
 
     @Operation(summary = "Check whether a network unread-messages unsubscribe token is valid and subscribed")
     @GetMapping("/status")
-    public NetworkMessageEmailService.UnsubscribeStatus status(@RequestHeader(TOKEN_HEADER) String token) {
+    public NetworkMessageEmailService.UnsubscribeStatus status(@RequestHeader(TOKEN_HEADER) @jakarta.validation.constraints.Size(max = 200) String token) {
         return emails.describe(token);
     }
 
     @Operation(summary = "Stop unread-messages emails from the no-login browser unsubscribe page")
     @PostMapping("/unsubscribe")
-    public NetworkMessageEmailService.UnsubscribeStatus unsubscribeFromBrowser(@RequestHeader(TOKEN_HEADER) String token) {
+    public NetworkMessageEmailService.UnsubscribeStatus unsubscribeFromBrowser(@RequestHeader(TOKEN_HEADER) @jakarta.validation.constraints.Size(max = 200) String token) {
         return emails.unsubscribe(token);
     }
 
     @Operation(summary = "Stop all non-transactional emails from the unread-messages unsubscribe page")
     @PostMapping("/unsubscribe-all")
-    public NetworkMessageEmailService.UnsubscribeStatus unsubscribeAll(@RequestHeader(TOKEN_HEADER) String token) {
+    public NetworkMessageEmailService.UnsubscribeStatus unsubscribeAll(@RequestHeader(TOKEN_HEADER) @jakarta.validation.constraints.Size(max = 200) String token) {
         return emails.unsubscribeAll(token);
     }
 

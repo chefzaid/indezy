@@ -65,7 +65,7 @@ public interface ScheduledContactEmailRepository extends JpaRepository<Scheduled
     @Query("DELETE FROM ScheduledContactEmail e WHERE e.freelanceId = :freelanceId")
     int deleteByFreelanceId(@Param("freelanceId") Long freelanceId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE ScheduledContactEmail e SET e.cvProfileId = null WHERE e.cvProfileId = :cvProfileId")
     int clearCvProfile(@Param("cvProfileId") Long cvProfileId);
 }
