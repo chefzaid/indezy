@@ -178,16 +178,20 @@ export const MAX_CV_BYTES = 15 * 1024 * 1024;
  * never reject extensionless headers like {@code filename="Mon CV"}).
  */
 export function ensureCvFilename(name, contentType) {
-  const ext = CV_EXTENSION_BY_MIME[String(contentType ?? '').toLowerCase()] ?? 'pdf';
-  const clean = String(name ?? '').trim();
+  const mime = String(contentType ?? '').toLowerCase();
+  const ext = CV_EXTENSION_BY_MIME[mime] ?? 'pdf';
+  const clean = String(name ?? '').trim().replace(/\.+$/, '');
   if (!clean) {
     return `cv.${ext}`;
   }
   const existingExt = /\.([a-z0-9]+)$/i.exec(clean)?.[1]?.toLowerCase() ?? '';
-  if (existingExt && CV_MIME_BY_EXTENSION[existingExt] === String(contentType ?? '').toLowerCase()) {
+  if (existingExt && CV_MIME_BY_EXTENSION[existingExt] === mime) {
     return clean;
   }
-  return existingExt ? `${clean}.${ext}` : `${clean}.${ext}`;
+  if (existingExt && Object.hasOwn(CV_MIME_BY_EXTENSION, existingExt)) {
+    return `${clean.slice(0, -(existingExt.length + 1))}.${ext}`;
+  }
+  return `${clean}.${ext}`;
 }
 
 /**

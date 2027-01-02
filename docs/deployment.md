@@ -55,6 +55,8 @@ Background work runs inside the server and is turned off by environment variable
 | anonymizing dormant contacts of accounts with a retention period | 03:45 Paris time | `INDEZY_CONTACTS_RETENTION_ENABLED=false` |
 | all scheduled work at once, the above plus webhook deliveries, digests, saved search emails and session clean-up | | `INDEZY_SCHEDULING_ENABLED=false` |
 
+Additional runtime tuning variables (`application.yml`): `INDEZY_SCHEDULING_POOL_SIZE` (default `8`, shared scheduler pool size) and the 7 API rate-limit controls (`INDEZY_RATE_LIMIT_ENABLED`, `INDEZY_RATE_LIMIT_PUBLIC_PER_MINUTE`, `INDEZY_RATE_LIMIT_PUBLIC_HEAVY_PER_MINUTE`, `INDEZY_RATE_LIMIT_API_PER_MINUTE`, `INDEZY_RATE_LIMIT_HEAVY_PER_MINUTE`, `INDEZY_RATE_LIMIT_UPLOAD_PER_MINUTE`, `INDEZY_RATE_LIMIT_AI_PER_MINUTE`).
+
 ## Secrets
 
 External Secrets projects these Vault KV paths into `apps` (`infra/k8s/external-secrets.yaml`):
@@ -71,7 +73,9 @@ Onboarding generates missing `apps/indezy/runtime` fields (24 random bytes for t
 
 ## Malware scanning
 
-The server scans uploaded documents, receipt and project-attachment images, profile/LinkedIn CV imports
+The server scans uploaded documents, compliance papers, kept CVs (`/api/users/cv`), billing logos (`/api/users/billing/logo`),
+billing fonts (`/api/users/billing/font`), letterheads (`/api/users/billing/letterhead`), templates (`/api/users/billing/templates`),
+quote terms PDFs (`/api/users/billing/quote-terms-file`), receipt and project-attachment images, profile/LinkedIn CV imports
 (`/api/profile-import/{cv,linkedin}`), AI profile/posting PDFs (`/api/ai/profile-import`, `/api/ai/posting/pdf`),
 profile avatars (`/api/users/avatar`), and workspace JSON imports (`/api/users/import{,/preview}`) with the platform's
 ClamAV, which swirl-cloud runs in `infra` (`k8s/platform/clamav.yaml` there). The `kubernetes` profile calls

@@ -100,6 +100,8 @@ Environment variables of note:
   looks companies up in; tests point it at a closed local port.
 - `INDEZY_COMPANIES_BODACC_URL` (the DILA's `annonces-commerciales` records on opendatasoft): the BODACC announcements the
   company health check reads; tests point it at a closed local port.
+- `INDEZY_SCHEDULING_POOL_SIZE` (`8`): size of the Spring `@Scheduled` thread pool.
+- `INDEZY_RATE_LIMIT_*` (`ENABLED`, `PUBLIC_PER_MINUTE`, `PUBLIC_HEAVY_PER_MINUTE`, `API_PER_MINUTE`, `HEAVY_PER_MINUTE`, `UPLOAD_PER_MINUTE`, `AI_PER_MINUTE`): sliding-window API rate limits (disabled in `application-test.properties`).
 
 The other `indezy.offers.*` settings (`tick`, `request-delay`, `max-pages`, `retention-days`, `stale-run-after`,
 `user-agent`) have their defaults in `OfferProperties`. See [Features](./features.md#freelance-offer-feed) for what the
@@ -138,10 +140,10 @@ The backend is layered: `controller` (HTTP), `service` (business rules and trans
 the [Architecture Overview](./architecture.md).
 
 1. Start from the domain model and its relationships.
-2. Expose DTOs, never entities. Mark passwords, tokens, two-factor secrets/codes, API keys, and PII fields
-   (`*Email`, `*Phone`, `*Iban`, `*Bic`, `*emails*`, and names in auth/contact/public/service records) with
+2. Expose DTOs, never entities. Mark passwords, tokens, two-factor secrets/codes, API keys, Web Push keys (`p256dh`/`auth`), and PII fields
+   (`*Email`, `*Phone`, `*Iban`, `*Bic`, `*emails*`, and names in auth/contact/public/service/pdf records) with
    `@ToString.Exclude` or a redacted `toString()`, since Spring MVC logs bodies through `toString` at `DEBUG`;
-   `SensitiveToStringTest` scans `dto`, `model`, `controller`, `mail`, `service`, `admin`, `ai`, and `push` (including
+   `SensitiveToStringTest` scans `dto`, `model`, `controller`, `mail`, `pdf`, `service`, `admin`, `ai`, and `push` (including
    non-public records) and fails otherwise. Read such a body into a DTO, not a `Map`, whose `toString` prints every
    entry.
 3. Map requests and responses with MapStruct.

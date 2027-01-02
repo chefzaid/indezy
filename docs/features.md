@@ -2151,7 +2151,7 @@ address, an IBAN and, when VAT applies, a VAT number are set. Under portage the 
 does not. An **Accent colour** (`accentColor`, #RRGGBB, refused under a 3 to 1 contrast on white as too pale to read or
 print) draws the title, the table header and the rules of invoices, credit notes and quotes; it is part of the seller
 frozen at issue, so an issued document keeps the colour it had. A **Logo** (`POST`/`DELETE /api/users/billing/logo`, a
-PNG or JPEG of 2 MB at most, drawn anew at most 600 pixels on its longest side) is printed on the left above the seller,
+PNG or JPEG of 2 MB at most, scanned by ClamAV and drawn anew at most 600 pixels on its longest side) is printed on the left above the seller,
 or centred or on the right above both the seller and the title (`logoPlacement`), small, medium or large (`logoSize`:
 110 by 38, 160 by 56 or 220 by 80 points at most), both frozen at issue; each upload is a new logo (`GET /api/users/billing/logos/{id}`), so issued documents, which keep the id
 they were issued with, still print theirs. Logos go with the workspace. The **Font of invoices and quotes** (`font`) is Liberation Sans or Liberation Serif, both

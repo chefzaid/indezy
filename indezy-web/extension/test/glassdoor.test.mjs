@@ -261,6 +261,33 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
   });
   assert.equal(enDashSuffix.companyName, 'Capgemini');
 
+  const frAvisDevoteam = parseGlassdoorSnapshot({
+    title: 'Avis Devoteam | Glassdoor',
+    text: '4,2 étoiles sur 5 · Avis (1 234)',
+    url: 'https://www.glassdoor.fr/Avis/Devoteam.htm'
+  });
+  assert.equal(frAvisDevoteam.companyName, 'Devoteam');
+  assert.equal(frAvisDevoteam.overallRating, 4.2);
+  assert.equal(frAvisDevoteam.reviewCount, 1234);
+
+  const frAvisDeloitte = parseGlassdoorSnapshot({
+    title: 'Avis Deloitte : 3,8 sur 5 | Glassdoor',
+    text: '3.8 stars out of 5 · Reviews (1.2K)',
+    url: 'https://www.glassdoor.fr/Avis/Deloitte.htm'
+  });
+  assert.equal(frAvisDeloitte.companyName, 'Deloitte');
+  assert.equal(frAvisDeloitte.overallRating, 3.8);
+  assert.equal(frAvisDeloitte.reviewCount, 1200);
+
+  const frAvisDesEmployes = parseGlassdoorSnapshot({
+    title: 'Avis des employés chez Capgemini | Glassdoor',
+    text: '4.1 ⭐ · 850 avis',
+    url: 'https://www.glassdoor.fr/Avis/Capgemini.htm'
+  });
+  assert.equal(frAvisDesEmployes.companyName, 'Capgemini');
+  assert.equal(frAvisDesEmployes.overallRating, 4.1);
+  assert.equal(frAvisDesEmployes.reviewCount, 850);
+
   const merged = mergeGlassdoorSnapshots(
     { source: 'GLASSDOOR', companyName: null, overallRating: 4.1, recommendPercent: null, ceoApprovalPercent: null, reviewCount: null, sourceUrl: 'https://www.glassdoor.com/Overview/Acme.htm' },
     { source: 'GLASSDOOR', companyName: 'Acme', overallRating: 3.9, recommendPercent: 81, ceoApprovalPercent: 88, reviewCount: 540, sourceUrl: 'https://www.glassdoor.com/Overview/Acme.htm' }

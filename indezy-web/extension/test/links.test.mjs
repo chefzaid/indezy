@@ -111,6 +111,8 @@ test('ensures matching CV extensions and preserves kept CV across rotated token 
   assert.equal(ensureCvFilename('Libre', 'application/vnd.oasis.opendocument.text'), 'Libre.odt');
   assert.equal(ensureCvFilename(null, 'application/vnd.oasis.opendocument.text'), 'cv.odt');
   assert.equal(ensureCvFilename('cv.bin', 'application/pdf'), 'cv.bin.pdf');
+  assert.equal(ensureCvFilename('Jean-Dupont.pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'), 'Jean-Dupont.docx');
+  assert.equal(ensureCvFilename('Mon CV.', 'application/pdf'), 'Mon CV.pdf');
 
   assert.equal(resolveStoredCvProfileSelection({
     storedCvProfileId: 'kept', sameAccount: false, availableOptionValues: ['', 'kept', '42']

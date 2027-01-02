@@ -35,14 +35,16 @@ async function listProfiles(address, secret, preserveSelection = false, clearOnU
   listed = false;
   listedForBase = '';
   listedForToken = '';
-  const clearDynamicProfiles = () => {
+  const clearDynamicProfiles = (resetKept = false) => {
     for (const option of [...cvProfile.options].slice(2)) {
       option.remove();
     }
-    cvProfile.value = '';
+    if (resetKept || cvProfile.value !== 'kept') {
+      cvProfile.value = '';
+    }
   };
   if (!secret) {
-    clearDynamicProfiles();
+    clearDynamicProfiles(true);
     return 'none';
   }
   let profiles;

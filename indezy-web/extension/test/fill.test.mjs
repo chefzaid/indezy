@@ -1080,3 +1080,63 @@ test('guards third-party address/city/title/mission-name inputs and narrows NON_
     delete globalThis.document;
   }
 });
+
+test('guards third-party company, period/currency rates, project start dates, non-personal URLs, and required skills', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: attrs.tagName ?? 'INPUT',
+    type: attrs.type ?? (attrs.tagName === 'TEXTAREA' ? 'textarea' : 'text'),
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: attrs.label ? [{ textContent: attrs.label }] : [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const clientCompany = makeField({ name: 'client_company', label: 'Entreprise cliente' });
+  const prevCompany = makeField({ name: 'previous_company' });
+  const rateHourly = makeField({ name: 'rate_hourly' });
+  const currencyTjm = makeField({ name: 'currency_tjm', label: 'Devise du TJM' });
+  const projectStart = makeField({ type: 'date', name: 'project_start_date', label: 'Date de début du projet' });
+  const cvUrl = makeField({ type: 'url', name: 'cv_url' });
+  const gitlabUrl = makeField({ type: 'url', name: 'gitlab_url' });
+  const reqSkills = makeField({ tagName: 'TEXTAREA', name: 'required_skills', label: 'Compétences recherchées' });
+  const myCompany = makeField({ name: 'company' });
+  const myRate = makeField({ name: 'tjm' });
+  const myAvail = makeField({ type: 'date', name: 'availability_date' });
+  const mySite = makeField({ type: 'url', name: 'portfolio_url' });
+  const mySkills = makeField({ tagName: 'TEXTAREA', name: 'skills' });
+
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input') return [clientCompany, prevCompany, rateHourly, currencyTjm, projectStart, cvUrl, gitlabUrl, myCompany, myRate, myAvail, mySite];
+      if (selector === 'textarea') return [reqSkills, mySkills];
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(valuesOf({
+      company: 'Swirl SASU', targetDailyRate: 700, availabilityDate: '2026-05-01', website: 'https://swirl.dev', skills: ['Java', 'Angular']
+    }));
+    assert.equal(filled, 5);
+    assert.equal(clientCompany.value, '');
+    assert.equal(prevCompany.value, '');
+    assert.equal(rateHourly.value, '');
+    assert.equal(currencyTjm.value, '');
+    assert.equal(projectStart.value, '');
+    assert.equal(cvUrl.value, '');
+    assert.equal(gitlabUrl.value, '');
+    assert.equal(reqSkills.value, '');
+    assert.equal(myCompany.value, 'Swirl SASU');
+    assert.equal(myRate.value, '700');
+    assert.equal(myAvail.value, '2026-05-01');
+    assert.equal(mySite.value, 'https://swirl.dev');
+    assert.equal(mySkills.value, 'Java, Angular');
+  } finally {
+    delete globalThis.document;
+  }
+});

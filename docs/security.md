@@ -71,7 +71,7 @@ The default value must not be used for any internet-exposed deployment.
 Current backend rules:
 
 - `/auth/**` is public
-- `/public/**` is public: the endpoints of the `Public*Controller` classes (activity report validation, booking pages and booking `.ics`/cancellation links, shared compliance packs, public profiles and their public CV PDFs, shared CV links, private `.ics` calendar subscription feeds, testimonial links, saved-search/weekly-digest/network-notice/network-message unsubscribe links, signed network file links, network invitation links, quarterly market report, help feedback, public contact/support requests, and Resend inbound email webhooks). Each user-scoped surface is authorized by an unguessable token, HMAC signature, or webhook signature, and a public profile answers only when its owner turned it on (see the sections below)
+- `/public/**` is public: the endpoints of the `Public*Controller` classes (activity report validation, booking pages and booking `.ics`/cancellation links, shared compliance packs, public profiles and their public CV PDFs, shared CV links, private `.ics` calendar subscription feeds, testimonial links, saved-search/weekly-digest/network-notice/network-message unsubscribe links, signed network file links, network invitation links, quarterly market report, TJM/status calculators `/api/public/calculators`, Factur-X checker `/api/public/tools/facturx-check`, mission portals `/api/public/mission-portal/**`, help feedback, public contact/support requests, and Resend inbound email webhooks). Each user-scoped surface is authorized by an unguessable token, HMAC signature, or webhook signature, and a public profile answers only when its owner turned it on (see the sections below)
 - `/actuator/health`, `/actuator/health/**` and `/actuator/prometheus` are exposed on the internal management port `8081` in production (never routed through Traefik). The only other exposed actuator endpoint, `/actuator/info`, requires a JWT (`management.endpoints.web.exposure.include`), and health details are shown only to an authenticated caller (`show-details: when-authorized`)
 - `/v3/api-docs/**`, `/swagger-ui/**` and `/swagger-ui.html` are permitted only when `springdoc.api-docs.enabled` is true (`SecurityConfig`); the `kubernetes` profile sets `INDEZY_API_DOCS_ENABLED=false` and `INDEZY_SWAGGER_UI_ENABLED=false`
 - all other requests require a valid JWT (`anyRequest().authenticated()`); unauthenticated requests receive `401`
@@ -562,8 +562,9 @@ Opportunity files (`/api/projects/{id}/attachments`, see [ADR 0010](./adr/0010-a
   `Cache-Control: no-store, private`; the interface shows PDF and images from a `blob:` address of the content it read
   with the session's credentials.
 
-When `INDEZY_CLAMAV_HOST` is configured (as in production), uploaded opportunity files, profile/posting PDFs, avatars,
-and workspace JSON imports are streamed to ClamAV before being processed or written to PostgreSQL; infected files are
+When `INDEZY_CLAMAV_HOST` is configured (as in production), uploaded opportunity files, compliance documents, expense receipts,
+kept CVs, billing assets (logos `/api/users/billing/logo`, fonts, letterheads, templates, quote terms PDFs), network/support documents,
+profile/posting PDFs, avatars, and workspace JSON imports are streamed to ClamAV before being processed or written to PostgreSQL; infected files are
 rejected (`400`) and ClamAV timeouts fail closed with `503`.
 
 ## Shared Compliance Documents
@@ -595,7 +596,7 @@ send the current page or a link to Indezy's new-opportunity form (using `?from=l
 of visible page text truncated to 2,000 chars / 6,000 encoded chars in the URL fragment `#posting=`, keeping it out of
 server and proxy logs; `?from=link&url=` applies the same SSRF guard and hourly limit as a pasted link and creates
 nothing). For form filling, the user may optionally store a read-only personal API token in `chrome.storage.local`
-(never synced) so the extension can call `/api/application-profile`, `/api/application-profile/cv`, and
+(never synced) so the extension can call `/api/application-profile`, `/api/application-profile/cv` (including `?kept=true` for kept CVs, capped at `15 MiB` via `MAX_CV_BYTES` and restricted to canonical `application/*` CV MIME types), and
 `/api/application-profile/cv-profiles` and inject `fill.js` into the active tab on demand. On Glassdoor company pages,
 the popup also offers a user-initiated **Glassdoor snapshot** capture (`glassdoor.js`) that parses visible page metrics
 and opens `/clients?gdRating=...` to prefill the workspace's external benchmark snapshot.
@@ -676,7 +677,10 @@ API mocked, `/api/auth/sso` included, and service workers blocked so the mocks a
 
 The service worker keeps the latest answers of the main read endpoints in the browser's cache storage for seven days
 (`ngsw-config.json`, data group `workspace-reads`), so the app reads them offline. It keeps no download (PDF, export,
-file, compliance document), no session, API token or account export, nothing of the admin console or of the public
+file, compliance document), no live external-HTTP or operational-queue endpoint (`!/api/invoices/exchange-rate`,
+`!/api/invoices/template-preview`, `!/api/interview-steps/*/ics`, `!/api/contacts/*/personal-data`,
+`!/api/clients/*/health`, `!/api/clients/*/external-benchmarks`, `!/api/contacts/emails/status`,
+`!/api/contacts/emails/scheduled`, `!/api/network/companies/lookup`, `!/api/network/companies/watchlist`), no session, API token or account export, nothing of the admin console or of the public
 pages, and no write. Signing out deletes that data group's caches (`clearOfflineData`) and clears user-scoped
 `localStorage` keys (`USER_STORAGE_KEYS` and `USER_STORAGE_PREFIXES`: cashflow starting balance & per-year balances,
 recent network searches, dismissed status suggestions & review nudges, declined offer block/word suggestions, offer
