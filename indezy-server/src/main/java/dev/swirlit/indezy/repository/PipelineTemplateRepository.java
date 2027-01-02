@@ -24,13 +24,13 @@ public interface PipelineTemplateRepository extends JpaRepository<PipelineTempla
     @Query("SELECT t.freelance.id FROM PipelineTemplate t WHERE t.id = :id")
     Optional<Long> findOwnerFreelanceIdById(@Param("id") Long id);
 
-    /** Keeps the templates of a deleted client or ESN, for anyone; templates already loaded are read again. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    /** Keeps the templates of a deleted client or ESN, for anyone. */
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE PipelineTemplate t SET t.client = null WHERE t.client.id = :clientId")
     int detachClient(@Param("clientId") Long clientId);
 
     /** Batch-detaches templates of deleted clients in a single UPDATE statement. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE PipelineTemplate t SET t.client = null WHERE t.client.id IN :clientIds")
     int detachClients(@Param("clientIds") java.util.Collection<Long> clientIds);
 }

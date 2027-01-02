@@ -299,10 +299,10 @@ final class VoiceCaptureDeterministicParser {
         }
     }
 
-    record ProjectSnapshot(Long id, String role, Integer dailyRate, ClientSnapshot client, ClientSnapshot middleman) {
+    record ProjectSnapshot(Long id, String role, Integer dailyRate, ClientSnapshot client, ClientSnapshot middleman, Long version) {
         static ProjectSnapshot of(Project p) {
             return p == null ? null : new ProjectSnapshot(p.getId(), p.getRole(), p.getDailyRate(),
-                ClientSnapshot.of(p.getClient()), ClientSnapshot.of(p.getMiddleman()));
+                ClientSnapshot.of(p.getClient()), ClientSnapshot.of(p.getMiddleman()), p.getVersion());
         }
     }
 

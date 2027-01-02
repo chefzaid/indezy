@@ -91,7 +91,7 @@ public class OfferApplicationService {
                 state.setSeenAt(clock.instant());
             }
         }
-        List<OfferStateDto> saved = states.saveAll(group).stream().map(OfferStateService::toDto).toList();
+        List<OfferStateDto> saved = states.saveAllAndFlush(group).stream().map(OfferStateService::toDto).toList();
         DocumentLanguage language = request.language() == null ? DocumentLanguage.EN : request.language();
         JobOffer offer = group.get(0).getOffer();
         LocalDateTime sentAt = request.appliedOn().equals(today) ?
@@ -111,7 +111,7 @@ public class OfferApplicationService {
     public OfferStateDto withdraw(Long freelanceId, Long offerId) {
         List<JobOfferState> group = offerStates.groupStates(freelanceId, offerId);
         group.forEach(state -> state.setApplication(null));
-        return OfferStateDto.merged(offerId, states.saveAll(group).stream().map(OfferStateService::toDto).toList());
+        return OfferStateDto.merged(offerId, states.saveAllAndFlush(group).stream().map(OfferStateService::toDto).toList());
     }
 
     private void addStep(Long projectId, String title, LocalDateTime date, StepStatus status, JobOffer offer) {

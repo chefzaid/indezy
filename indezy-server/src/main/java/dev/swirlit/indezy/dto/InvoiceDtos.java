@@ -141,6 +141,10 @@ public final class InvoiceDtos {
 
     /** One buyer row for the monthly Déclaration Européenne de Services (DES). */
     public record DesLine(String buyerName, String buyerVatNumber, String countryCode, BigDecimal amountEur, int invoiceCount) {
+        @Override
+        public String toString() {
+            return "DesLine[countryCode=" + countryCode + ", amountEur=" + amountEur + ", invoiceCount=" + invoiceCount + "]";
+        }
     }
 
     /** Monthly DES summary for intra-EU reverse-charge B2B service invoices. */

@@ -10,7 +10,7 @@ import java.util.Collection;
 
 public interface NetworkFileContentRepository extends JpaRepository<NetworkFileContent, Long> {
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM NetworkFileContent c WHERE c.fileId IN :ids")
     void deleteByFileIdIn(@Param("ids") Collection<Long> ids);
 }

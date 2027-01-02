@@ -49,7 +49,7 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
     java.util.List<Object[]> findOwnerFreelanceIds(@Param("ids") java.util.Collection<Long> ids);
 
     /** The people {@code managerIds} managed now report to nobody: run before deleting them. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE Contact c SET c.manager = null WHERE c.manager.id IN :managerIds")
     int clearManager(@Param("managerIds") Collection<Long> managerIds);
 

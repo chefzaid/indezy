@@ -53,6 +53,12 @@ public class InboxReadingAiService {
         public Profile(String name, LocalDate availableFrom, Integer targetDailyRate, String bookingLink) {
             this(name, availableFrom, targetDailyRate, bookingLink, List.of(), null);
         }
+
+        @Override
+        public String toString() {
+            return "Profile[availableFrom=" + availableFrom + ", targetDailyRate=" + targetDailyRate +
+                ", busySlots=" + busySlots.size() + "]";
+        }
     }
 
     /** The model's answer. */

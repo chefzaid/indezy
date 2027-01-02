@@ -22,6 +22,10 @@ public final class CvShareDtos {
      */
     public record ShareRequest(Long profileId, @NotBlank @Size(max = 120) String recipient, DossierLayout layout, @Min(1) @Max(30) Integer days,
                                Long versionId) {
+        @Override
+        public String toString() {
+            return "ShareRequest[profileId=" + profileId + ", versionId=" + versionId + ", layout=" + layout + ", days=" + days + "]";
+        }
     }
 
     /**
@@ -31,6 +35,10 @@ public final class CvShareDtos {
     public record Share(Long id, Long profileId, String profileName, String recipient, DossierLayout layout, LocalDateTime createdAt,
                         Instant expiresAt, Instant revokedAt, boolean active, int openCount, int downloadCount, Instant lastOpenedAt,
                         Long versionId, Long projectId, Long version) {
+        @Override
+        public String toString() {
+            return "Share[id=" + id + ", profileId=" + profileId + ", versionId=" + versionId + ", active=" + active + "]";
+        }
     }
 
     /** A link just made: its token, shown this once. */
@@ -44,5 +52,9 @@ public final class CvShareDtos {
 
     /** What the link shows: whose CV (initials when anonymized), its headline, its language, until when. */
     public record PublicShare(String name, String headline, DocumentLanguage language, DossierLayout layout, Instant expiresAt) {
+        @Override
+        public String toString() {
+            return "PublicShare[language=" + language + ", layout=" + layout + ", expiresAt=" + expiresAt + "]";
+        }
     }
 }

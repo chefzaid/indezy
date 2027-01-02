@@ -26,6 +26,11 @@ public record ExpenseReportDocument(
         lines = List.copyOf(lines);
     }
 
+    @Override
+    public String toString() {
+        return "ExpenseReportDocument[language=" + language + ", month=" + month + ", lines=" + lines.size() + "]";
+    }
+
     /**
      * One expense: its number in the report (its receipt's too), its day, its category's name, what it was (its notes,
      * the distance and vehicle of a mileage allowance, its mission), its amounts before VAT, VAT and VAT included, whether

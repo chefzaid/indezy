@@ -13,7 +13,7 @@ public interface NetworkPostVersionRepository extends JpaRepository<NetworkPostV
     /** A post's earlier texts, the latest first. */
     List<NetworkPostVersion> findByPostIdOrderByCreatedAtDescIdDesc(Long postId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkPostVersion v where v.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
 

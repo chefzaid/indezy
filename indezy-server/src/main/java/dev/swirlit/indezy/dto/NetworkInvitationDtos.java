@@ -40,6 +40,10 @@ public final class NetworkInvitationDtos {
     public record SentInvitation(Long id, Long contactId, String contactName, String companyName,
                                  LocalDateTime invitedAt, LocalDateTime resentAt, LocalDateTime joinedAt,
                                  boolean declined, boolean canResend, Long version) {
+        @Override
+        public String toString() {
+            return "SentInvitation[id=" + id + ", contactId=" + contactId + ", declined=" + declined + ", canResend=" + canResend + "]";
+        }
     }
 
     /** An invitation as the person invited reads it from its link: who invites, and whether they declined. */

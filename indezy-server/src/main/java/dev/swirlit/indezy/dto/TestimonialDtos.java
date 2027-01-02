@@ -74,6 +74,11 @@ public final class TestimonialDtos {
         public PublicRequest(String freelancerName, String recipientName, boolean answered) {
             this(freelancerName, recipientName, answered, null);
         }
+
+        @Override
+        public String toString() {
+            return "PublicRequest[answered=" + answered + "]";
+        }
     }
 
     /** The author's testimonial; they agree to be named with it on the freelancer's public profile. */

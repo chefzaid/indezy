@@ -45,7 +45,7 @@ public interface NetworkNotificationRepository extends JpaRepository<NetworkNoti
                                                  @Param("actorId") Long actorId,
                                                  @Param("type") NetworkNotificationType type);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update NetworkNotification n set n.read = true where n.recipientId = :recipientId and n.read = false")
     int markRead(@Param("recipientId") Long recipientId);
 
@@ -62,12 +62,12 @@ public interface NetworkNotificationRepository extends JpaRepository<NetworkNoti
     void deleteByCommunityId(@Param("communityId") Long communityId);
 
     /** Deletes the reader's notifications of a kind about a post: the group they dismissed. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkNotification n where n.recipientId = :recipientId and n.type = :type and n.postId = :postId")
     int dismiss(@Param("recipientId") Long recipientId, @Param("type") NetworkNotificationType type, @Param("postId") Long postId);
 
     /** The same for a kind about no post (a follow, the moderators' word). */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkNotification n where n.recipientId = :recipientId and n.type = :type and n.postId is null")
     int dismissWithoutPost(@Param("recipientId") Long recipientId, @Param("type") NetworkNotificationType type);
 }

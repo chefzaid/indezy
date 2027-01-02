@@ -157,11 +157,11 @@ public interface JobOfferRepository extends JpaRepository<JobOffer, Long>, JpaSp
         "or s.application.appliedOn is not null))")
     List<Long> findDisposableIds(@Param("publishedBefore") Instant publishedBefore, @Param("now") Instant now);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query(value = "delete from job_offer_skills where offer_id in (:ids)", nativeQuery = true)
     int deleteSkillsOf(@Param("ids") Collection<Long> ids);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from JobOffer o where o.id in :ids")
     int deleteByIdIn(@Param("ids") Collection<Long> ids);
 }

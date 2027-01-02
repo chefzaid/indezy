@@ -16,11 +16,11 @@ public interface NetworkPostDismissalRepository extends JpaRepository<NetworkPos
     /** The member's latest 200 dismissals, the latest first. */
     List<NetworkPostDismissal> findTop200ByUserIdOrderByCreatedAtDesc(Long userId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkPostDismissal d where d.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkPostDismissal d where d.userId = :userId")
     void deleteByUserId(@Param("userId") Long userId);
 

@@ -23,7 +23,7 @@ public interface NetworkPostImpressionRepository extends JpaRepository<NetworkPo
         "(select p.id from NetworkPost p where p.authorId = :authorId)")
     long reachedSince(@Param("authorId") Long authorId, @Param("since") LocalDateTime since);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkPostImpression i where i.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
 }

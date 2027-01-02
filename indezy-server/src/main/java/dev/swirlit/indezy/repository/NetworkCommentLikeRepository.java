@@ -21,11 +21,11 @@ public interface NetworkCommentLikeRepository extends JpaRepository<NetworkComme
 
     List<NetworkCommentLike> findByUserIdOrderByCreatedAtAsc(Long userId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkCommentLike l where l.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkCommentLike l where l.commentId in :commentIds")
     void deleteByCommentIdIn(@Param("commentIds") Collection<Long> commentIds);
 }

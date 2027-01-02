@@ -36,6 +36,11 @@ public record ActivityReportDocument(
         days = List.copyOf(days);
     }
 
+    @Override
+    public String toString() {
+        return "ActivityReportDocument[month=" + month + ", status=" + status + ", days=" + days.size() + "]";
+    }
+
     /** The same report with the freelancer's company at its top. */
     public ActivityReportDocument withCompany(Company printed) {
         return new ActivityReportDocument(template, consultantName, clientName, middlemanName, missionRole, month, days, comment,
@@ -55,6 +60,11 @@ public record ActivityReportDocument(
         public Company {
             addressLines = List.copyOf(addressLines);
             legalLines = List.copyOf(legalLines);
+        }
+
+        @Override
+        public String toString() {
+            return "Company[logoId=" + logoId + ", font=" + font + ", theme=" + theme + "]";
         }
 
         public Company(String name, List<String> addressLines, List<String> legalLines, Long logoId, String contact) {

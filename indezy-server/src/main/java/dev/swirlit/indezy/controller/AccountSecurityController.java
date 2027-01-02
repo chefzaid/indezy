@@ -12,9 +12,11 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,6 +32,7 @@ import java.util.List;
 
 /** The signed-in account's open sessions, its activity log and its personal API tokens. */
 @RestController
+@Validated
 @RequestMapping("/users")
 @RequiredArgsConstructor
 @Tag(name = "Account security", description = "Open sessions, account activity and API tokens")
@@ -65,8 +68,12 @@ public class AccountSecurityController {
     @Operation(summary = "End one of the account's sessions")
     @DeleteMapping("/sessions/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void end(@PathVariable Long id) {
-        sessions.end(SecurityUtils.getCurrentUserId(), id, SecurityUtils.getCurrentSessionId());
+    public void end(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        if (version != null) {
+            sessions.end(SecurityUtils.getCurrentUserId(), id, SecurityUtils.getCurrentSessionId(), version);
+        } else {
+            sessions.end(SecurityUtils.getCurrentUserId(), id, SecurityUtils.getCurrentSessionId());
+        }
     }
 
     @Operation(summary = "End every session of the account but this one")
@@ -77,7 +84,7 @@ public class AccountSecurityController {
 
     @Operation(summary = "The account's activity, newest first, 20 a page")
     @GetMapping("/activity")
-    public AccountSecurityDtos.EventPage activity(@RequestParam(defaultValue = "0") int page) {
+    public AccountSecurityDtos.EventPage activity(@RequestParam(defaultValue = "0") @Min(0) int page) {
         return events.page(SecurityUtils.getCurrentUserId(), page);
     }
 

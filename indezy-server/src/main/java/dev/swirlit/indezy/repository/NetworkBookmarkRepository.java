@@ -82,7 +82,7 @@ public interface NetworkBookmarkRepository extends JpaRepository<NetworkBookmark
     Page<NetworkFile> findReadableSavedDocuments(@Param("userId") Long userId, @Param("hidden") Collection<Long> hidden,
                                                  @Param("closed") Collection<Long> closed, Pageable page);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkBookmark b where b.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
 

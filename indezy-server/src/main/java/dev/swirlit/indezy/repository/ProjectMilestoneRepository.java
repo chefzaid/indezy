@@ -24,7 +24,7 @@ public interface ProjectMilestoneRepository extends JpaRepository<ProjectMilesto
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")
     List<ProjectMilestone> findByFreelanceIdOrderByProjectIdAscSortOrderAscIdAsc(Long freelanceId);
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE ProjectMilestone m SET m.invoiceId = NULL, m.status = dev.swirlit.indezy.model.enums.MilestoneStatus.READY " +
         "WHERE m.invoiceId = :invoiceId")
     int releaseInvoice(@Param("invoiceId") Long invoiceId);

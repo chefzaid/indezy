@@ -6,4 +6,8 @@ package dev.swirlit.indezy.dto;
  */
 public record CompanyDto(String siren, String name, String address, String postalCode, String city, String nafCode,
                          String legalForm, String vatNumber, boolean closed) {
+    @Override
+    public String toString() {
+        return "CompanyDto[name=" + name + ", city=" + city + ", nafCode=" + nafCode + ", closed=" + closed + "]";
+    }
 }

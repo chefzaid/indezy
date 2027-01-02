@@ -103,6 +103,10 @@ public final class MissionPortalDtos {
         Instant decidedAt,
         String decisionComment
     ) {
+        @Override
+        public String toString() {
+            return "PortalCra[id=" + id + ", year=" + year + ", month=" + month + ", status=" + status + "]";
+        }
     }
 
     public record PortalInvoice(

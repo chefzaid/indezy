@@ -88,8 +88,10 @@ class UserControllerTest {
         when(userService.uploadAvatar(7L, file, null)).thenThrow(new IOException("disk"));
         assertThat(controller.uploadAvatar(file, null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 
-        assertThat(controller.completeOnboarding().getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(controller.completeOnboarding(null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         verify(userService).completeOnboarding(7L);
+        assertThat(controller.completeOnboarding(4L).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        verify(userService).completeOnboarding(7L, 4L);
 
         when(adminService.isAdmin(7L)).thenReturn(true);
         when(featureFlagService.all()).thenReturn(Map.of());

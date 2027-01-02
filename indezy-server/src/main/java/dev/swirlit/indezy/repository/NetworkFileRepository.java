@@ -28,7 +28,7 @@ public interface NetworkFileRepository extends JpaRepository<NetworkFile, Long> 
     @Query("SELECT f.id FROM NetworkFile f WHERE f.postId IS NULL AND f.messageId IS NULL AND f.heldId IS NULL AND f.draftId IS NULL AND f.createdAt < :before")
     List<Long> unattachedBefore(@Param("before") LocalDateTime before);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM NetworkFile f WHERE f.id IN :ids")
     void deleteByIdIn(@Param("ids") Collection<Long> ids);
 

@@ -321,6 +321,7 @@ public class ContactPrivacyService {
                 Long freelanceId = contact.getFreelance() == null ? null : contact.getFreelance().getId();
                 String email = contact.getEmail();
                 String normalizedEmail = email == null || email.isBlank() ? null : email.strip();
+                String fullName = fullNameOf(contact);
                 if (freelanceId != null && normalizedEmail != null) {
                     List<String> emails = List.of(normalizedEmail.toLowerCase(Locale.ROOT));
                     if (missionPortalLinks != null) {
@@ -342,7 +343,6 @@ public class ContactPrivacyService {
                         invitations.deleteByInviterIdAndEmailHashIn(userId, List.of(NetworkInvitationService.hash(normalizedEmail)));
                     }
                 }
-                String fullName = fullNameOf(contact);
                 if (freelanceId != null && fullName != null) {
                     List<String> names = List.of(fullName.toLowerCase(Locale.ROOT));
                     if (activityReports != null) {

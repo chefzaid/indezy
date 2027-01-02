@@ -14,6 +14,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,6 +32,7 @@ import java.util.List;
 
 /** The workspace's compliance documents and the links that share them. Another workspace's answer 404. */
 @RestController
+@Validated
 @RequiredArgsConstructor
 @Tag(name = "Compliance documents", description = "Certificates and papers ESNs ask for, and the links that share them")
 public class ComplianceController {

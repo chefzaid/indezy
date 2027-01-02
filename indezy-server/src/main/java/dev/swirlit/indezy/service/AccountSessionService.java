@@ -118,7 +118,8 @@ public class AccountSessionService {
     public List<AccountSecurityDtos.Session> list(Long userId, Long currentId) {
         return sessions.findByUserIdAndRevokedAtIsNullAndExpiresAtAfter(userId, LocalDateTime.now(clock)).stream()
             .map(session -> new AccountSecurityDtos.Session(session.getId(), session.getMethod(), session.getDevice(),
-                session.getCreatedAt(), session.getLastSeenAt(), session.getExpiresAt(), session.getId().equals(currentId)))
+                session.getCreatedAt(), session.getLastSeenAt(), session.getExpiresAt(), session.getId().equals(currentId),
+                session.getVersion()))
             .sorted(Comparator.comparing(AccountSecurityDtos.Session::current).reversed()
                 .thenComparing(AccountSecurityDtos.Session::lastSeenAt, Comparator.nullsLast(Comparator.reverseOrder())))
             .toList();
@@ -136,11 +137,19 @@ public class AccountSessionService {
     /** Ends one of the account's sessions: signing out when it is the current one, recording the event after commit. */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void end(Long userId, Long sessionId, Long currentId) {
+        end(userId, sessionId, currentId, null);
+    }
+
+    /** Ends one of the account's sessions with optional optimistic-lock version verification. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void end(Long userId, Long sessionId, Long currentId, Long version) {
         String device = transactions.write(() -> {
             AccountSession session = sessions.findByIdAndUserId(sessionId, userId)
                 .filter(found -> found.getRevokedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Session not found"));
+            OptimisticLocks.check(AccountSession.class, sessionId, version, session.getVersion());
             session.setRevokedAt(LocalDateTime.now(clock));
+            sessions.saveAndFlush(session);
             return session.getDevice();
         });
         events.record(userId, Objects.equals(sessionId, currentId) ? AccountEventType.SIGNED_OUT : AccountEventType.SESSION_REVOKED, device);

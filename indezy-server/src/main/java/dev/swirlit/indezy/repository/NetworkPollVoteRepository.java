@@ -16,7 +16,7 @@ public interface NetworkPollVoteRepository extends JpaRepository<NetworkPollVote
 
     List<NetworkPollVote> findByPostIdIn(Collection<Long> postIds);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkPollVote v where v.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
 

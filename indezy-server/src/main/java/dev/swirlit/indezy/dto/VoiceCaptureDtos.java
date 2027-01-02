@@ -66,7 +66,8 @@ public final class VoiceCaptureDtos {
         Integer remoteDaysPerMonth,
         String city,
         LocalDate startDate,
-        ProjectStatus status) {
+        ProjectStatus status,
+        Long matchedProjectVersion) {
     }
 
     public record InteractionProposal(
@@ -130,5 +131,11 @@ public final class VoiceCaptureDtos {
         String projectRole,
         Long interactionId,
         Long nextActionStepId) {
+
+        @Override
+        public String toString() {
+            return "CommitResponse[clientId=" + clientId + ", contactId=" + contactId + ", projectId=" + projectId +
+                ", interactionId=" + interactionId + ", nextActionStepId=" + nextActionStepId + "]";
+        }
     }
 }

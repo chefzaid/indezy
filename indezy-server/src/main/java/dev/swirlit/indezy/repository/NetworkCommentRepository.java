@@ -23,7 +23,7 @@ public interface NetworkCommentRepository extends JpaRepository<NetworkComment, 
 
     long countByAuthorIdAndCreatedAtAfter(Long authorId, LocalDateTime since);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkComment c where c.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
 

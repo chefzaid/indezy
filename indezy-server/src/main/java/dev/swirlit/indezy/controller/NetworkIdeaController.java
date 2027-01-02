@@ -7,9 +7,11 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** The member network's ideas board: ideas for Indezy that members propose and vote for, answered by the administrators. */
 @RestController
+@Validated
 @RequestMapping("/network/ideas")
 @RequiredArgsConstructor
 @Tag(name = "Network", description = "The member network of freelancers, joined by choice")
@@ -35,7 +38,7 @@ public class NetworkIdeaController {
     @GetMapping
     public NetworkIdeaDtos.Ideas list(@RequestParam(defaultValue = "TOP") NetworkIdeaService.Order sort,
                                       @RequestParam(required = false) NetworkIdeaStatus status,
-                                      @RequestParam(defaultValue = "") @Size(max = 100) String q, @RequestParam(defaultValue = "0") int page) {
+                                      @RequestParam(defaultValue = "") @Size(max = 100) String q, @RequestParam(defaultValue = "0") @Min(0) int page) {
         return ideas.list(SecurityUtils.getCurrentUserId(), sort, status, q, page);
     }
 

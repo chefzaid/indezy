@@ -279,7 +279,8 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public List<AdminDtos.FeatureState> features() {
-        return toFeatureStates(flags.all());
+        List<AdminDtos.FeatureState> persisted = flags.states();
+        return persisted != null && !persisted.isEmpty() ? persisted : toFeatureStates(flags.all());
     }
 
     /** Turns a feature on or off; {@link FeatureFlagService#set} owns the transaction and race retry. */
@@ -293,7 +294,8 @@ public class AdminService {
     public List<AdminDtos.FeatureState> setFeature(Long adminId, FeatureFlag flag, boolean enabled, Long version) {
         Map<FeatureFlag, Boolean> updated = flags.set(flag, enabled, version);
         log.info("Administrator {} turned {} {}", adminId, flag, enabled ? "on" : "off");
-        return toFeatureStates(updated);
+        List<AdminDtos.FeatureState> persisted = flags.states();
+        return persisted != null && !persisted.isEmpty() ? persisted : toFeatureStates(updated);
     }
 
     private User requireAccount(Long accountId) {

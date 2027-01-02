@@ -46,6 +46,11 @@ public final class ProspectionSequenceDtos {
         Instant nextSendAt,
         CampaignRecipientStatus status,
         Long version) {
+        @Override
+        public String toString() {
+            return "RecipientView[id=" + id + ", contactId=" + contactId + ", currentStep=" + currentStep +
+                ", status=" + status + ", version=" + version + "]";
+        }
     }
 
     public record CreateSequenceRequest(

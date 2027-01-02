@@ -13,6 +13,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+import lombok.ToString;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -81,6 +82,7 @@ public class ProjectDto {
     @Max(MONTHS_MAX)
     private Integer orderRenewalInMonths;
     /** Where the mission is worked, when not at the client's address; the commute goes there. */
+    @ToString.Exclude
     @Size(max = 255)
     private String workAddress;
     /** Where the mission is worked, as shown: its place of work, else its client's city; read only. */

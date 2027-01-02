@@ -30,7 +30,7 @@ public interface NetworkLikeRepository extends JpaRepository<NetworkLike, Long> 
         "where l.postId = :postId and m.active = true order by l.createdAt desc")
     List<Object[]> likerRows(@Param("postId") Long postId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkLike l where l.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
 }

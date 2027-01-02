@@ -409,7 +409,8 @@ public class VoiceCaptureAiService {
             ext.remoteDaysPerMonth(),
             ext.workCity() != null ? ext.workCity() : ext.companyCity(),
             ext.startDate(),
-            ext.status() != null ? ext.status() : ProjectStatus.CONTACT
+            ext.status() != null ? ext.status() : ProjectStatus.CONTACT,
+            ctxProject != null ? ctxProject.version() : null
         );
         InteractionProposal interactionProposal = new InteractionProposal(
             ext.channel() != null ? ext.channel() : InteractionChannel.PHONE,

@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.dto.AdminDtos;
 import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.model.FeatureFlagState;
 import dev.swirlit.indezy.model.enums.FeatureFlag;
@@ -11,7 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -48,6 +51,23 @@ public class FeatureFlagService {
             read(false);
         }
         return Map.copyOf(snapshot);
+    }
+
+    /** Every feature with its persisted optimistic-lock version (null for defaults not yet persisted). */
+    @Transactional(readOnly = true)
+    public List<AdminDtos.FeatureState> states() {
+        Map<FeatureFlag, FeatureFlagState> persisted = new EnumMap<>(FeatureFlag.class);
+        for (FeatureFlagState row : states.findAll()) {
+            persisted.put(row.getFlag(), row);
+        }
+        return Arrays.stream(FeatureFlag.values())
+            .map(flag -> {
+                FeatureFlagState row = persisted.get(flag);
+                return row != null ?
+                    new AdminDtos.FeatureState(flag, row.isEnabled(), row.getVersion()) :
+                    new AdminDtos.FeatureState(flag, flag.enabledByDefault(), null);
+            })
+            .toList();
     }
 
     @RetriedOnRace

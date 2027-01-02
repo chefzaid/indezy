@@ -110,8 +110,14 @@ public class UserService {
 
     /** Ends the welcome steps of a new account, finished or skipped; signing in no longer leads to them. */
     public void completeOnboarding(Long userId) {
+        completeOnboarding(userId, null);
+    }
+
+    /** Ends the welcome steps of a new account, enforcing an optional optimistic-lock version on the user row. */
+    public void completeOnboarding(Long userId, Long version) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
+        OptimisticLocks.check(User.class, userId, version, user.getVersion());
         user.setOnboardingPending(false);
         userRepository.saveAndFlush(user);
     }

@@ -13,7 +13,11 @@ public final class AccountSecurityDtos {
     }
 
     public record Session(Long id, SignInMethod method, String device, LocalDateTime createdAt, LocalDateTime lastSeenAt,
-                          LocalDateTime expiresAt, boolean current) {
+                          LocalDateTime expiresAt, boolean current, Long version) {
+        public Session(Long id, SignInMethod method, String device, LocalDateTime createdAt, LocalDateTime lastSeenAt,
+                       LocalDateTime expiresAt, boolean current) {
+            this(id, method, device, createdAt, lastSeenAt, expiresAt, current, null);
+        }
     }
 
     /** Full retained session record for GDPR data-portability export (includes revoked and expired sessions). */

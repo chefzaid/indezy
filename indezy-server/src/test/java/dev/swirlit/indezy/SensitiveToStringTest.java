@@ -43,14 +43,16 @@ class SensitiveToStringTest {
 
     private static final List<String> SCANNED_PACKAGES = List.of("dev.swirlit.indezy.dto", "dev.swirlit.indezy.model");
     private static final List<String> RECORD_PACKAGES = List.of(
-        "dev.swirlit.indezy.admin", "dev.swirlit.indezy.ai", "dev.swirlit.indezy.controller",
-        "dev.swirlit.indezy.mail", "dev.swirlit.indezy.pdf", "dev.swirlit.indezy.push", "dev.swirlit.indezy.service");
+        "dev.swirlit.indezy.admin", "dev.swirlit.indezy.ai", "dev.swirlit.indezy.config",
+        "dev.swirlit.indezy.controller", "dev.swirlit.indezy.mail", "dev.swirlit.indezy.pdf",
+        "dev.swirlit.indezy.push", "dev.swirlit.indezy.realtime", "dev.swirlit.indezy.scraping",
+        "dev.swirlit.indezy.security", "dev.swirlit.indezy.service");
     /** A bare {@code code} is the two-factor code of a request; a qualified one, such as a postal code, is not a secret. */
     private static final Pattern SECRET_FIELD =
         Pattern.compile("(?i)code|p256dh|auth|.*(password|secret|token|totp|otpauth|backupcode|recoverycode|apikey).*");
     private static final Set<String> IDENTITY_FIELDS = Set.of("email", "phone", "firstName", "lastName", "fullName", "address");
-    /** A person's contact or banking details: a class holding one holds personal data. */
-    private static final Pattern CONTACT_FIELD = Pattern.compile("(?i).*(emails?|phone|iban|bic)$");
+    /** A person's contact, tax or banking details: a class holding one holds personal/financial data. */
+    private static final Pattern CONTACT_FIELD = Pattern.compile("(?i).*(emails?|phone|iban|bic|siret|vatnumber|recipientname|consultantname)$");
 
     @Test
     void scan_ShouldFindEveryClassHoldingASecretOrNestedInOne() {

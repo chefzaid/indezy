@@ -275,6 +275,38 @@ class ApiRateLimitFilterTest {
     }
 
     @Test
+    void classifiesPass22PromotedTiers() {
+        for (String heavyPost : List.of("/network/posts/9/comments", "/network/events/5/comments", "/network/conversations",
+                "/network/posts/9/poll/close", "/network/posts/impressions", "/support/requests/4/resolve",
+                "/quotes/7/extend", "/prospection-sequences/2/recipients/11/pause",
+                "/prospection-sequences/2/recipients/11/resume")) {
+            assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyPost, "1.2.3.4"), heavyPost))
+                .as("POST %s", heavyPost)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyPut : List.of("/network/conversations/3/request", "/network/members/alice/block",
+                "/network/members/alice/mute", "/network/members/alice/follow", "/network/follow-requests/alice")) {
+            assertThat(ApiRateLimitFilter.classify(request("PUT", "/api" + heavyPut, "1.2.3.4"), heavyPut))
+                .as("PUT %s", heavyPut)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyDelete : List.of("/network/conversations/3/request", "/network/membership",
+                "/network/follow-requests/alice")) {
+            assertThat(ApiRateLimitFilter.classify(request("DELETE", "/api" + heavyDelete, "1.2.3.4"), heavyDelete))
+                .as("DELETE %s", heavyDelete)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyGet : List.of("/projects/transition-plans/active", "/network/activity", "/network/feed",
+                "/network/feed/missions", "/network/members", "/network/tags/trending")) {
+            assertThat(ApiRateLimitFilter.classify(request("GET", "/api" + heavyGet, "1.2.3.4"), heavyGet))
+                .as("GET %s", heavyGet)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/network/members/alice", "1.2.3.4"), "/network/members/alice"))
+            .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
+    }
+
+    @Test
     void classifiesAllTiersAndKeysAuthenticatedUsersSeparately() throws Exception {
         MutableClock clock = new MutableClock(Instant.parse("2026-06-01T10:00:00Z"));
         ApiRateLimitFilter filter = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(5, 2, 5, 2, 2, 1));

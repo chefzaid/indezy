@@ -122,8 +122,12 @@ public class UserController {
     @Operation(summary = "Finish or skip the welcome steps of a new account")
     @PostMapping("/onboarding/complete")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public ResponseEntity<Void> completeOnboarding() {
-        userService.completeOnboarding(SecurityUtils.getCurrentUserId());
+    public ResponseEntity<Void> completeOnboarding(@RequestParam(required = false) Long version) {
+        if (version != null) {
+            userService.completeOnboarding(SecurityUtils.getCurrentUserId(), version);
+        } else {
+            userService.completeOnboarding(SecurityUtils.getCurrentUserId());
+        }
         return ResponseEntity.noContent().build();
     }
 

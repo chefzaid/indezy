@@ -41,12 +41,22 @@ public final class ComplianceDtos {
         public PackRequest {
             documentIds = documentIds == null ? null : List.copyOf(documentIds);
         }
+
+        @Override
+        public String toString() {
+            return "PackRequest[documents=" + (documentIds == null ? 0 : documentIds.size()) + ", days=" + days + "]";
+        }
     }
 
     public record Pack(Long id, String recipient, List<Long> documentIds, LocalDateTime createdAt, Instant expiresAt, Instant revokedAt,
                        boolean active, int openCount, Instant lastOpenedAt, Long version) {
         public Pack {
             documentIds = List.copyOf(documentIds);
+        }
+
+        @Override
+        public String toString() {
+            return "Pack[id=" + id + ", active=" + active + ", openCount=" + openCount + "]";
         }
     }
 
@@ -62,6 +72,11 @@ public final class ComplianceDtos {
     public record PublicPack(String sharedBy, String recipient, Instant expiresAt, List<PublicDocument> documents) {
         public PublicPack {
             documents = List.copyOf(documents);
+        }
+
+        @Override
+        public String toString() {
+            return "PublicPack[expiresAt=" + expiresAt + ", documents=" + documents.size() + "]";
         }
     }
 

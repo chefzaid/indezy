@@ -29,6 +29,10 @@ public final class InterviewBriefDtos {
     }
 
     public record InteractionBrief(Long id, LocalDate occurredOn, String channel, String contactName, String summary) {
+        @Override
+        public String toString() {
+            return "InteractionBrief[id=" + id + ", occurredOn=" + occurredOn + ", channel=" + channel + "]";
+        }
     }
 
     public record ChecklistItemBrief(String text, boolean done) {

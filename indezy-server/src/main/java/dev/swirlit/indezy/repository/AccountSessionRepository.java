@@ -28,7 +28,7 @@ public interface AccountSessionRepository extends JpaRepository<AccountSession, 
     Optional<AccountSession> findByIdAndUserId(Long id, Long userId);
 
     /** Ends every open session of the account but {@code keepId} (-1 keeps none); answers how many ended. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE AccountSession s SET s.revokedAt = :now WHERE s.userId = :userId AND s.revokedAt IS NULL " +
         "AND s.expiresAt > :now AND s.id <> :keepId")
     int revokeAll(@Param("userId") Long userId, @Param("keepId") Long keepId, @Param("now") LocalDateTime now);

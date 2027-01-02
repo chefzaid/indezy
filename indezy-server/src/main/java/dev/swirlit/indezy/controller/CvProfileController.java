@@ -18,6 +18,7 @@ import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,6 +33,7 @@ import java.util.List;
 
 /** The workspace's CV profiles. Another workspace's profile answers 404. */
 @RestController
+@Validated
 @RequiredArgsConstructor
 @Tag(name = "CV profiles", description = "Named positionings of the profile, each drawn as its own dossier de compétences")
 public class CvProfileController {

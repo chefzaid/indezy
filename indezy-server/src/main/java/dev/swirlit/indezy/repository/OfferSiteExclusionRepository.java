@@ -18,7 +18,7 @@ public interface OfferSiteExclusionRepository extends JpaRepository<OfferSiteExc
 
     boolean existsByFreelanceIdAndSite(Long freelanceId, OfferSite site);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from OfferSiteExclusion e where e.freelance.id = :freelanceId and e.site = :site")
     int deleteByFreelanceIdAndSite(@Param("freelanceId") Long freelanceId, @Param("site") OfferSite site);
 }

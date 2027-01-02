@@ -19,7 +19,7 @@ public interface NetworkMessageReactionRepository extends JpaRepository<NetworkM
     /** For the account's data export. */
     List<NetworkMessageReaction> findByUserId(Long userId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkMessageReaction r where r.messageId in :messageIds")
     void deleteByMessageIdIn(@Param("messageIds") Collection<Long> messageIds);
 }

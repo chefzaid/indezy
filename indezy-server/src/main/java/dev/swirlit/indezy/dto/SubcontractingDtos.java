@@ -54,6 +54,12 @@ public final class SubcontractingDtos {
         public SubcontractorView {
             entries = entries == null ? List.of() : List.copyOf(entries);
         }
+
+        @Override
+        public String toString() {
+            return "SubcontractorView[id=" + id + ", projectId=" + projectId + ", contactId=" + contactId +
+                ", entries=" + entries.size() + ", version=" + version + "]";
+        }
     }
 
     public record SubcontractorWrite(

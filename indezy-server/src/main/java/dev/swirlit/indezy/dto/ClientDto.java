@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import dev.swirlit.indezy.util.BillingText;
 import lombok.Data;
+import lombok.ToString;
 
 import java.time.LocalDateTime;
 
@@ -25,6 +26,7 @@ public class ClientDto {
     @Size(max = 255)
     private String companyName;
 
+    @ToString.Exclude
     @Size(max = 255)
     private String address;
 
@@ -51,12 +53,15 @@ public class ClientDto {
     private String blacklistReason;
 
     // Billing: what the client's invoices state of it
+    @ToString.Exclude
     @Pattern(regexp = "\\d{9}", message = "A SIREN has 9 digits")
     private String siren;
 
+    @ToString.Exclude
     @Pattern(regexp = "\\d{14}", message = "A SIRET has 14 digits")
     private String siret;
 
+    @ToString.Exclude
     @Pattern(regexp = "[A-Z]{2}[0-9A-Z]{2,13}", message = "A VAT number starts with its country code")
     private String vatNumber;
 

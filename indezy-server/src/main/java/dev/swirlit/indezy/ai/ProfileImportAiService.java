@@ -96,6 +96,10 @@ public class ProfileImportAiService {
 
     /** A recommendation received (e.g. from LinkedIn), to import as a pending testimonial. */
     public record Recommendation(String authorName, String authorTitle, String text) {
+        @Override
+        public String toString() {
+            return "Recommendation[textLength=" + (text == null ? 0 : text.length()) + "]";
+        }
     }
 
     /** What the CV says. */

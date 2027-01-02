@@ -50,7 +50,7 @@ class OfferApplicationServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(states.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(states.saveAllAndFlush(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test

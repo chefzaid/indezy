@@ -96,7 +96,7 @@ public interface NetworkMessageRepository extends JpaRepository<NetworkMessage, 
 
     List<NetworkMessage> findBySenderIdOrderByCreatedAtAsc(Long senderId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkMessage m where m.conversationId = :conversationId")
     void deleteByConversationId(@Param("conversationId") Long conversationId);
 }

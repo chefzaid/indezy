@@ -18,7 +18,7 @@ public interface OfferBoardVisitRepository extends JpaRepository<OfferBoardVisit
 
     Optional<OfferBoardVisit> findByFreelanceIdAndSite(Long freelanceId, OfferLeftOutSite site);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from OfferBoardVisit v where v.freelance.id = :freelanceId and v.site = :site")
     int deleteByFreelanceIdAndSite(@Param("freelanceId") Long freelanceId, @Param("site") OfferLeftOutSite site);
 }
