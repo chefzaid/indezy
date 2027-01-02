@@ -180,12 +180,14 @@ export function updateNetworkDraft(
   return ctx.http.put<NetworkDraft>(`${ctx.apiUrl}/drafts/${id}`, body);
 }
 
-export function deleteNetworkDraft(ctx: NetworkApiContext, id: number): Observable<void> {
-  return ctx.http.delete<void>(`${ctx.apiUrl}/drafts/${id}`);
+export function deleteNetworkDraft(ctx: NetworkApiContext, id: number, version?: number): Observable<void> {
+  const options = version !== undefined ? { params: { version } } : {};
+  return ctx.http.delete<void>(`${ctx.apiUrl}/drafts/${id}`, options);
 }
 
-export function publishNetworkDraft(ctx: NetworkApiContext, id: number): Observable<NetworkPost | HeldForReview> {
-  return ctx.http.post<NetworkPost | HeldForReview>(`${ctx.apiUrl}/drafts/${id}/publish`, null);
+export function publishNetworkDraft(ctx: NetworkApiContext, id: number, version?: number): Observable<NetworkPost | HeldForReview> {
+  const options = version !== undefined ? { params: { version } } : {};
+  return ctx.http.post<NetworkPost | HeldForReview>(`${ctx.apiUrl}/drafts/${id}/publish`, null, options);
 }
 
 export function repostNetworkPost(ctx: NetworkApiContext, id: number, text: string): Observable<NetworkPost> {
@@ -220,8 +222,9 @@ export function fetchPostVersions(ctx: NetworkApiContext, id: number): Observabl
   return ctx.http.get<NetworkPostVersion[]>(`${ctx.apiUrl}/posts/${id}/versions`);
 }
 
-export function removeNetworkPost(ctx: NetworkApiContext, id: number): Observable<void> {
-  return ctx.http.delete<void>(`${ctx.apiUrl}/posts/${id}`);
+export function removeNetworkPost(ctx: NetworkApiContext, id: number, version?: number): Observable<void> {
+  const options = version !== undefined ? { params: { version } } : {};
+  return ctx.http.delete<void>(`${ctx.apiUrl}/posts/${id}`, options);
 }
 
 export function reactToNetworkPost(ctx: NetworkApiContext, id: number, reaction: Reaction | null): Observable<NetworkPost> {

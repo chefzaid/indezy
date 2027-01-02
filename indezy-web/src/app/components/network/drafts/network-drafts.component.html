@@ -75,11 +75,11 @@
             </p>
           }
           <div class="actions">
-            <button mat-button type="button" [disabled]="deletingIds.has(draft.id)" (click)="remove(draft)" data-draft-delete>{{ 'common.delete' | translate }}</button>
-            <button mat-stroked-button type="button" (click)="startEdit(draft)" [disabled]="publishing.has(draft.id)" [attr.aria-expanded]="editingId === draft.id" data-draft-edit>
+            <button mat-button type="button" [disabled]="isDraftBusy(draft.id)" (click)="remove(draft)" data-draft-delete>{{ 'common.delete' | translate }}</button>
+            <button mat-stroked-button type="button" (click)="startEdit(draft)" [disabled]="isDraftBusy(draft.id)" [attr.aria-expanded]="editingId === draft.id" data-draft-edit>
               {{ 'common.edit' | translate }}
             </button>
-            <button mat-flat-button color="primary" type="button" (click)="publish(draft)" [disabled]="publishing.has(draft.id)" data-draft-publish>{{ 'network.drafts.publish' | translate }}</button>
+            <button mat-flat-button color="primary" type="button" (click)="publish(draft)" [disabled]="isDraftBusy(draft.id)" data-draft-publish>{{ 'network.drafts.publish' | translate }}</button>
           </div>
         }
       </li>

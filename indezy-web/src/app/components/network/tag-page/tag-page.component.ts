@@ -16,8 +16,10 @@ import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { NetworkMeetupsService } from '../../../services/network/network-meetups.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { confirmAndDeleteFeedPost } from '../feed/network-feed-stream.helper';
 import { PostCardComponent } from '../post-card/post-card.component';
 import { EventCardComponent } from '../events/event-card.component';
 import { NetworkNavComponent } from '../nav/network-nav.component';
@@ -40,11 +42,13 @@ export class TagPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly offers = inject(OfferService);
   private readonly capabilities = inject(CapabilitiesService);
   private readonly meetups = inject(NetworkMeetupsService);
+  private readonly deletingPostIds = new Set<number>();
 
   page: TagPage | null = null;
   posts: NetworkPost[] = [];
@@ -126,15 +130,19 @@ export class TagPageComponent implements OnInit {
     }
     this.loadingMore = true;
     this.moreSub?.unsubscribe();
-    this.moreSub = this.network.tagPage(this.page.tag, this.page.posts.page + 1, this.sort).subscribe({
+    this.moreSub = this.network.tagPage(this.page.tag, this.page.posts.page + 1, this.sort)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: page => {
         this.posts = [...this.posts, ...page.posts.posts];
         this.page = page;
         this.loadingMore = false;
+        this.changes.markForCheck();
       },
       error: () => {
         this.loadingMore = false;
         this.notifications.error('network.tags.loadError');
+        this.changes.markForCheck();
       }
     });
   }
@@ -148,16 +156,23 @@ export class TagPageComponent implements OnInit {
     this.moreSub?.unsubscribe();
     this.loadingMore = false;
     this.orderSub?.unsubscribe();
-    this.orderSub = this.network.tagPage(this.page.tag, 0, sort).subscribe({
+    this.orderSub = this.network.tagPage(this.page.tag, 0, sort)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: page => this.show(page),
       error: () => this.notifications.error('network.tags.loadError')
     });
   }
 
-  /** A post deleted by its author leaves the tag page. */
+  /** A post deleted by its author leaves the tag page once confirmed and removed on the server. */
   removedPost(post: NetworkPost): void {
-    this.posts = this.posts.filter(item => item.id !== post.id);
-    this.changes.markForCheck();
+    confirmAndDeleteFeedPost(this.confirm, this.network, this.notifications, post, () => {
+      this.posts = this.posts.filter(item => item.id !== post.id);
+      this.changes.markForCheck();
+    }, this.destroyRef, {
+      deletingIds: this.deletingPostIds,
+      onConflict: () => this.reload()
+    });
   }
 
   toggleFollow(): void {

@@ -71,6 +71,7 @@ export function createClientReviewForm(fb: FormBuilder): ClientReviewForm {
 
 export interface ClientReviewsActionHost {
   readonly clientId: number;
+  readonly company?: CompanyReviews | null;
   readonly writingTrack: ReviewTrack;
   readonly trackFilter: ReviewTrack | null;
   readonly verifiedOnly: boolean;
@@ -174,17 +175,24 @@ export function runRemoveClientReview(
         return;
       }
       host.removingTracks.add(track);
+      const mine = track === 'INTERVIEW' ? host.company?.mineInterview : host.company?.mine;
+      const version = mine?.version;
       const req$ = track === 'INTERVIEW'
-        ? reviewService.delete(host.clientId, 'INTERVIEW')
-        : reviewService.delete(host.clientId);
+        ? (version !== undefined ? reviewService.delete(host.clientId, 'INTERVIEW', version) : reviewService.delete(host.clientId, 'INTERVIEW'))
+        : (version !== undefined ? reviewService.delete(host.clientId, undefined, version) : reviewService.delete(host.clientId));
       req$.pipe(takeUntilDestroyed(destroyRef)).subscribe({
         next: () => {
           host.removingTracks.delete(track);
           notifications.success('clients.reviews.deleted');
           host.loadCompany();
         },
-        error: () => {
+        error: (error: unknown) => {
           host.removingTracks.delete(track);
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            notifications.error('errors.recordChangedMeanwhile');
+            host.loadCompany();
+            return;
+          }
           notifications.error('common.deleteError');
         }
       });

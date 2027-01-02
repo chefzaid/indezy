@@ -65,11 +65,16 @@ export class NetworkReviewService {
     );
   }
 
-  delete(clientId: number, track?: ReviewTrack): Observable<void> {
-    const req$ = track && track !== 'MISSION'
-      ? this.http.delete<void>(`${this.CLIENT_URL}/${clientId}`, {
-          params: new HttpParams().set('track', track)
-        })
+  delete(clientId: number, track?: ReviewTrack, version?: number): Observable<void> {
+    let params = new HttpParams();
+    if (track && track !== 'MISSION') {
+      params = params.set('track', track);
+    }
+    if (version !== undefined) {
+      params = params.set('version', String(version));
+    }
+    const req$ = params.keys().length > 0
+      ? this.http.delete<void>(`${this.CLIENT_URL}/${clientId}`, { params })
       : this.http.delete<void>(`${this.CLIENT_URL}/${clientId}`);
     return req$.pipe(tap(() => this.reputation?.clearCache()));
   }

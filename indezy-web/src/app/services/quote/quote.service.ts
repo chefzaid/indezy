@@ -28,8 +28,11 @@ export class QuoteService {
     return this.http.put<Quote>(`${this.API_URL}/${id}`, draft, { context: silent() });
   }
 
-  delete(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/${id}`, { context: silent() });
+  delete(id: number, version?: number): Observable<void> {
+    const options = version !== undefined
+      ? { params: { version: String(version) }, context: silent() }
+      : { context: silent() };
+    return this.http.delete<void>(`${this.API_URL}/${id}`, options);
   }
 
   send(id: number, issueDate: string | null, version?: number): Observable<Quote> {

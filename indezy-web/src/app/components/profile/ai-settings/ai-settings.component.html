@@ -28,7 +28,7 @@
                   @if (status.ownKey) {
                     <dd>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="task-select-field">
-                        <mat-select [value]="status.chosen?.[task] ?? null" (selectionChange)="chooseModel(task, $event.value)" [disabled]="saving"
+                        <mat-select [value]="status.chosen?.[task] ?? null" (selectionChange)="chooseModel(task, $event.value)" [disabled]="busy"
                           [attr.data-ai-task-model]="task" [aria-label]="'ai.settings.tasks.' + task | translate">
                           <mat-option [value]="null">{{ 'ai.settings.keepModel' | translate:{ model: ('ai.models.' + (status.model ?? model) | translate) } }}</mat-option>
                           @for (option of models; track option) {
@@ -54,7 +54,7 @@
         </div>
       }
       @if (status.ownKey) {
-        <button mat-stroked-button type="button" (click)="removeKey()" [disabled]="saving" data-ai-remove-key>{{ 'ai.settings.removeKey' | translate }}</button>
+        <button mat-stroked-button type="button" (click)="removeKey()" [disabled]="busy" data-ai-remove-key>{{ 'ai.settings.removeKey' | translate }}</button>
       } @else {
         <form #keyForm="ngForm" [formGroup]="form" (ngSubmit)="saveKey()" class="key" data-ai-key-form>
           <p class="hint">{{ 'ai.settings.ownKeyHint' | translate }}</p>
@@ -74,12 +74,12 @@
               </mat-select>
             </mat-form-field>
           </div>
-          <button mat-flat-button color="primary" type="submit" [disabled]="saving" data-ai-save-key>{{ 'ai.settings.saveKey' | translate }}</button>
+          <button mat-flat-button color="primary" type="submit" [disabled]="busy" data-ai-save-key>{{ 'ai.settings.saveKey' | translate }}</button>
         </form>
       }
       @if (autopilot !== null) {
         <div class="autopilot" data-ai-autopilot>
-          <mat-slide-toggle [checked]="autopilot" [disabled]="savingAutopilot" (change)="setAutopilot($event)" data-ai-autopilot-toggle>{{ 'ai.settings.autopilot' | translate }}</mat-slide-toggle>
+          <mat-slide-toggle [checked]="autopilot" [disabled]="busy" (change)="setAutopilot($event)" data-ai-autopilot-toggle>{{ 'ai.settings.autopilot' | translate }}</mat-slide-toggle>
           <p class="hint">{{ 'ai.settings.autopilotHint' | translate }}</p>
         </div>
       }

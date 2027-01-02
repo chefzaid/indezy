@@ -8,6 +8,7 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 import { MemberCard, MemberDirectory, MemberPage, NetworkPost } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { NetworkSearchResultsComponent, SEARCH_PREVIEW } from './network-search-results.component';
 import en from '../../../../assets/i18n/en.json';
 import { stubNetworkNav } from '../nav/network-nav.stub';
@@ -27,18 +28,22 @@ describe('NetworkSearchResultsComponent', () => {
     author: member('leo_m') });
 
   function create(params: Record<string, string> = { q: 'kafka' }): ComponentFixture<NetworkSearchResultsComponent> {
-    network = jasmine.createSpyObj('NetworkService', ['searchMembers', 'searchPosts', 'suggestTags', 'follow', 'unfollow']);
+    network = jasmine.createSpyObj('NetworkService', ['searchMembers', 'searchPosts', 'suggestTags', 'follow', 'unfollow', 'deletePost']);
     network.searchMembers.and.returnValue(of(directory(['leo_m', 'ines_b', 'paul_d', 'zoe_l'], 24, 0,
       { followed: ['ines_b'], privateCards: ['paul_d'], mutual: { leo_m: 3, ines_b: 1 } })));
     network.searchPosts.and.returnValue(of({ posts: [post(1), post(2), post(3), post(4)], page: 0, more: true }));
     network.suggestTags.and.returnValue(of(['kafka', 'kafka-streams']));
-    notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    network.deletePost.and.returnValue(of(undefined));
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     query = new BehaviorSubject(convertToParamMap(params));
     TestBed.configureTestingModule({
       imports: [NetworkSearchResultsComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: ActivatedRoute, useValue: { queryParamMap: query } },
-        { provide: NetworkService, useValue: network }, { provide: NotificationService, useValue: notifications }]
+        { provide: NetworkService, useValue: network }, { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm }]
     });
     stubNetworkNav(NetworkSearchResultsComponent);
     stubNetworkColumns(NetworkSearchResultsComponent);

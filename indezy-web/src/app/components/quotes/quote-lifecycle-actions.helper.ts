@@ -126,16 +126,24 @@ export class QuoteLifecycleActionsHelper {
         }
         this.host.busyQuoteIds.add(quote.id);
         this.host.cdr.markForCheck();
-        this.host.quoteService.delete(quote.id).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+        const del$ = quote.version !== undefined
+          ? this.host.quoteService.delete(quote.id, quote.version)
+          : this.host.quoteService.delete(quote.id);
+        del$.pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
           next: () => {
             this.host.busyQuoteIds.delete(quote.id);
             this.host.quotes = this.host.quotes.filter(item => item.id !== quote.id);
             this.host.notifications.success('quotes.deleted');
             this.host.cdr.markForCheck();
           },
-          error: () => {
+          error: (error: unknown) => {
             this.host.busyQuoteIds.delete(quote.id);
-            this.host.notifications.error('common.deleteError');
+            if (error instanceof HttpErrorResponse && error.status === 409) {
+              this.host.notifications.error('errors.recordChangedMeanwhile');
+              this.host.reload();
+            } else {
+              this.host.notifications.error('common.deleteError');
+            }
             this.host.cdr.markForCheck();
           }
         });

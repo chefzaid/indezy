@@ -30,7 +30,7 @@ export function confirmAndDeleteInvoice(
   destroyRef: DestroyRef,
   busyInvoiceIds: Set<number>,
   invoice: Invoice,
-  callbacks: { onBusyChange: () => void; onDeleted: () => void }
+  callbacks: { onBusyChange: () => void; onDeleted: () => void; onConflict?: () => void }
 ): void {
   if (busyInvoiceIds.has(invoice.id)) {
     return;
@@ -43,15 +43,23 @@ export function confirmAndDeleteInvoice(
       }
       busyInvoiceIds.add(invoice.id);
       callbacks.onBusyChange();
-      invoiceService.delete(invoice.id).pipe(takeUntilDestroyed(destroyRef)).subscribe({
+      const del$ = invoice.version !== undefined
+        ? invoiceService.delete(invoice.id, invoice.version)
+        : invoiceService.delete(invoice.id);
+      del$.pipe(takeUntilDestroyed(destroyRef)).subscribe({
         next: () => {
           busyInvoiceIds.delete(invoice.id);
           notifications.success('invoices.deleted');
           callbacks.onDeleted();
         },
-        error: () => {
+        error: (error: unknown) => {
           busyInvoiceIds.delete(invoice.id);
-          notifications.error('common.deleteError');
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            notifications.error('errors.recordChangedMeanwhile');
+            callbacks.onConflict?.();
+          } else {
+            notifications.error('common.deleteError');
+          }
           callbacks.onBusyChange();
         }
       });

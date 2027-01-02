@@ -57,7 +57,13 @@ export class ComplianceComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
   readonly removingDocIds = new Set<number>();
+  readonly editingDocIds = new Set<number>();
+  readonly downloadingIds = new Set<number>();
   readonly revokingPackIds = new Set<number>();
+
+  isDocBusy(id: number): boolean {
+    return this.editingDocIds.has(id) || this.replacingIds.has(id) || this.removingDocIds.has(id);
+  }
 
   documents: ComplianceDocument[] = [];
   packs: CompliancePack[] = [];
@@ -114,17 +120,23 @@ export class ComplianceComponent implements OnInit {
   }
 
   edit(document: ComplianceDocument, written?: ComplianceDocumentDialogResult): void {
+    if (this.isDocBusy(document.id)) {
+      return;
+    }
     this.openDocument({ document, written }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
-      if (!result) {
+      if (!result || this.isDocBusy(document.id)) {
         return;
       }
+      this.editingDocIds.add(document.id);
       const details = document.version !== undefined ? { ...result.details, version: document.version } : result.details;
       this.compliance.update(document.id, details).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: saved => {
+          this.editingDocIds.delete(document.id);
           this.documents = this.sorted(this.documents.map(item => item.id === saved.id ? saved : item));
           this.notifications.success('compliance.saved');
         },
         error: (error: HttpErrorResponse) => {
+          this.editingDocIds.delete(document.id);
           if (error.status === 409) {
             this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
               .pipe(takeUntilDestroyed(this.destroyRef))
@@ -139,9 +151,19 @@ export class ComplianceComponent implements OnInit {
   }
 
   download(document: ComplianceDocument): void {
+    if (this.downloadingIds.has(document.id)) {
+      return;
+    }
+    this.downloadingIds.add(document.id);
     this.compliance.content(document.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => saveBlob(blob, document.fileName),
-      error: () => this.notifications.error('compliance.downloadError')
+      next: blob => {
+        this.downloadingIds.delete(document.id);
+        saveBlob(blob, document.fileName);
+      },
+      error: () => {
+        this.downloadingIds.delete(document.id);
+        this.notifications.error('compliance.downloadError');
+      }
     });
   }
 
@@ -154,11 +176,11 @@ export class ComplianceComponent implements OnInit {
 
   /** Opens the renewal dialog to pick a replacement file and optionally update issuedOn/expiresOn dates in one step. */
   startReplaceFile(document: ComplianceDocument): void {
-    if (this.replacingIds.has(document.id)) {
+    if (this.isDocBusy(document.id)) {
       return;
     }
     this.openDocument({ document, replaceFile: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
-      if (!result?.file) {
+      if (!result?.file || this.isDocBusy(document.id)) {
         return;
       }
       this.replacingIds.add(document.id);
@@ -188,12 +210,12 @@ export class ComplianceComponent implements OnInit {
   }
 
   remove(document: ComplianceDocument): void {
-    if (this.removingDocIds.has(document.id)) {
+    if (this.isDocBusy(document.id)) {
       return;
     }
     this.confirm.confirm({ titleKey: 'compliance.deleteTitle', messageKey: 'compliance.deleteMessage', confirmKey: 'common.delete',
       danger: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed || this.removingDocIds.has(document.id)) {
+      if (!confirmed || this.isDocBusy(document.id)) {
         return;
       }
       this.removingDocIds.add(document.id);

@@ -35,6 +35,7 @@ export interface MemberPageActionsHost {
   blocking: boolean;
   readonly removingFollowers: Set<string>;
   show(list: MemberList): void;
+  loadPosts?(page: number): void;
 }
 
 /** Interactive member-page actions (open-to-work, follow, mute, block, moderation, messaging) extracted from MemberPageComponent. */
@@ -163,23 +164,44 @@ export class MemberPageActionsHelper {
     });
   }
 
+  private readonly deletingPostIds = new Set<number>();
+
   removePost(post: NetworkPost): void {
+    if (this.deletingPostIds.has(post.id)) {
+      return;
+    }
     this.host.confirm.confirm({
       messageKey: 'network.feed.deleteConfirm',
       confirmKey: 'common.delete',
       danger: true
     }).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe(confirmed => {
-      if (confirmed) {
-        this.host.network.deletePost(post.id).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
-          next: () => {
-            this.host.posts = this.host.posts.filter(item => item.id !== post.id);
-            if (this.host.pinnedPost?.id === post.id) {
-              this.host.pinnedPost = null;
-            }
-          },
-          error: () => this.host.notifications.error('common.deleteError')
-        });
+      if (!confirmed || this.deletingPostIds.has(post.id)) {
+        return;
       }
+      this.deletingPostIds.add(post.id);
+      const req$ = post.version !== undefined
+        ? this.host.network.deletePost(post.id, post.version)
+        : this.host.network.deletePost(post.id);
+      req$.pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+        next: () => {
+          this.deletingPostIds.delete(post.id);
+          this.host.posts = this.host.posts.filter(item => item.id !== post.id);
+          if (this.host.pinnedPost?.id === post.id) {
+            this.host.pinnedPost = null;
+          }
+          this.host.changes.markForCheck();
+        },
+        error: (error: unknown) => {
+          this.deletingPostIds.delete(post.id);
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.host.notifications.error('errors.recordChangedMeanwhile');
+            this.host.loadPosts?.(0);
+          } else {
+            this.host.notifications.error('common.deleteError');
+          }
+          this.host.changes.markForCheck();
+        }
+      });
     });
   }
 

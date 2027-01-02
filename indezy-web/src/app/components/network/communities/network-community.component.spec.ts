@@ -7,6 +7,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { CommunityMember, CommunityPage, MemberCard, NetworkPost } from '../../../models';
 import { NetworkCommunitiesService } from '../../../services/network/network-communities.service';
+import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
@@ -17,6 +18,7 @@ import { stubNetworkColumns } from '../side/network-columns.stub';
 
 describe('NetworkCommunityComponent', () => {
   let communities: jasmine.SpyObj<NetworkCommunitiesService>;
+  let network: jasmine.SpyObj<NetworkService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
   const card = (handle: string): MemberCard => ({ handle, firstName: 'Léo', lastName: 'Martin', avatar: null, headline: null, stack: [],
@@ -34,6 +36,8 @@ describe('NetworkCommunityComponent', () => {
       'removeMember', 'setModerator', 'update', 'remove', 'requests', 'answer', 'banned', 'unban', 'pinPost']);
     communities.page.and.returnValue(read);
     communities.posts.and.returnValue(of({ posts: [post(2), post(1, true)], page: 0, more: true }));
+    network = jasmine.createSpyObj('NetworkService', ['deletePost']);
+    network.deletePost.and.returnValue(of(undefined));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     confirm.confirm.and.returnValue(of(true));
@@ -41,7 +45,8 @@ describe('NetworkCommunityComponent', () => {
       imports: [NetworkCommunityComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap(slug ? { slug } : {})) } },
-        { provide: NetworkCommunitiesService, useValue: communities }, { provide: NotificationService, useValue: notifications },
+        { provide: NetworkCommunitiesService, useValue: communities }, { provide: NetworkService, useValue: network },
+        { provide: NotificationService, useValue: notifications },
         { provide: ConfirmDialogService, useValue: confirm },
         { provide: ConfidentialityGuardService, useValue: { review: (text: string) => of({ action: 'publish', text }) } }]
     });

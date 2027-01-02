@@ -22,7 +22,7 @@
               }
             </span>
           </a>
-          <button mat-icon-button type="button" class="draft-button" (click)="remind(invoice)" [attr.data-invoice-remind]="invoice.invoiceId"
+          <button mat-icon-button type="button" class="draft-button" (click)="remind(invoice)" [disabled]="remindingIds.has(invoice.invoiceId)" [attr.data-invoice-remind]="invoice.invoiceId"
             [attr.aria-label]="'dashboard.charts.remindInvoice' | translate:{ number: invoice.number }"
             [matTooltip]="'dashboard.charts.remindInvoice' | translate:{ number: invoice.number }">
             <mat-icon>notification_important</mat-icon>
@@ -418,11 +418,11 @@
               <span class="meta">{{ suggestion.occurredOn | date:'d MMM' }}</span>
             </a>
             <div class="suggestion-actions">
-              <button mat-stroked-button type="button" [disabled]="applyingSuggestions.has(suggestion.projectId)"
+              <button mat-stroked-button type="button" [disabled]="applyingSuggestions.has(suggestion.interactionId)"
                 (click)="applySuggestion(suggestion)" data-status-suggestion-apply>
                 {{ 'dashboard.suggestions.move' | translate:{ status: ('projects.statuses.' + suggestion.suggested | translate) } }}
               </button>
-              <button mat-button type="button" [disabled]="applyingSuggestions.has(suggestion.projectId)"
+              <button mat-button type="button" [disabled]="applyingSuggestions.has(suggestion.interactionId)"
                 (click)="dismissSuggestion(suggestion)" data-status-suggestion-dismiss>
                 {{ 'dashboard.suggestions.dismiss' | translate }}
               </button>

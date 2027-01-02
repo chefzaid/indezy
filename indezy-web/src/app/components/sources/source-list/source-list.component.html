@@ -185,14 +185,14 @@
                     <mat-icon>edit</mat-icon>
                   </button>
                   @if (mergeTargets(source).length > 0) {
-                    <button mat-icon-button [matMenuTriggerFor]="mergeMenu"
+                    <button mat-icon-button [matMenuTriggerFor]="mergeMenu" [disabled]="merging"
                       [matTooltip]="'sources.mergeInto' | translate"
                       [attr.aria-label]="'sources.mergeInto' | translate" data-source-merge>
                       <mat-icon>merge_type</mat-icon>
                     </button>
                     <mat-menu #mergeMenu="matMenu">
                       @for (target of mergeTargets(source); track target.id) {
-                        <button mat-menu-item type="button" (click)="onMerge(source, target)">
+                        <button mat-menu-item type="button" [disabled]="merging" (click)="onMerge(source, target)">
                           <mat-icon>arrow_forward</mat-icon>
                           <span>{{ target.name }}</span>
                         </button>

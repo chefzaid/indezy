@@ -215,15 +215,19 @@ export class ProfileWebhooksComponent implements OnInit {
   saveEdit(webhook: Webhook): void {
     const url = this.editUrl.trim();
     this.editNoEvent = this.editEvents.size === 0;
-    if (this.savingEdit || this.editNoEvent || !/^https:\/\/\S+$/i.test(url)) {
+    if (this.savingEdit || this.busy.has(webhook.id) || this.editNoEvent || !/^https:\/\/\S+$/i.test(url)) {
       return;
     }
     this.savingEdit = true;
+    this.busy.add(webhook.id);
     this.webhooks.update(webhook.id, {
       url, events: [...this.editEvents], active: webhook.active,
       ...(webhook.version !== undefined ? { version: webhook.version } : {})
     }).pipe(
-      finalize(() => this.savingEdit = false),
+      finalize(() => {
+        this.savingEdit = false;
+        this.busy.delete(webhook.id);
+      }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: saved => {

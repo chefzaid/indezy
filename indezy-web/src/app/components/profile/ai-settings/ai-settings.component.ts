@@ -89,9 +89,14 @@ export class AiSettingsComponent implements OnInit {
     });
   }
 
+  get busy(): boolean {
+    return this.saving || this.savingAutopilot;
+  }
+
   /** Turns the daily autopilot run on or off; failing, the switch goes back. */
   setAutopilot(event: MatSlideToggleChange): void {
-    if (this.savingAutopilot) {
+    if (this.busy) {
+      event.source.checked = !event.checked;
       return;
     }
     const on = event.checked;
@@ -140,7 +145,7 @@ export class AiSettingsComponent implements OnInit {
   }
 
   saveKey(): void {
-    if (this.form.invalid || this.saving) {
+    if (this.form.invalid || this.busy) {
       this.form.markAllAsTouched();
       return;
     }
@@ -173,7 +178,7 @@ export class AiSettingsComponent implements OnInit {
 
   /** Uses {@code model} for the task with the member's own key; null brings back the key's model or the task's own. */
   chooseModel(task: AiTask, model: AiModel | null): void {
-    if (this.saving) {
+    if (this.busy) {
       return;
     }
     const chosen: Partial<Record<AiTask, AiModel>> = { ...(this.status?.chosen ?? {}) };
@@ -208,12 +213,18 @@ export class AiSettingsComponent implements OnInit {
   }
 
   removeKey(): void {
+    if (this.busy) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'ai.settings.removeKeyConfirm', danger: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(confirmed => confirmed && this.dropKey());
+      .subscribe(confirmed => confirmed && !this.busy && this.dropKey());
   }
 
   private dropKey(): void {
+    if (this.busy) {
+      return;
+    }
     this.saving = true;
     const version = this.status?.userVersion;
     const removeKey$ = version !== undefined ? this.ai.removeKey(version) : this.ai.removeKey();

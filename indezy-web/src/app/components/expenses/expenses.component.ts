@@ -294,12 +294,21 @@ export class ExpensesComponent implements OnInit {
         if (confirmed && !this.removingIds.has(expense.id)) {
           this.removingIds.add(expense.id);
           this.cdr.markForCheck();
+          const del$ = expense.version !== undefined
+            ? this.expenseService.delete(expense.id, expense.version)
+            : this.expenseService.delete(expense.id);
           this.apply(
-            this.expenseService.delete(expense.id).pipe(finalize(() => {
+            del$.pipe(finalize(() => {
               this.removingIds.delete(expense.id);
               this.cdr.markForCheck();
             })),
-            'expenses.deleted'
+            'expenses.deleted',
+            (error: HttpErrorResponse) => {
+              if (error?.status === 409) {
+                this.notifications.error('errors.recordChangedMeanwhile');
+                this.load();
+              }
+            }
           );
         }
       });

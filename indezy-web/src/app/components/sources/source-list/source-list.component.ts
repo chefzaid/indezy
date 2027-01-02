@@ -312,8 +312,10 @@ export class SourceListComponent implements OnInit, OnDestroy {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  merging = false;
+
   onMerge(source: SourceDto, target: SourceDto): void {
-    if (!source.id || !target.id) {
+    if (!source.id || !target.id || this.merging) {
       return;
     }
     this.confirmDialog.confirm({
@@ -323,17 +325,22 @@ export class SourceListComponent implements OnInit, OnDestroy {
       confirmKey: 'sources.mergeConfirm',
       danger: true
     }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.merging) {
         return;
       }
+      this.merging = true;
       this.sourceService.merge(source.id!, target.id!)
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: () => {
+            this.merging = false;
             this.notificationService.success('sources.mergeSuccess', 3000, { source: source.name, target: target.name });
             this.loadSources();
           },
-          error: () => this.notificationService.error('errors.mergingSource')
+          error: () => {
+            this.merging = false;
+            this.notificationService.error('errors.mergingSource');
+          }
         });
     });
   }

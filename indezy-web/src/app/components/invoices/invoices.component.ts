@@ -325,7 +325,8 @@ export class InvoicesComponent implements OnInit {
           this.loadInvoiceable();
         }
         this.cdr.markForCheck();
-      }
+      },
+      onConflict: () => this.reload()
     });
   }
 

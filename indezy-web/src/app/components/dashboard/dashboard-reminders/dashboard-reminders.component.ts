@@ -83,13 +83,24 @@ export class DashboardRemindersComponent {
   }
 
   private readonly destroyRef = inject(DestroyRef);
+  readonly remindingIds = new Set<number>();
 
   /** Opens the payment reminder of an overdue invoice, read whole first. */
   remind(overdue: OverdueInvoice): void {
+    if (this.remindingIds.has(overdue.invoiceId)) {
+      return;
+    }
+    this.remindingIds.add(overdue.invoiceId);
     this.invoices.get(overdue.invoiceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: invoice => this.dialog.open(ClientEmailDialogComponent, { data: paymentReminder(invoice, this.translate, this.invoices), width: '640px',
-        maxWidth: '95vw', autoFocus: 'first-tabbable' }),
-      error: () => this.notifications.error('dashboard.charts.remindError')
+      next: invoice => {
+        this.remindingIds.delete(overdue.invoiceId);
+        this.dialog.open(ClientEmailDialogComponent, { data: paymentReminder(invoice, this.translate, this.invoices), width: '640px',
+          maxWidth: '95vw', autoFocus: 'first-tabbable' });
+      },
+      error: () => {
+        this.remindingIds.delete(overdue.invoiceId);
+        this.notifications.error('dashboard.charts.remindError');
+      }
     });
   }
 

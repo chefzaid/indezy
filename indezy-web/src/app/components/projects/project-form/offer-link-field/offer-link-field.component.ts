@@ -97,6 +97,7 @@ export class OfferLinkFieldComponent implements OnInit, AfterViewInit {
     this.busy = true;
     this.message = undefined;
     this.last = undefined;
+    this.changes.markForCheck();
     const until = Date.now() + READING_FOR_MS;
     this.lookup?.unsubscribe();
     this.lookup = this.offers.resolveLink(url).pipe(

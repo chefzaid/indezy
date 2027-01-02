@@ -90,21 +90,21 @@
         }
         <div class="actions">
           @if (testimonial.status === 'REQUESTED') {
-            <button mat-stroked-button type="button" (click)="renew(testimonial)" [disabled]="renewingId === testimonial.id" data-renew-testimonial>
+            <button mat-stroked-button type="button" (click)="renew(testimonial)" [disabled]="renewingId !== null || isBusy(testimonial.id)" data-renew-testimonial>
               <mat-icon>refresh</mat-icon>{{ (isExpired(testimonial) ? 'profile.testimonials.renew' : 'profile.testimonials.resend') | translate }}
             </button>
           }
           @if (testimonial.status === 'RECEIVED' || testimonial.status === 'HIDDEN') {
-            <button mat-flat-button color="primary" type="button" [disabled]="busyIds.has(testimonial.id)" (click)="setStatus(testimonial, 'APPROVED')" data-approve-testimonial>
+            <button mat-flat-button color="primary" type="button" [disabled]="isBusy(testimonial.id)" (click)="setStatus(testimonial, 'APPROVED')" data-approve-testimonial>
               <mat-icon>visibility</mat-icon>{{ 'profile.testimonials.approve' | translate }}
             </button>
           }
           @if (testimonial.status === 'APPROVED') {
-            <button mat-stroked-button type="button" [disabled]="busyIds.has(testimonial.id)" (click)="setStatus(testimonial, 'HIDDEN')" data-hide-testimonial>
+            <button mat-stroked-button type="button" [disabled]="isBusy(testimonial.id)" (click)="setStatus(testimonial, 'HIDDEN')" data-hide-testimonial>
               <mat-icon>visibility_off</mat-icon>{{ 'profile.testimonials.hide' | translate }}
             </button>
           }
-          <button mat-button type="button" [disabled]="busyIds.has(testimonial.id)" (click)="remove(testimonial)" data-delete-testimonial>
+          <button mat-button type="button" [disabled]="isBusy(testimonial.id)" (click)="remove(testimonial)" data-delete-testimonial>
             <mat-icon>delete</mat-icon>{{ 'common.delete' | translate }}
           </button>
         </div>

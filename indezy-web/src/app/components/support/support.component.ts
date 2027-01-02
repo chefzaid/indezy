@@ -79,6 +79,7 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
   replyDrafts: Record<number, string> = {};
   replying = new Set<number>();
   resolving = new Set<number>();
+  readonly downloadingIds = new Set<number>();
   /** Technical context shown before sending (rebuilt on param/language changes, not every CD cycle). */
   context = '';
   private pageParam: string | null = null;
@@ -199,9 +200,22 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
   }
 
   download(attachment: SupportAttachment): void {
+    if (this.downloadingIds.has(attachment.id)) {
+      return;
+    }
+    this.downloadingIds.add(attachment.id);
+    this.changes.markForCheck();
     this.support.file(attachment).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => saveBlob(blob, attachment.fileName),
-      error: () => this.notifications.error('support.downloadError')
+      next: blob => {
+        this.downloadingIds.delete(attachment.id);
+        saveBlob(blob, attachment.fileName);
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.downloadingIds.delete(attachment.id);
+        this.notifications.error('support.downloadError');
+        this.changes.markForCheck();
+      }
     });
   }
 

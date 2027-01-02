@@ -11,6 +11,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 import { AiCvRewrite, DocumentLanguage, KeptCvReview } from '../../../models';
 import { AiService, aiErrorKey, keptCvErrorKey, postingPdfErrorKey } from '../../../services/ai/ai.service';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
@@ -130,13 +131,14 @@ export class PostingDossierDialogComponent {
   loadingPdf = false;
   pdfCut = false;
   errorKey: string | null = null;
+  private pdfSub?: Subscription;
 
   /** Puts the text of the PDF chosen in the box, to check before tailoring the dossier to it. */
   fromPdf(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) {
+    if (!file || this.loadingPdf) {
       return;
     }
     if (file.size > PDF_MAX_BYTES) {
@@ -145,7 +147,8 @@ export class PostingDossierDialogComponent {
     }
     this.loadingPdf = true;
     this.errorKey = null;
-    this.ai.postingPdfText(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.pdfSub?.unsubscribe();
+    this.pdfSub = this.ai.postingPdfText(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ text, cut }) => {
         this.loadingPdf = false;
         this.pdfCut = cut;

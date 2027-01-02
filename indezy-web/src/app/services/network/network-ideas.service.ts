@@ -37,8 +37,9 @@ export class NetworkIdeasService {
       version !== undefined ? { title, description, version } : { title, description });
   }
 
-  remove(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.url}/${id}`);
+  remove(id: number, version?: number): Observable<void> {
+    const options = version !== undefined ? { params: { version } } : {};
+    return this.http.delete<void>(`${this.url}/${id}`, options);
   }
 
   /** Votes for an idea, or takes the vote back. */

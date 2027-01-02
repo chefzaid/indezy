@@ -270,6 +270,9 @@ export class ActivityValidatorDialogComponent implements OnInit {
   }
 
   confirm(): void {
+    if (this.isSaving) {
+      return;
+    }
     const chosen = this.form.controls.contactId.value;
     if (!this.canConfirm || chosen === null) {
       return;
@@ -314,6 +317,7 @@ export class ActivityValidatorDialogComponent implements OnInit {
       return;
     }
     this.isSaving = true;
+    this.changes.markForCheck();
     forkJoin({ primary: primary$, secondary: secondary$ }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ primary, secondary }) => this.dialogRef.close({ ...primary, ...secondary }),
       error: () => {

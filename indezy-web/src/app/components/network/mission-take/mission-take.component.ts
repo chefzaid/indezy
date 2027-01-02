@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { MemberCard, NetworkPost } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
@@ -40,8 +41,12 @@ export class MissionTakeComponent {
   projectId: number | null = null;
   takers: MemberCard[] | null = null;
   taking = false;
+  private takersSub?: Subscription;
 
   take(named: boolean): void {
+    if (this.taking) {
+      return;
+    }
     this.taking = true;
     this.network.take(this.post.id, named).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: project => {
@@ -60,10 +65,12 @@ export class MissionTakeComponent {
   /** The members who took the reader's own mission and let them know, or closes their list. */
   toggleTakers(): void {
     if (this.takers) {
+      this.takersSub?.unsubscribe();
       this.takers = null;
       return;
     }
-    this.network.takers(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.takersSub?.unsubscribe();
+    this.takersSub = this.network.takers(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: takers => this.takers = takers,
       error: () => this.notifications.error('network.pipeline.error')
     });

@@ -68,7 +68,8 @@ export class ExpenseService {
       context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
-  delete(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/${id}`);
+  delete(id: number, version?: number): Observable<void> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<void>(`${this.API_URL}/${id}`, options);
   }
 }

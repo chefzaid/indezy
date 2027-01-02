@@ -137,19 +137,36 @@ export class PostPageComponent implements OnInit {
     });
   }
 
+  private deleting = false;
+
   remove(post: NetworkPost): void {
+    if (this.deleting) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'network.feed.deleteConfirm', confirmKey: 'common.delete', danger: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
-        if (confirmed) {
-          this.network.deletePost(post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: () => {
-              this.notifications.success('network.feed.deleted');
-              void this.router.navigate(['/network']);
-            },
-            error: () => this.notifications.error('common.deleteError')
-          });
+        if (!confirmed || this.deleting) {
+          return;
         }
+        this.deleting = true;
+        const req$ = post.version !== undefined ? this.network.deletePost(post.id, post.version) : this.network.deletePost(post.id);
+        req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: () => {
+            this.deleting = false;
+            this.notifications.success('network.feed.deleted');
+            void this.router.navigate(['/network']);
+          },
+          error: (error: unknown) => {
+            this.deleting = false;
+            if (error instanceof HttpErrorResponse && error.status === 409) {
+              this.notifications.error('errors.recordChangedMeanwhile');
+              this.reload();
+              return;
+            }
+            this.notifications.error('common.deleteError');
+          }
+        });
       });
   }
 }

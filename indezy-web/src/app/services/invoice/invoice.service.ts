@@ -98,8 +98,9 @@ export class InvoiceService {
     return this.http.put<Invoice>(`${this.API_URL}/${id}`, draft);
   }
 
-  delete(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/${id}`);
+  delete(id: number, version?: number): Observable<void> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<void>(`${this.API_URL}/${id}`, options);
   }
 
   issue(id: number, issueDate: string | null, version?: number): Observable<Invoice> {

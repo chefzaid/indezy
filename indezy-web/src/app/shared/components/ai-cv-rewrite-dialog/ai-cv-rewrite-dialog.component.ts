@@ -246,6 +246,9 @@ export class AiCvRewriteDialogComponent {
 
   /** The dossier as reviewed, the blocks left out as the profile says. */
   download(layout: 'NAMED' | 'ANONYMOUS', format: 'PDF' | 'DOCX' = 'PDF'): void {
+    if (this.downloading) {
+      return;
+    }
     this.downloading = true;
     const wording = this.reviewed();
     this.ai.rewrittenCv(wording, layout, this.language, format).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

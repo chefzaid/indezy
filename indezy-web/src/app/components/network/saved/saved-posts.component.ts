@@ -11,8 +11,10 @@ import { TranslateModule } from '@ngx-translate/core';
 import { NetworkFile, NetworkPost, SavedDocument } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { confirmAndDeleteFeedPost } from '../feed/network-feed-stream.helper';
 import { PostCardComponent } from '../post-card/post-card.component';
 import { NetworkFilesComponent } from '../files/network-files.component';
 import { NetworkNavComponent } from '../nav/network-nav.component';
@@ -31,8 +33,10 @@ export class SavedPostsComponent implements OnInit {
 
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly deletingPostIds = new Set<number>();
   private loadSub?: Subscription;
   private docsSub?: Subscription;
   loading = false;
@@ -141,10 +145,15 @@ export class SavedPostsComponent implements OnInit {
     }
   }
 
-  /** A post deleted by its author leaves the page. */
+  /** A post deleted by its author leaves the page once confirmed and removed on the server. */
   removed(post: NetworkPost): void {
-    this.posts = this.posts.filter(item => item.id !== post.id);
-    this.savedDocs = this.savedDocs.filter(item => item.postId !== post.id);
-    this.changes.markForCheck();
+    confirmAndDeleteFeedPost(this.confirm, this.network, this.notifications, post, () => {
+      this.posts = this.posts.filter(item => item.id !== post.id);
+      this.savedDocs = this.savedDocs.filter(item => item.postId !== post.id);
+      this.changes.markForCheck();
+    }, this.destroyRef, {
+      deletingIds: this.deletingPostIds,
+      onConflict: () => this.load(0)
+    });
   }
 }

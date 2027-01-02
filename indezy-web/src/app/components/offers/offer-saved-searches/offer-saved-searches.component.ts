@@ -126,31 +126,45 @@ export class OfferSavedSearchesComponent implements OnInit {
     return this.canSave && !sameOfferFilters(this.query, offerQueryFromSaved(search.filters));
   }
 
+  isSearchBusy(id: number): boolean {
+    return this.updatingSearchIds.has(id) || this.removingIds.has(id);
+  }
+
   /** Renames a saved search in place without disturbing its email schedule or filters. */
   rename(search: SavedOfferSearch): void {
+    if (this.isSearchBusy(search.id)) {
+      return;
+    }
     const data: SaveSearchDialogData = { name: search.name };
     this.dialog.open<SaveSearchDialogComponent, SaveSearchDialogData, string>(SaveSearchDialogComponent, { data, width: '440px', maxWidth: '95vw' })
       .afterClosed()
       .pipe(
-        filter((name): name is string => !!name && name.trim() !== search.name),
-        switchMap(name => search.version !== undefined
-          ? this.offerService.updateSearch(search.id, name, offerQueryFromSaved(search.filters), search.version)
-          : this.offerService.updateSearch(search.id, name, offerQueryFromSaved(search.filters))),
+        filter((name): name is string => !!name && name.trim() !== search.name && !this.isSearchBusy(search.id)),
+        switchMap(name => {
+          this.updatingSearchIds.add(search.id);
+          this.changes.markForCheck();
+          return search.version !== undefined
+            ? this.offerService.updateSearch(search.id, name, offerQueryFromSaved(search.filters), search.version)
+            : this.offerService.updateSearch(search.id, name, offerQueryFromSaved(search.filters));
+        }),
         takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: updated => {
+          this.updatingSearchIds.delete(search.id);
           this.searches = this.searches.map(item => item.id === updated.id ? updated : item)
             .sort((a, b) => a.name.localeCompare(b.name));
           this.notifications.success('offers.savedSearches.updated', 4000, { name: updated.name });
           this.changes.markForCheck();
         },
         error: (error: HttpErrorResponse) => {
+          this.updatingSearchIds.delete(search.id);
           if (error.status === 409) {
             this.loadSearches();
             this.notifications.error('offers.savedSearches.errors.conflict');
           } else {
             this.notifications.error('offers.savedSearches.errors.update');
           }
+          this.changes.markForCheck();
         }
       });
   }
@@ -159,7 +173,7 @@ export class OfferSavedSearchesComponent implements OnInit {
 
   /** Replaces a saved search's filters with the feed's current filters while preserving its email schedule. */
   updateFilters(search: SavedOfferSearch): void {
-    if (!this.canUpdateFilters(search) || this.updatingSearchIds.has(search.id)) {
+    if (!this.canUpdateFilters(search) || this.isSearchBusy(search.id)) {
       return;
     }
     this.updatingSearchIds.add(search.id);
@@ -192,28 +206,38 @@ export class OfferSavedSearchesComponent implements OnInit {
 
   /** Asks how often the search should email its new offers, and keeps the answer. */
   editEmails(search: SavedOfferSearch): void {
+    if (this.isSearchBusy(search.id)) {
+      return;
+    }
     const data: SavedSearchEmailsDialogData = { search };
     this.dialog.open<SavedSearchEmailsDialogComponent, SavedSearchEmailsDialogData, SavedSearchEmailsUpdate>(SavedSearchEmailsDialogComponent,
       { data, width: '480px', maxWidth: '95vw' })
       .afterClosed()
       .pipe(
-        filter((emails): emails is SavedSearchEmailsUpdate => !!emails),
-        switchMap(emails => this.offerService.updateSearchEmails(
-          search.id, search.version !== undefined ? { ...emails, version: search.version } : emails)),
+        filter((emails): emails is SavedSearchEmailsUpdate => !!emails && !this.isSearchBusy(search.id)),
+        switchMap(emails => {
+          this.updatingSearchIds.add(search.id);
+          this.changes.markForCheck();
+          return this.offerService.updateSearchEmails(
+            search.id, search.version !== undefined ? { ...emails, version: search.version } : emails);
+        }),
         takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: updated => {
+          this.updatingSearchIds.delete(search.id);
           this.searches = this.searches.map(item => item.id === updated.id ? { ...updated, newOffers: item.newOffers } : item);
           this.notifications.success(`offers.savedSearches.emails.saved.${updated.emails.frequency}`, 4000, { name: updated.name });
           this.changes.markForCheck();
         },
         error: (error: HttpErrorResponse) => {
+          this.updatingSearchIds.delete(search.id);
           if (error.status === 409) {
             this.notifications.error('errors.recordChangedMeanwhile');
             this.loadSearches();
           } else {
             this.notifications.error('offers.savedSearches.emails.error');
           }
+          this.changes.markForCheck();
         }
       });
   }
@@ -229,7 +253,7 @@ export class OfferSavedSearchesComponent implements OnInit {
   readonly removingIds = new Set<number>();
 
   remove(search: SavedOfferSearch): void {
-    if (this.removingIds.has(search.id)) {
+    if (this.isSearchBusy(search.id)) {
       return;
     }
     this.confirmDialog.confirm({
@@ -239,7 +263,7 @@ export class OfferSavedSearchesComponent implements OnInit {
       confirmKey: 'common.delete',
       danger: true
     }).pipe(
-      filter(Boolean),
+      filter(confirmed => !!confirmed && !this.isSearchBusy(search.id)),
       switchMap(() => {
         this.removingIds.add(search.id);
         this.changes.markForCheck();

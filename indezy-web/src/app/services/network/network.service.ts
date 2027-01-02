@@ -142,16 +142,18 @@ export class NetworkService {
               poll?: NewPoll | null, files?: FileRef[], version?: number): Observable<NetworkDraft> {
     return postsApi.updateNetworkDraft(this.ctx, id, text, scheduledAt, kind, details, poll, files, version);
   }
-  deleteDraft(id: number): Observable<void> { return postsApi.deleteNetworkDraft(this.ctx, id); }
-  publishDraft(id: number): Observable<NetworkPost | HeldForReview> { return postsApi.publishNetworkDraft(this.ctx, id); }
+  deleteDraft(id: number, version?: number): Observable<void> { return postsApi.deleteNetworkDraft(this.ctx, id, version); }
+  publishDraft(id: number, version?: number): Observable<NetworkPost | HeldForReview> {
+    return postsApi.publishNetworkDraft(this.ctx, id, version);
+  }
   repost(id: number, text: string): Observable<NetworkPost> { return postsApi.repostNetworkPost(this.ctx, id, text); }
   repostsOff(id: number, off: boolean, version?: number): Observable<NetworkPost> { return postsApi.setPostRepostsOff(this.ctx, id, off, version); }
   bookmark(id: number, saved: boolean): Observable<NetworkPost> { return postsApi.togglePostBookmark(this.ctx, id, saved); }
   saved(tag: string | null, page = 0): Observable<SavedPosts> { return postsApi.fetchSavedPosts(this.ctx, tag, page); }
   savedDocuments(page = 0): Observable<SavedDocuments> { return postsApi.fetchSavedDocuments(this.ctx, page); }
   postVersions(id: number): Observable<NetworkPostVersion[]> { return postsApi.fetchPostVersions(this.ctx, id); }
-  deletePost(id: number): Observable<void> {
-    return postsApi.removeNetworkPost(this.ctx, id).pipe(tap(() => this.syncMemberVersion(null)));
+  deletePost(id: number, version?: number): Observable<void> {
+    return postsApi.removeNetworkPost(this.ctx, id, version).pipe(tap(() => this.syncMemberVersion(null)));
   }
   react(id: number, reaction: Reaction | null): Observable<NetworkPost> { return postsApi.reactToNetworkPost(this.ctx, id, reaction); }
   comments(postId: number): Observable<NetworkComment[]> { return postsApi.fetchPostComments(this.ctx, postId); }

@@ -296,7 +296,10 @@ export class NetworkIdeasComponent implements OnInit {
           return EMPTY;
         }
         this.pending.add(idea.id);
-        return this.ideasService.remove(idea.id).pipe(map(() => true));
+        const del$ = idea.version !== undefined
+          ? this.ideasService.remove(idea.id, idea.version)
+          : this.ideasService.remove(idea.id);
+        return del$.pipe(map(() => true));
       }), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -310,6 +313,12 @@ export class NetworkIdeasComponent implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.pending.delete(idea.id);
+          const msg = String((error.error as { message?: string } | null)?.message ?? '');
+          if (error.status === 409 && /meanwhile|concurrent|optimistic|version|changed|modifi|stale/i.test(msg)) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.load();
+            return;
+          }
           this.notifications.error(error.status === 409 ? 'network.ideas.cannotDelete' : 'network.ideas.saveError');
         }
       });

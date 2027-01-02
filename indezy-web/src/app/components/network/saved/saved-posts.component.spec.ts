@@ -7,6 +7,7 @@ import { of, throwError } from 'rxjs';
 import { NetworkPost } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { SavedPostsComponent } from './saved-posts.component';
 import { stubNetworkNav } from '../nav/network-nav.stub';
 
@@ -19,14 +20,18 @@ describe('SavedPostsComponent', () => {
       languages: [], verified: false } });
 
   function create(): ComponentFixture<SavedPostsComponent> {
-    network = jasmine.createSpyObj('NetworkService', ['saved', 'savedDocuments']);
+    network = jasmine.createSpyObj('NetworkService', ['saved', 'savedDocuments', 'deletePost']);
     network.saved.and.returnValue(of({ page: { posts: [post(2, ['kafka']), post(1)], page: 0, more: true }, tags: ['kafka', 'spark'] }));
     network.savedDocuments.and.returnValue(of({ documents: [], page: 0, more: false }));
+    network.deletePost.and.returnValue(of(undefined));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [SavedPostsComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
-        { provide: NetworkService, useValue: network }, { provide: NotificationService, useValue: notifications }]
+        { provide: NetworkService, useValue: network }, { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm }]
     });
     stubNetworkNav(SavedPostsComponent);
     const fixture = TestBed.createComponent(SavedPostsComponent);

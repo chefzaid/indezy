@@ -76,7 +76,7 @@
         @if (request.attachments.length) {
           <div class="attachments">
             @for (attachment of request.attachments; track attachment.id) {
-              <button mat-stroked-button type="button" (click)="download(attachment)" [attr.data-support-attachment]="attachment.fileName">
+              <button mat-stroked-button type="button" [disabled]="downloadingIds.has(attachment.id)" (click)="download(attachment)" [attr.data-support-attachment]="attachment.fileName">
                 <mat-icon>{{ attachment.contentType === 'application/pdf' ? 'picture_as_pdf' : 'image' }}</mat-icon>{{ attachment.fileName }}
               </button>
             }

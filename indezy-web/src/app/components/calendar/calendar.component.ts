@@ -196,22 +196,49 @@ export class CalendarComponent implements OnInit {
     });
   }
 
+  readonly downloadingStepIds = new Set<number>();
+  readonly downloadingBookingIds = new Set<number>();
+
   /** Downloads a single interview step as an .ics calendar file. */
   downloadStepIcs(step: InterviewStepDto): void {
-    if (!step.id) {
+    if (!step.id || this.downloadingStepIds.has(step.id)) {
       return;
     }
-    this.stepService.downloadIcs(step.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => saveBlob(blob, `interview-step-${step.id}.ics`),
-      error: () => this.notificationService.error('calendar.exportError')
+    const stepId = step.id;
+    this.downloadingStepIds.add(stepId);
+    this.changes.markForCheck();
+    this.stepService.downloadIcs(stepId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: blob => {
+        this.downloadingStepIds.delete(stepId);
+        saveBlob(blob, `interview-step-${stepId}.ics`);
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.downloadingStepIds.delete(stepId);
+        this.notificationService.error('calendar.exportError');
+        this.changes.markForCheck();
+      }
     });
   }
 
   /** Downloads a single booked call as an authenticated .ics calendar file. */
   downloadBookingIcs(booking: Booking): void {
+    if (this.downloadingBookingIds.has(booking.id)) {
+      return;
+    }
+    this.downloadingBookingIds.add(booking.id);
+    this.changes.markForCheck();
     this.bookingService.downloadBookingIcs(booking.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => saveBlob(blob, `booking-${booking.id}.ics`),
-      error: () => this.notificationService.error('calendar.exportError')
+      next: blob => {
+        this.downloadingBookingIds.delete(booking.id);
+        saveBlob(blob, `booking-${booking.id}.ics`);
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.downloadingBookingIds.delete(booking.id);
+        this.notificationService.error('calendar.exportError');
+        this.changes.markForCheck();
+      }
     });
   }
 

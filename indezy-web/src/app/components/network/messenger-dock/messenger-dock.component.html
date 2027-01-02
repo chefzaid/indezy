@@ -75,7 +75,7 @@
                 <ul class="member-results">
                   @for (member of foundMembers; track member.handle) {
                     <li>
-                      <button type="button" class="row" (click)="startConversation(member)" [attr.data-dock-start]="member.handle">
+                      <button type="button" class="row" (click)="startConversation(member)" [disabled]="openingConversation" [attr.data-dock-start]="member.handle">
                         <app-member-avatar [subject]="member" [size]="32"></app-member-avatar>
                         <span class="summary">
                           <span class="name">{{ member.firstName }} {{ member.lastName }}</span>

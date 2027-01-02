@@ -118,8 +118,8 @@
                 </button>
                 <mat-menu #reactionsMenu="matMenu" class="reaction-menu">
                   @for (item of reactions; track item.reaction) {
-                    <button mat-menu-item type="button" [disabled]="reactingMessageIds.has(message.id)" (click)="react(message, item.reaction)" [attr.data-message-reaction]="item.reaction"
-                      [attr.aria-label]="'network.reactions.' + item.reaction | translate" [attr.aria-current]="message.myReaction === item.reaction">
+                    <button mat-menu-item type="button" role="menuitemradio" [disabled]="reactingMessageIds.has(message.id)" (click)="react(message, item.reaction)" [attr.data-message-reaction]="item.reaction"
+                      [attr.aria-label]="'network.reactions.' + item.reaction | translate" [attr.aria-checked]="message.myReaction === item.reaction">
                       <span class="reaction-emoji" aria-hidden="true">{{ item.emoji }}</span>
                     </button>
                   }
@@ -221,7 +221,7 @@
             <p class="menu-note">{{ 'network.messages.noOpportunity' | translate }}</p>
           }
           @for (project of opportunities ?? []; track project.id) {
-            <button mat-menu-item type="button" (click)="share(project)" [attr.data-share-opportunity]="project.id">
+            <button mat-menu-item type="button" [disabled]="sending" (click)="share(project)" [attr.data-share-opportunity]="project.id">
               <mat-icon>work</mat-icon>
               <span>{{ project.role }}@if (project.dailyRate) { · {{ project.dailyRate }} {{ 'common.eurPerDay' | translate }}}</span>
             </button>
@@ -229,7 +229,7 @@
           @if (feedOffers?.length) {
             <p class="menu-note" data-share-feed-header>{{ 'network.messages.feedOffers' | translate }}</p>
             @for (offer of feedOffers!; track offer.id) {
-              <button mat-menu-item type="button" (click)="shareOffer(offer)" [attr.data-share-offer]="offer.id">
+              <button mat-menu-item type="button" [disabled]="sending" (click)="shareOffer(offer)" [attr.data-share-offer]="offer.id">
                 <mat-icon>travel_explore</mat-icon>
                 <span>{{ offer.title }}@if (offer.rateMax || offer.rateMin) { · {{ offer.rateMax ?? offer.rateMin }} {{ 'common.eurPerDay' | translate }}}</span>
               </button>

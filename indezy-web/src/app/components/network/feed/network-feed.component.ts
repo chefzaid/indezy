@@ -389,9 +389,14 @@ export class NetworkFeedComponent implements OnInit {
     keepFeedComposerDraft(this.composerHost());
   }
 
+  private readonly deletingPostIds = new Set<number>();
+
   remove(post: NetworkPost): void {
     confirmAndDeleteFeedPost(this.confirm, this.network, this.notifications, post, () => {
       this.posts = this.posts.filter(item => item.id !== post.id);
-    }, this.destroyRef);
+    }, this.destroyRef, {
+      deletingIds: this.deletingPostIds,
+      onConflict: () => this.load(0)
+    });
   }
 }

@@ -66,8 +66,15 @@ export class NetworkDraftsComponent implements OnInit {
     });
   }
 
+  isDraftBusy(id: number): boolean {
+    return this.publishing.has(id) || this.deletingIds.has(id) || (this.saving && this.editingId === id);
+  }
+
   /** Opens inline edit and rescheduling controls for a draft. */
   startEdit(draft: NetworkDraft): void {
+    if (this.isDraftBusy(draft.id)) {
+      return;
+    }
     this.editingId = draft.id;
     this.editText.setValue(draft.text);
     this.editScheduleAt.setValue(draft.scheduledAt ? toLocalDateTimeInput(draft.scheduledAt) : '');
@@ -87,7 +94,7 @@ export class NetworkDraftsComponent implements OnInit {
   /** Saves updated text and/or schedule time for the edited draft. */
   saveEdit(draft: NetworkDraft): void {
     const trimmed = this.editText.value.trim();
-    if (!trimmed || this.editText.invalid || this.saving) {
+    if (!trimmed || this.editText.invalid || this.saving || this.isDraftBusy(draft.id)) {
       return;
     }
     const scheduledAt = this.editScheduleAt.value ? new Date(this.editScheduleAt.value).toISOString() : null;
@@ -122,7 +129,7 @@ export class NetworkDraftsComponent implements OnInit {
   readonly publishing = new Set<number>();
 
   publish(draft: NetworkDraft): void {
-    if (this.publishing.has(draft.id)) {
+    if (this.isDraftBusy(draft.id)) {
       return;
     }
     this.publishing.add(draft.id);
@@ -166,7 +173,10 @@ export class NetworkDraftsComponent implements OnInit {
         });
         return;
       }
-      this.network.publishDraft(draft.id).pipe(finalize(() => {
+      const pub$ = draft.version !== undefined
+        ? this.network.publishDraft(draft.id, draft.version)
+        : this.network.publishDraft(draft.id);
+      pub$.pipe(finalize(() => {
         this.publishing.delete(draft.id);
         this.changes.markForCheck();
       }), takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -175,21 +185,31 @@ export class NetworkDraftsComponent implements OnInit {
           this.notifications.success(isHeld(answer) ? 'network.feed.held' : 'network.drafts.published');
           this.changes.markForCheck();
         },
-        error: () => this.notifications.error('network.feed.postError')
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.load();
+            return;
+          }
+          this.notifications.error('network.feed.postError');
+        }
       });
     });
   }
 
   remove(draft: NetworkDraft): void {
-    if (this.deletingIds.has(draft.id)) {
+    if (this.isDraftBusy(draft.id)) {
       return;
     }
     this.confirm.confirm({ messageKey: 'network.drafts.deleteConfirm', confirmKey: 'common.delete', danger: true })
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (confirmed && !this.deletingIds.has(draft.id)) {
+      if (confirmed && !this.isDraftBusy(draft.id)) {
         this.deletingIds.add(draft.id);
         this.changes.markForCheck();
-        this.network.deleteDraft(draft.id).pipe(
+        const del$ = draft.version !== undefined
+          ? this.network.deleteDraft(draft.id, draft.version)
+          : this.network.deleteDraft(draft.id);
+        del$.pipe(
           finalize(() => {
             this.deletingIds.delete(draft.id);
             this.changes.markForCheck();
@@ -200,7 +220,14 @@ export class NetworkDraftsComponent implements OnInit {
             this.drafts = this.drafts.filter(item => item.id !== draft.id);
             this.changes.markForCheck();
           },
-          error: () => this.notifications.error('common.deleteError')
+          error: (error: unknown) => {
+            if (error instanceof HttpErrorResponse && error.status === 409) {
+              this.notifications.error('errors.recordChangedMeanwhile');
+              this.load();
+              return;
+            }
+            this.notifications.error('common.deleteError');
+          }
         });
       }
     });

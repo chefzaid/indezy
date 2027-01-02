@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { AiPosting } from '../../../../models';
 import { AiService, aiErrorKey, postingPdfErrorKey } from '../../../../services/ai/ai.service';
@@ -49,6 +50,7 @@ export class AiPostingDialogComponent {
   /** The PDF's text was cut to fit. */
   pdfCut = false;
   private readonly destroyRef = inject(DestroyRef);
+  private pdfSub?: Subscription;
   errorKey: string | null = null;
 
   constructor() {
@@ -60,7 +62,7 @@ export class AiPostingDialogComponent {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) {
+    if (!file || this.loadingPdf) {
       return;
     }
     if (file.size > PDF_MAX_BYTES) {
@@ -69,7 +71,8 @@ export class AiPostingDialogComponent {
     }
     this.loadingPdf = true;
     this.errorKey = null;
-    this.ai.postingPdfText(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.pdfSub?.unsubscribe();
+    this.pdfSub = this.ai.postingPdfText(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ text, cut }) => {
         this.loadingPdf = false;
         this.pdfCut = cut;

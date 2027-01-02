@@ -123,7 +123,7 @@ export class ProfileNotificationsComponent implements OnInit {
   }
 
   setChannel(type: NetworkNotificationType, channel: NoticeChannel): void {
-    if (this.savingNetworkChannel || this.savingChannels.has(type) || !this.noticesOff) {
+    if (this.savingNetworkChannel || this.unsubscribingAll || this.savingChannels.has(type) || !this.noticesOff) {
       return;
     }
     const off = this.noticesOff.filter(item => item !== type);
@@ -172,7 +172,7 @@ export class ProfileNotificationsComponent implements OnInit {
   }
 
   unsubscribeAll(): void {
-    if (this.unsubscribingAll) {
+    if (this.unsubscribingAll || this.savingSettings || this.savingNetworkChannel) {
       return;
     }
     this.confirm.confirm({
@@ -180,7 +180,7 @@ export class ProfileNotificationsComponent implements OnInit {
       confirmKey: 'profile.notifications.unsubscribeAll',
       danger: true
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.unsubscribingAll || this.savingSettings || this.savingNetworkChannel) {
         return;
       }
       this.unsubscribingAll = true;
@@ -225,7 +225,7 @@ export class ProfileNotificationsComponent implements OnInit {
   }
 
   private save(update: Partial<UserNotificationSettings>, undo: () => void, which?: Switch): void {
-    if (this.savingSettings) {
+    if (this.savingSettings || this.unsubscribingAll) {
       undo();
       return;
     }

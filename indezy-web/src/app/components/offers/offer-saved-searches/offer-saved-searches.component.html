@@ -11,24 +11,24 @@
               <span class="new-count" data-new-count>{{ 'offers.savedSearches.newCount' | translate: { count: search.newOffers } }}</span>
             }
           </button>
-          <button mat-icon-button type="button" class="search-emails" (click)="editEmails(search)" [attr.data-search-emails]="search.emails.frequency"
+          <button mat-icon-button type="button" class="search-emails" (click)="editEmails(search)" [disabled]="isSearchBusy(search.id)" [attr.data-search-emails]="search.emails.frequency"
             [attr.aria-label]="'offers.savedSearches.emails.button' | translate: { name: search.name }"
             [matTooltip]="('offers.savedSearches.emails.state.' + search.emails.frequency) | translate: { hour: search.emails.hour }">
             <mat-icon>{{ emailIcon(search) }}</mat-icon>
           </button>
-          <button mat-icon-button type="button" class="edit-search" [matMenuTriggerFor]="searchMenu" [attr.data-edit-search]="search.id"
+          <button mat-icon-button type="button" class="edit-search" [matMenuTriggerFor]="searchMenu" [disabled]="isSearchBusy(search.id)" [attr.data-edit-search]="search.id"
             [attr.aria-label]="'offers.savedSearches.edit' | translate: { name: search.name }">
             <mat-icon>more_vert</mat-icon>
           </button>
           <mat-menu #searchMenu="matMenu">
-            <button mat-menu-item type="button" (click)="rename(search)" data-rename-search>
+            <button mat-menu-item type="button" (click)="rename(search)" [disabled]="isSearchBusy(search.id)" data-rename-search>
               <mat-icon>edit</mat-icon><span>{{ 'offers.savedSearches.rename' | translate }}</span>
             </button>
-            <button mat-menu-item type="button" (click)="updateFilters(search)" [disabled]="!canUpdateFilters(search)" data-update-search-filters>
+            <button mat-menu-item type="button" (click)="updateFilters(search)" [disabled]="!canUpdateFilters(search) || isSearchBusy(search.id)" data-update-search-filters>
               <mat-icon>tune</mat-icon><span>{{ 'offers.savedSearches.updateFilters' | translate }}</span>
             </button>
           </mat-menu>
-          <button mat-icon-button type="button" class="delete-search" (click)="remove(search)" [disabled]="removingIds.has(search.id)"
+          <button mat-icon-button type="button" class="delete-search" (click)="remove(search)" [disabled]="isSearchBusy(search.id)"
             [attr.aria-label]="'offers.savedSearches.delete' | translate: { name: search.name }">
             <mat-icon>close</mat-icon>
           </button>

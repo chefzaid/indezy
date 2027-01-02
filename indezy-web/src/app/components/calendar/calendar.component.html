@@ -100,7 +100,7 @@
                 <span class="detail-meta">{{ step.projectRole }} · {{ 'steps.statuses.' + step.status | translate }}</span>
               </span>
             </a>
-            <button mat-icon-button type="button" (click)="downloadStepIcs(step)"
+            <button mat-icon-button type="button" (click)="downloadStepIcs(step)" [disabled]="step.id !== undefined && downloadingStepIds.has(step.id)"
               [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate" data-step-ics>
               <mat-icon>event</mat-icon>
             </button>
@@ -138,7 +138,7 @@
                   </button>
                 </mat-menu>
               }
-              <button mat-icon-button type="button" (click)="downloadBookingIcs(booking)"
+              <button mat-icon-button type="button" (click)="downloadBookingIcs(booking)" [disabled]="downloadingBookingIds.has(booking.id)"
                 [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate" data-calendar-booking-ics>
                 <mat-icon>event</mat-icon>
               </button>
@@ -166,7 +166,7 @@
                 <span class="detail-meta">{{ step.projectRole }}</span>
               </span>
             </a>
-            <button mat-icon-button type="button" (click)="downloadStepIcs(step)"
+            <button mat-icon-button type="button" (click)="downloadStepIcs(step)" [disabled]="step.id !== undefined && downloadingStepIds.has(step.id)"
               [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate" data-step-ics>
               <mat-icon>event</mat-icon>
             </button>
@@ -203,7 +203,7 @@
                   </button>
                 </mat-menu>
               }
-              <button mat-icon-button type="button" (click)="downloadBookingIcs(booking)"
+              <button mat-icon-button type="button" (click)="downloadBookingIcs(booking)" [disabled]="downloadingBookingIds.has(booking.id)"
                 [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate">
                 <mat-icon>event</mat-icon>
               </button>

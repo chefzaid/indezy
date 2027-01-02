@@ -12,6 +12,8 @@ import { MemberCard, MemberDirectory, MemberSearchFilters, NetworkAvailability, 
   PostSearchFilters } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { confirmAndDeleteFeedPost } from '../feed/network-feed-stream.helper';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { NetworkMeCardComponent } from '../me-card/network-me-card.component';
 import { NetworkNavComponent } from '../nav/network-nav.component';
@@ -44,10 +46,12 @@ export const SEARCH_PREVIEW = 3;
 export class NetworkSearchResultsComponent implements OnInit {
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly deletingPostIds = new Set<number>();
 
   readonly tabs = TABS;
   readonly preview = SEARCH_PREVIEW;
@@ -242,7 +246,13 @@ export class NetworkSearchResultsComponent implements OnInit {
   }
 
   removePost(post: NetworkPost): void {
-    this.posts = this.posts.filter(item => item.id !== post.id);
+    confirmAndDeleteFeedPost(this.confirm, this.network, this.notifications, post, () => {
+      this.posts = this.posts.filter(item => item.id !== post.id);
+      this.changes.markForCheck();
+    }, this.destroyRef, {
+      deletingIds: this.deletingPostIds,
+      onConflict: () => this.search()
+    });
   }
 
   /** Follow, Ask to follow a private card, Request sent, or Following. */

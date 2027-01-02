@@ -167,18 +167,33 @@ export function confirmAndDeleteFeedPost(
   notifications: NotificationService,
   post: NetworkPost,
   onDeleted: () => void,
-  destroyRef?: DestroyRef
+  destroyRef?: DestroyRef,
+  options?: { deletingIds?: Set<number>; onConflict?: () => void }
 ): void {
+  if (options?.deletingIds?.has(post.id)) {
+    return;
+  }
   managed(confirm.confirm({ messageKey: 'network.feed.deleteConfirm', confirmKey: 'common.delete', danger: true }), destroyRef).subscribe(confirmed => {
-    if (!confirmed) {
+    if (!confirmed || options?.deletingIds?.has(post.id)) {
       return;
     }
-    managed(network.deletePost(post.id), destroyRef).subscribe({
+    options?.deletingIds?.add(post.id);
+    const req$ = post.version !== undefined ? network.deletePost(post.id, post.version) : network.deletePost(post.id);
+    managed(req$, destroyRef).subscribe({
       next: () => {
+        options?.deletingIds?.delete(post.id);
         onDeleted();
         notifications.success('network.feed.deleted');
       },
-      error: () => notifications.error('common.deleteError')
+      error: (error: unknown) => {
+        options?.deletingIds?.delete(post.id);
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          notifications.error('errors.recordChangedMeanwhile');
+          options?.onConflict?.();
+          return;
+        }
+        notifications.error('common.deleteError');
+      }
     });
   });
 }

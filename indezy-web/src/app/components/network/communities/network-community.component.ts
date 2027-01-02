@@ -15,9 +15,11 @@ import { EMPTY, catchError, debounceTime, distinctUntilChanged, map, switchMap }
 
 import { CommunityMember, CommunityPage, MemberCard, NetworkPost } from '../../../models';
 import { NetworkCommunitiesService } from '../../../services/network/network-communities.service';
+import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { confirmAndDeleteFeedPost } from '../feed/network-feed-stream.helper';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
 import { FilePickerComponent } from '../files/file-picker.component';
@@ -49,6 +51,7 @@ export class NetworkCommunityComponent implements OnInit {
   /** Names the browser tab after what the page shows. */
   private readonly pageTitle = inject(TranslatedTitleStrategy);
   readonly communities = inject(NetworkCommunitiesService);
+  private readonly network = inject(NetworkService);
   private readonly confidentiality = inject(ConfidentialityGuardService, { optional: true });
   readonly notifications = inject(NotificationService);
   readonly confirm = inject(ConfirmDialogService);
@@ -57,6 +60,7 @@ export class NetworkCommunityComponent implements OnInit {
   readonly changes = inject(ChangeDetectorRef);
   readonly destroyRef = inject(DestroyRef);
   readonly busyKeys = new Set<string>();
+  private readonly deletingPostIds = new Set<number>();
   private readonly moderation = new CommunityModerationHelper(this);
 
   @ViewChild('kindFields') kindFields?: PostKindFieldsComponent;
@@ -193,13 +197,18 @@ export class NetworkCommunityComponent implements OnInit {
     });
   }
 
-  /** A post deleted by its author leaves the community feed. */
+  /** A post deleted by its author leaves the community feed once confirmed and removed on the server. */
   removedPost(post: NetworkPost): void {
-    this.posts = this.posts.filter(item => item.id !== post.id);
-    if (this.page?.pinnedPostId === post.id) {
-      this.page = { ...this.page, pinnedPostId: null };
-    }
-    this.changes.markForCheck();
+    confirmAndDeleteFeedPost(this.confirm, this.network, this.notifications, post, () => {
+      this.posts = this.posts.filter(item => item.id !== post.id);
+      if (this.page?.pinnedPostId === post.id) {
+        this.page = { ...this.page, pinnedPostId: null };
+      }
+      this.changes.markForCheck();
+    }, this.destroyRef, {
+      deletingIds: this.deletingPostIds,
+      onConflict: () => this.loadPosts(0)
+    });
   }
 
   showMembers(): void {

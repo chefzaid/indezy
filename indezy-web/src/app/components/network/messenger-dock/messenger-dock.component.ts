@@ -202,6 +202,7 @@ export class MessengerDockComponent implements OnInit {
       return;
     }
     this.openingConversation = true;
+    this.changes.markForCheck();
     this.api.open(member.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: conversation => {
         this.openingConversation = false;

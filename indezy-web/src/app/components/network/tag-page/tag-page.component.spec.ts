@@ -10,6 +10,7 @@ import { CapabilitiesService, DEFAULT_CAPABILITIES } from '../../../services/adm
 import { NetworkMeetupsService } from '../../../services/network/network-meetups.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { TagPageComponent } from './tag-page.component';
 import { stubNetworkNav } from '../nav/network-nav.stub';
 
@@ -36,16 +37,20 @@ describe('TagPageComponent', () => {
     : ComponentFixture<TagPageComponent> {
     offers = jasmine.createSpyObj('OfferService', ['searchQuietly']);
     offers.searchQuietly.and.returnValue(missions);
-    network = jasmine.createSpyObj('NetworkService', ['tagPage', 'followTag']);
+    network = jasmine.createSpyObj('NetworkService', ['tagPage', 'followTag', 'deletePost']);
     network.tagPage.and.returnValue(answer);
+    network.deletePost.and.returnValue(of(undefined));
     meetups = jasmine.createSpyObj('NetworkMeetupsService', ['list']);
     meetups.list.and.returnValue(events);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [TagPageComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ tag: 'kafka' })) } },
         { provide: NetworkService, useValue: network }, { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm },
         { provide: NetworkMeetupsService, useValue: meetups },
         { provide: OfferService, useValue: offers }, { provide: CapabilitiesService, useValue: { snapshot: () => ({ admin: false,
           features: { ...DEFAULT_CAPABILITIES.features, OFFER_FEED: offerFeed } }) } }]

@@ -65,8 +65,14 @@ export class SimulatorScenariosCoordinator {
     });
   }
 
+  isScenarioBusy(id: number): boolean {
+    return this.togglingFavoriteIds.has(id)
+      || this.deletingScenarioIds.has(id)
+      || (this.host.savingScenario && this.host.editingScenarioId === id);
+  }
+
   saveScenario(): void {
-    if (this.host.savingScenario) {
+    if (this.host.savingScenario || (this.host.editingScenarioId !== null && this.isScenarioBusy(this.host.editingScenarioId))) {
       return;
     }
     const trimmed = this.host.scenarioName.trim();
@@ -123,7 +129,7 @@ export class SimulatorScenariosCoordinator {
   }
 
   toggleFavorite(scenario: SimulationScenario): void {
-    if (this.togglingFavoriteIds.has(scenario.id)) {
+    if (this.isScenarioBusy(scenario.id)) {
       return;
     }
     this.togglingFavoriteIds.add(scenario.id);
@@ -161,7 +167,7 @@ export class SimulatorScenariosCoordinator {
   }
 
   deleteScenario(scenario: SimulationScenario): void {
-    if (this.deletingScenarioIds.has(scenario.id)) {
+    if (this.isScenarioBusy(scenario.id)) {
       return;
     }
     this.host.confirm.confirm({
@@ -169,7 +175,7 @@ export class SimulatorScenariosCoordinator {
       confirmKey: 'common.delete',
       danger: true
     }).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe(confirmed => {
-      if (!confirmed || this.deletingScenarioIds.has(scenario.id)) {
+      if (!confirmed || this.isScenarioBusy(scenario.id)) {
         return;
       }
       this.deletingScenarioIds.add(scenario.id);

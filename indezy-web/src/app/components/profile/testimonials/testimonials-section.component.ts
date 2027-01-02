@@ -96,6 +96,9 @@ export class TestimonialsSectionComponent implements OnInit {
   }
 
   ask(): void {
+    if (this.asking) {
+      return;
+    }
     const { contactId, firstName, lastName, email } = this.form.getRawValue();
     const external = { firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim() };
     if (contactId === EXTERNAL) {
@@ -137,8 +140,12 @@ export class TestimonialsSectionComponent implements OnInit {
 
   readonly busyIds = new Set<number>();
 
+  isBusy(id: number): boolean {
+    return this.busyIds.has(id) || this.renewingId === id;
+  }
+
   setStatus(testimonial: Testimonial, status: 'APPROVED' | 'HIDDEN'): void {
-    if (this.busyIds.has(testimonial.id)) {
+    if (this.isBusy(testimonial.id)) {
       return;
     }
     this.busyIds.add(testimonial.id);
@@ -160,7 +167,7 @@ export class TestimonialsSectionComponent implements OnInit {
   }
 
   renew(testimonial: Testimonial): void {
-    if (this.renewingId !== null) {
+    if (this.renewingId !== null || this.busyIds.has(testimonial.id)) {
       return;
     }
     this.renewingId = testimonial.id;
@@ -191,12 +198,12 @@ export class TestimonialsSectionComponent implements OnInit {
   }
 
   remove(testimonial: Testimonial): void {
-    if (this.busyIds.has(testimonial.id)) {
+    if (this.isBusy(testimonial.id)) {
       return;
     }
     this.confirm.confirm({ titleKey: 'profile.testimonials.deleteTitle', messageKey: 'profile.testimonials.deleteMessage',
       messageParams: { name: testimonial.authorName ?? testimonial.recipientName }, confirmKey: 'common.delete', danger: true }).pipe(
-      filter(Boolean),
+      filter(confirmed => !!confirmed && !this.isBusy(testimonial.id)),
       switchMap(() => {
         this.busyIds.add(testimonial.id);
         return this.testimonialService.delete(testimonial.id);
