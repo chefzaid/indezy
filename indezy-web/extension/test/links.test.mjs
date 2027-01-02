@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { DEFAULT_BASE, MAX_CV_BYTES, addressOfForm, cvQuery, ensureCvFilename, hostPermissionPattern, isWebPage, normalizeBase, normalizeMimeType, parseContentDispositionFilename, postingQuery, POSTING_ENCODED_MAX, resolveCvMimeType, resolveCvProfileSaveAction, resolveStoredCvProfileSelection } from '../links.js';
+import { DEFAULT_BASE, MAX_CV_BYTES, addressOfForm, cvQuery, ensureCvFilename, hostPermissionPattern, isWebPage, normalizeBase, normalizeMimeType, parseContentDispositionFilename, postingQuery, POSTING_ENCODED_MAX, resolveCvMimeType, resolveCvProfileSaveAction, resolveStoredCvProfileSelection, shouldPreserveCvProfileSelection } from '../links.js';
 
 test('keeps an Indezy address over HTTPS, or a local one, without path', () => {
   assert.equal(normalizeBase(' https://indezy.example.com/ '), 'https://indezy.example.com');
@@ -153,4 +153,18 @@ test('handles parameterized MIME types, empty stems, trailing dots, and escaped 
   assert.equal(ensureCvFilename('.docx', 'application/pdf'), 'cv.pdf');
   assert.equal(ensureCvFilename('Jean..docx', 'application/pdf'), 'Jean.pdf');
   assert.equal(parseContentDispositionFilename('attachment; filename="cv \\"2026\\".pdf"'), 'cv "2026".pdf');
+  assert.equal(parseContentDispositionFilename('attachment; note="see filename=evil.pdf"; filename=real.pdf'), 'real.pdf');
+  assert.equal(parseContentDispositionFilename('attachment; filename = "CV.pdf"'), 'CV.pdf');
+  assert.equal(parseContentDispositionFilename("attachment; filename* = UTF-8''Mon%20CV.docx"), 'Mon CV.docx');
+  assert.equal(resolveCvMimeType('application/octet-stream', 'CV.pdf.'), 'application/pdf');
+  assert.equal(resolveCvMimeType('application/octet-stream', 'CV.docx..'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+
+  assert.equal(shouldPreserveCvProfileSelection({
+    normalizedBase: DEFAULT_BASE, typed: 'idz_new', savedBase: DEFAULT_BASE, savedToken: 'idz_old',
+    listed: true, listedForBase: DEFAULT_BASE, listedForToken: 'idz_new', selectedValue: '42'
+  }), true);
+  assert.equal(shouldPreserveCvProfileSelection({
+    normalizedBase: DEFAULT_BASE, typed: 'idz_other', savedBase: DEFAULT_BASE, savedToken: 'idz_old',
+    listed: true, listedForBase: DEFAULT_BASE, listedForToken: 'idz_new', selectedValue: '42'
+  }), false);
 });

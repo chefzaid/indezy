@@ -118,13 +118,54 @@ export function resolveCvProfileSaveAction({
  * encoded-words), stripping path separators/leading dots/control characters, and returning {@code null} when absent or
  * malformed.
  */
+function splitHeaderParams(header) {
+  const parts = [];
+  let current = '';
+  let inQuotes = false;
+  let escaped = false;
+  for (const ch of header) {
+    if (escaped) {
+      current += ch;
+      escaped = false;
+    } else if (inQuotes && ch === '\\') {
+      current += ch;
+      escaped = true;
+    } else if (ch === '"') {
+      inQuotes = !inQuotes;
+      current += ch;
+    } else if (!inQuotes && ch === ';') {
+      parts.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  if (current.trim()) {
+    parts.push(current.trim());
+  }
+  return parts;
+}
+
 export function parseContentDispositionFilename(disposition) {
   const header = String(disposition ?? '');
-  const encoded = /(?:^|[;\s])filename\*=UTF-8'[^']*'([^;]+)/i.exec(header)?.[1];
-  const quotedRaw = /(?:^|[;\s])filename="((?:\\.|[^"\\])+)"/i.exec(header)?.[1];
-  const quoted = quotedRaw ? quotedRaw.replace(/\\(.)/g, '$1') : undefined;
-  const unquoted = /(?:^|[;\s])filename=([^;\s"]+)/i.exec(header)?.[1];
-  const plain = quoted ?? unquoted;
+  let encoded;
+  let plain;
+  for (const part of splitHeaderParams(header)) {
+    const extMatch = /^filename\*\s*=\s*UTF-8'[^']*'(.+)$/i.exec(part);
+    if (extMatch && encoded === undefined) {
+      encoded = extMatch[1];
+      continue;
+    }
+    const quotedMatch = /^filename\s*=\s*"((?:\\.|[^"\\])+)"$/i.exec(part);
+    if (quotedMatch && plain === undefined) {
+      plain = quotedMatch[1].replace(/\\(.)/g, '$1');
+      continue;
+    }
+    const unquotedMatch = /^filename\s*=\s*([^\s"]+)$/i.exec(part);
+    if (unquotedMatch && plain === undefined) {
+      plain = unquotedMatch[1];
+    }
+  }
   let decoded = null;
   if (encoded) {
     try {
@@ -214,13 +255,29 @@ export function resolveStoredCvProfileSelection({ storedCvProfileId, sameAccount
 }
 
 /**
+ * Decides whether {@code options.js} should keep the current dropdown selection when re-testing credentials:
+ * preserves it when credentials are unchanged, when the current selection is account-agnostic ({@code ''} or {@code 'kept'}),
+ * or when the dropdown already lists profiles for the exact same (normalizedBase, typed) credentials being re-tested.
+ */
+export function shouldPreserveCvProfileSelection({
+  normalizedBase, typed, savedBase, savedToken, listed, listedForBase, listedForToken, selectedValue
+}) {
+  const credentialsChanged = normalizedBase !== savedBase || typed !== savedToken;
+  return !credentialsChanged
+    || selectedValue === 'kept'
+    || selectedValue === ''
+    || Boolean(listed && listedForBase === normalizedBase && listedForToken === typed);
+}
+
+/**
  * Resolves a validated CV document MIME type from the response {@code Content-Type} and optional filename:
  * strips parameters, upgrades {@code application/octet-stream} (or empty header) only when a known CV extension is
  * present, and accepts only canonical {@code application/*} CV document MIME types.
  */
 export function resolveCvMimeType(contentTypeHeader, filename) {
   const bare = String(contentTypeHeader ?? '').split(';')[0].trim().toLowerCase();
-  const ext = /\.([a-z0-9]+)$/i.exec(String(filename ?? '').trim())?.[1]?.toLowerCase() ?? '';
+  const cleanName = String(filename ?? '').trim().replace(/\.+$/, '');
+  const ext = /\.([a-z0-9]+)$/i.exec(cleanName)?.[1]?.toLowerCase() ?? '';
   const inferred = CV_MIME_BY_EXTENSION[ext] ?? null;
   if (!bare || bare === 'application/octet-stream') {
     return inferred;

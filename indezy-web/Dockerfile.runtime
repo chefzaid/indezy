@@ -7,7 +7,7 @@ RUN apk upgrade --no-cache \
 # Angular's application builder nests browser assets below browser/. Copy the
 # contents of that directory into Nginx's document root; copying its parent
 # leaves the base image's default index.html in place.
-COPY --chown=10001:10001 dist/indezy-web/browser/ /usr/share/nginx/html/
+COPY dist/indezy-web/browser/ /usr/share/nginx/html/
 COPY nginx.conf /etc/nginx/nginx.conf
 
 RUN mkdir -p /var/cache/nginx/client_temp \
@@ -16,10 +16,8 @@ RUN mkdir -p /var/cache/nginx/client_temp \
     /var/cache/nginx/uwsgi_temp \
     /var/cache/nginx/scgi_temp \
     /var/log/nginx \
-    && chown -R 10001:10001 /var/cache/nginx \
-    /var/log/nginx \
-    /usr/share/nginx/html \
-    /etc/nginx
+    && chmod -R a+rX /usr/share/nginx/html /etc/nginx \
+    && chown -R 10001:10001 /var/cache/nginx /var/log/nginx
 
 USER 10001:10001
 

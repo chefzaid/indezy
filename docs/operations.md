@@ -40,8 +40,9 @@ kubectl get pods -n apps
 ```
 
 The Kubernetes profile writes Logstash-compatible JSON to stdout. Fluent Bit
-automatically enriches and indexes it in Elasticsearch; use Kibana's generic
-**Applications Namespace Logs** dashboard and filter `app` to `indezy-server`.
+automatically enriches and indexes it in Elasticsearch; use the repository-owned
+**Indezy — Application Logs** Kibana dashboard (fixed to `indezy-server` and
+`indezy-web`, described below).
 Every request gets an id (`RequestIdFilter`): the caller's `X-Request-Id` when it is a plain one of up to 64
 characters, else a new UUID, returned in the response's `X-Request-Id` header and written with the HTTP method on each
 line the request logs (`request_id`, `method`). Filter on `request_id` to follow one request; the path is not logged,
@@ -74,8 +75,9 @@ LLM calls `/ai/.*`, `/ai-(summary|review)`, `/network/reviews/client/.*/polish`,
 `/public/network-files.*`, `/compliance-documents.*`, `/public/compliance-packs.*`, `/public/mission-portal/.*/compliance/.*`,
 `/application-profile/cv`, `/public/profiles/.*/cv.pdf`, `/expenses/receipts.*`, `/contract-analysis.*`, `/profile-import.*`,
 `/users/{import,export,cv,avatar}`, `/facturx-check`, billing asset uploads, PDF/DOCX/CSV/dossier/template-preview/FEC-export/document-email routes (`/(pdf|docx|dossier)`, `/expenses/report/.*`, `/export/csv.*`, `/(invoices|quotes)/(template-preview|export/.*|.*/email)`, `/contacts/.*/emails`, `/users/notifications/test-digest`, `/invoices/style-preview`, `/cv-profiles/preview`), synchronous outbound/inbound email routes (`/public/emails/inbound`, `/network/invitations/.*/resend`, `/testimonials/.*/renew`, `/activity-reports/.*/(submit|link)`, `/public/activity-reports/decision`, `/public/mission-portal/.*/cras/.*/decision`, `/bookings/.*/cancel`, `/public/booking/cancel/.*`, `/auth/(register|verify-email/resend|password/forgot)`, `/admin/accounts/.*/resend-verification`, `/admin/support/requests/[^/]+`, `/public/support/requests`, `/users/me/deletion`, plus method-scoped `POST` exclusions for `/projects/[^/]+/portal-links`, `/public/booking/[^/]+`, `/testimonials`, `/public/testimonials`, and `/network/invitations/contacts/[^/]+`), and
-synchronous external-HTTP lookups (`/offers/link`, `/offers/skills-gap/trainings`, `/invoices/exchange-rate`, `/network/posts/.*/preview/refresh`, `/network/companies.*`, `/network/membership/verification`, `/commute/.*`, `/clients/.*/external-benchmarks`, `/clients/.*/health`, `/companies/search`, plus bulk/ICS/email-schedule/DNS routes `/contacts/import/.*`, `/invoices/reconciliation`, `/(clients|contacts|sources)/bulk-delete`, `/projects/bulk`, `/offers/states`, `/calendar/export.ics`, `/public/calendar/[^/]+.ics`, `POST /offers/import`, `POST /contacts/emails/(scheduled|reminders)`, and `POST|PUT /users/webhooks.*`))
-and **Server Errors by Route** the routes answering 5xx (excluding actuator).
+synchronous external-HTTP lookups (`/offers/link`, `/offers/skills-gap/trainings`, `/invoices/exchange-rate`, `/network/posts/.*/preview/refresh`, `/network/companies.*`, `/network/membership/verification`, `/commute/.*`, `/clients/.*/external-benchmarks`, `/clients/.*/health`, `/companies/search`, plus bulk/ICS/email-schedule/DNS routes `/contacts/import/.*`, `/invoices/reconciliation`, `/(clients|contacts|sources)/bulk-delete`, `/projects/bulk`, `/projects/by-freelance/[^/]+/tags/rename`, `/sources/[^/]+/merge`, `/contacts/emails/scheduled/campaign/[^/]+`, `/offers/states`, `/calendar/export.ics`, `/public/calendar/[^/]+.ics`, `/(bookings|interview-steps|network/events)/[^/]+/ics`, `/public/booking/ics/[^/]+`, `POST /offers/import`, `POST /contacts/emails/(scheduled|reminders)`, `DELETE /contacts/emails/scheduled`, and `POST|PUT /users/webhooks.*`))
+and **Server Errors by Route** the routes answering 5xx (excluding actuator). The bottom row of **Indezy Overview**
+(Panels 17–19) also tracks **HikariCP Pending Connections**, **JVM Heap Usage (%)**, and **ClamAV Scan Unavailability (15m)**.
 Seven more rules in [`infra/alerts.yaml`](../infra/alerts.yaml) (10 rules total) watch API availability, latency,
 connection-pool health, JVM memory, and malware scanning: `IndezyApiErrors` (> 5 % 5xx over 10 min with ≥ 20 requests),
 `IndezyApiSevereErrors` (> 15 % 5xx over 5 min, critical), `IndezyApiSlow` (P95 > 1 s for 15 min, using the same
@@ -219,7 +221,7 @@ The 95th percentile of the API's requests (excluding actuator, `/attachments`,
 `/network/stream` SSE, AI LLM routes including `/ai/.*`, `ai-summary`/`ai-review`,
 review polish, mission-log synthesis, and CV translation, ClamAV-scanned uploads,
 public 50 MB/ZIP/CV downloads, PDF/DOCX/CSV/dossier/template-preview/FEC-export/expense-report/avatar routes, synchronous inbound/outbound email routes, synchronous external-HTTP lookups (`/offers/link`, ECB exchange rates, CPF trainings, link preview refreshes,
-commute/map calculations, external benchmarks, SIRET verification, company reputation/directory/health checks, and webhook DNS validation), bulk workspace mutations/email-scheduling (`/bulk-delete`, `/projects/bulk`, `/offers/states`, `POST /contacts/emails/(scheduled|reminders)`), full-workspace `.ics` calendar exports, and large workspace/contact/bank-CSV/offer imports and exports) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
+commute/map calculations, external benchmarks, SIRET verification, company reputation/directory/health checks, and webhook DNS validation), bulk workspace mutations/email-scheduling (`/bulk-delete`, `/projects/bulk`, `/projects/by-freelance/*/tags/rename`, `/sources/*/merge`, `/offers/states`, `POST /contacts/emails/(scheduled|reminders)`, `DELETE /contacts/emails/scheduled`, and `/contacts/emails/scheduled/campaign/*`), `.ics` calendar/event/booking exports, and large workspace/contact/bank-CSV/offer imports and exports) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
 **Indezy Overview** dashboard names them; the offer search under concurrent use
 is the known one (its target is 300 ms, see the TODO). Check the pod's CPU
 throttling and the database's load before scaling the Deployment.

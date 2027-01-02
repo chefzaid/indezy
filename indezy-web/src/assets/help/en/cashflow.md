@@ -1,6 +1,6 @@
-# 12-Month Rolling Cashflow & Runway
+# Rolling Cashflow & Runway
 
-The **Cashflow** cockpit combines your unpaid invoices (shifted by each client's average payment delay), active WON missions (capped by end dates and Purchase Order ceilings), recent operating expenses, and French tax deadlines (VAT/CA3, CFE, URSSAF) over a rolling 12-month horizon.
+The **Cashflow** cockpit combines your unpaid invoices (shifted by each client's average payment delay), active WON missions (capped by end dates and Purchase Order ceilings), recent operating expenses, and French tax deadlines (VAT/CA3, CFE, URSSAF) over a selectable 6-, 12-, or 18-month rolling horizon (12 months by default).
 
 ## Tax Reserve ("Safe to pay yourself")
 

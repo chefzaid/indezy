@@ -35,8 +35,8 @@ Le brouillon est adressé à l'ESN de la mission, sinon à son client, dans la l
 ## Créer une facture à la main
 
 1. Cliquez sur **Nouvelle facture**.
-2. Choisissez le **Client**, au besoin la **Mission**, la période (**Prestation du**, **Prestation au**) et la **Langue**.
-3. Pour chaque ligne, saisissez la **Désignation**, la **Quantité**, le **Prix unitaire** et la **TVA**. Cliquez sur **Ajouter une ligne** pour en ajouter (50 au plus).
+2. Choisissez le **Client**, au besoin la **Mission**, la période (**Prestation du**, **Prestation au**), la **Langue** et le **Régime de TVA** (TVA française, autoliquidation UE, export hors UE ou franchise en base).
+3. Pour chaque ligne, saisissez la **Désignation**, la **Quantité**, le **Prix unitaire** et la **TVA**. Cliquez sur **Ajouter une ligne** pour en ajouter (50 au plus), ou joignez des **frais refacturables** de la mission sélectionnée.
 4. Ajoutez au besoin des **Notes (imprimées sur la facture)**, puis enregistrez.
 
 Une ligne à quantité négative retranche un montant (une remise, un acompte déjà facturé). Une facture au total négatif ne s'émet pas : c'est le rôle d'un avoir.
@@ -53,7 +53,7 @@ Pour annuler tout ou partie d'une facture émise, cliquez sur **Créer un avoir*
 
 ## Facturer dans une autre devise
 
-Pour un client à l'étranger, choisissez la **Devise** dans le brouillon : euro, dollar américain, livre sterling ou franc suisse. Dans une autre devise que l'euro, indiquez la **Valeur de 1 USD en euros** (ou GBP, CHF) à la date d'émission, celle de votre banque ou de la BCE : la facture ne peut pas être émise sans elle.
+Pour un client à l'étranger, choisissez la **Devise** dans le brouillon : euro, dollar américain, livre sterling ou franc suisse. Dans une autre devise que l'euro, récupérez le dernier taux de référence de la BCE directement dans le brouillon ou indiquez la **Valeur de 1 USD en euros** (ou GBP, CHF) à la date d'émission, celle de votre banque ou de la BCE : la facture ne peut pas être émise sans elle.
 
 - Les lignes et les totaux sont dans cette devise, avec le total en euros dessous.
 - Le PDF indique le taux et les montants en euros, TVA comprise, comme le demande la loi.

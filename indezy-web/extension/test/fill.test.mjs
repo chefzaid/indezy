@@ -135,7 +135,7 @@ test('parses multi-token autocomplete attributes and falls back to website on ge
     getAttribute: key => attrs[key] ?? null,
     dispatchEvent: () => true
   });
-  const firstName = makeField({ name: 'f1', autocomplete: 'section-contact billing given-name' });
+  const firstName = makeField({ name: 'f1', autocomplete: 'section-contact given-name' });
   const email = makeField({ name: 'f2', autocomplete: 'section-contact work email' });
   const genericUrl = makeField({ name: 'homepage', type: 'url' });
   const linkedinUrl = makeField({ name: 'linkedin_profile', type: 'url', autocomplete: 'url' });
@@ -1211,5 +1211,95 @@ test('guards type="tel" non-phone fields, company linkedin/github, billing/shipp
     assert.equal(personalEmail.value, 'jean@dupont.fr');
   } finally {
     delete globalThis.document;
+  }
+});
+
+test('skips billing/shipping autocomplete across all field kinds and guards metric/third-party rates, non-personal titles, and non-CV uploads', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    type: attrs.type ?? 'text',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: attrs.label ? [{ textContent: attrs.label }] : [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const billingEmail = makeField({ name: 'b_mail', autocomplete: 'billing email' });
+  const shippingTel = makeField({ name: 's_tel', autocomplete: 'shipping tel' });
+  const billingOrg = makeField({ name: 'b_org', autocomplete: 'billing organization' });
+  const shippingName = makeField({ name: 's_name', autocomplete: 'shipping name' });
+  const clientRate = makeField({ name: 'client_daily_rate' });
+  const errorRate = makeField({ name: 'error_rate' });
+  const retentionRate = makeField({ name: 'retention_rate' });
+  const posteTel = makeField({ name: 'poste_telephonique', placeholder: 'Numéro de poste' });
+  const eventTitle = makeField({ name: 'event_title' });
+  const sortPos = makeField({ name: 'sort_position' });
+  const myRate = makeField({ name: 'daily_rate' });
+  const myTitle = makeField({ name: 'poste_actuel' });
+  const myEmail = makeField({ name: 'email', autocomplete: 'email' });
+  const workPermit = makeField({ type: 'file', name: 'work_permit', accept: '.pdf' });
+  const recLetter = makeField({ type: 'file', name: 'recommendation_letter', accept: '.pdf' });
+  const coverImage = makeField({ type: 'file', name: 'cover_image', accept: '.pdf' });
+  const realCv = makeField({ type: 'file', name: 'cv_file', accept: '.pdf' });
+
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [workPermit, recLetter, coverImage, realCv];
+      if (selector === 'input') {
+        return [
+          billingEmail, shippingTel, billingOrg, shippingName,
+          clientRate, errorRate, retentionRate, posteTel, eventTitle, sortPos,
+          myRate, myTitle, myEmail
+        ];
+      }
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(
+      valuesOf({
+        firstName: 'Léa', lastName: 'Martin', email: 'lea@example.test', phone: '+33601020304',
+        company: 'Swirl SASU', position: 'Senior Java Architect', targetDailyRate: 650
+      }),
+      { name: 'cv.pdf', type: 'application/pdf', base64: btoa('%PDF') }
+    );
+    assert.equal(filled, 4);
+    assert.equal(billingEmail.value, '');
+    assert.equal(shippingTel.value, '');
+    assert.equal(billingOrg.value, '');
+    assert.equal(shippingName.value, '');
+    assert.equal(clientRate.value, '');
+    assert.equal(errorRate.value, '');
+    assert.equal(retentionRate.value, '');
+    assert.equal(posteTel.value, '');
+    assert.equal(eventTitle.value, '');
+    assert.equal(sortPos.value, '');
+    assert.equal(myRate.value, '650');
+    assert.equal(myTitle.value, 'Senior Java Architect');
+    assert.equal(myEmail.value, 'lea@example.test');
+    assert.equal(workPermit.files.length, 0);
+    assert.equal(recLetter.files.length, 0);
+    assert.equal(coverImage.files.length, 0);
+    assert.equal(realCv.files.length, 1);
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
   }
 });

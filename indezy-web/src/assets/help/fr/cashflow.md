@@ -1,6 +1,6 @@
-# Trésorerie & Runway (12 mois)
+# Trésorerie & Runway
 
-La vue **Trésorerie** consolide vos factures en attente, vos missions gagnées en cours, vos plafonds de bons de commande, vos dépenses récentes et vos échéances fiscales françaises (TVA, CFE, URSSAF) sur un horizon glissant de 12 mois.
+La vue **Trésorerie** consolide vos factures en attente, vos missions gagnées en cours, vos plafonds de bons de commande, vos dépenses récentes et vos échéances fiscales françaises (TVA, CFE, URSSAF) sur un horizon glissant sélectionnable de 6, 12 ou 18 mois (12 mois par défaut).
 
 ## Provision fiscale (« Disponible net »)
 

@@ -678,10 +678,11 @@ API mocked, `/api/auth/sso` included, and service workers blocked so the mocks a
 
 The service worker keeps the latest answers of the main read endpoints in the browser's cache storage for seven days
 (`ngsw-config.json`, data group `workspace-reads`), so the app reads them offline. It keeps no download (PDF, export,
-file, compliance document), no live external-HTTP or operational-queue endpoint (`!/api/invoices/exchange-rate`,
+file, compliance document), no live external-HTTP, capability, share-link, or operational-queue endpoint (`!/api/invoices/exchange-rate`,
 `!/api/invoices/template-preview`, `!/api/invoices/invoiceable-reports`, `!/api/interview-steps/*/ics`, `!/api/contacts/*/personal-data`,
-`!/api/clients/*/health`, `!/api/clients/*/external-benchmarks`, `!/api/contacts/emails/**`,
-`!/api/contacts/*/emails/**`, `!/api/network/reviews/nudges`, `/api/expenses/forwarded`, `/api/network/companies*`,
+`!/api/clients/*/health`, `!/api/clients/*/external-benchmarks`, `!/api/clients/*/scorecard/members`, `!/api/contacts/emails/**`,
+`!/api/contacts/*/emails/**`, `!/api/network/reviews/nudges`, `/api/users/capabilities`, `/api/projects/*/portal-links`,
+`/api/compliance-packs`, `/api/expenses/forwarded`, `/api/network/companies*`,
 or `/api/users/cv-profiles/{closest,results}`), no session, API token or account export, nothing of the admin console or of the public
 pages, and no write. Signing out deletes that data group's caches (`clearOfflineData`) and clears user-scoped
 `localStorage` keys (`USER_STORAGE_KEYS` and `USER_STORAGE_PREFIXES`: cashflow starting balance & per-year balances,

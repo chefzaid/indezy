@@ -1,4 +1,4 @@
-import { DEFAULT_BASE, hostPermissionPattern, normalizeBase, resolveCvProfileSaveAction, resolveStoredCvProfileSelection } from './links.js';
+import { DEFAULT_BASE, hostPermissionPattern, normalizeBase, resolveCvProfileSaveAction, resolveStoredCvProfileSelection, shouldPreserveCvProfileSelection } from './links.js';
 
 for (const element of document.querySelectorAll('[data-i18n]')) {
   element.textContent = chrome.i18n.getMessage(element.dataset.i18n);
@@ -151,7 +151,16 @@ testBtn.addEventListener('click', async () => {
       }
     }
     const credentialsChanged = normalized !== savedBase || typed !== savedToken;
-    const preserveSelection = !credentialsChanged || cvProfile.value === 'kept' || cvProfile.value === '';
+    const preserveSelection = shouldPreserveCvProfileSelection({
+      normalizedBase: normalized,
+      typed,
+      savedBase,
+      savedToken,
+      listed,
+      listedForBase,
+      listedForToken,
+      selectedValue: cvProfile.value
+    });
     const verification = await listProfiles(normalized, typed, preserveSelection, credentialsChanged);
     if (verification === 'ok') {
       status.classList.remove('error');

@@ -35,8 +35,8 @@ The draft is addressed to the mission's ESN, else its client, in the language of
 ## Create an invoice by hand
 
 1. Click **New invoice**.
-2. Pick the **Client**, optionally the **Mission**, the period (**Service from**, **Service to**) and the **Language**.
-3. For each line, enter the **Description**, **Quantity**, **Unit price** and **VAT**. Click **Add a line** to add more (50 at most).
+2. Pick the **Client**, optionally the **Mission**, the period (**Service from**, **Service to**), the **Language**, and the **VAT treatment** (domestic VAT, EU reverse charge, non-EU export, or VAT franchise).
+3. For each line, enter the **Description**, **Quantity**, **Unit price** and **VAT**. Click **Add a line** to add more (50 at most), or attach unbilled **rebillable expenses** for the selected mission.
 4. Optionally add **Notes (printed on the invoice)**, then save.
 
 A line with a negative quantity takes an amount off (a discount, a deposit already invoiced). An invoice totalling less than zero cannot be issued: that is what a credit note is for.
@@ -53,7 +53,7 @@ To cancel all or part of an issued invoice, click **Create a credit note**: Inde
 
 ## Invoicing in another currency
 
-For an international client, choose **Currency** in the draft: euro, US dollar, pound sterling or Swiss franc. In another currency than the euro, type **Value of 1 USD in euros** (or GBP, CHF) at the issue date, as your bank or the ECB gives it: the invoice cannot be issued without it.
+For an international client, choose **Currency** in the draft: euro, US dollar, pound sterling or Swiss franc. In another currency than the euro, fetch the latest ECB reference rate directly in the draft or type **Value of 1 USD in euros** (or GBP, CHF) at the issue date, as your bank or the ECB gives it: the invoice cannot be issued without it.
 
 - The lines and totals are in that currency, with the total in euros below.
 - The PDF states the rate and the amounts in euros, VAT included, as French law asks.

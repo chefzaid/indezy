@@ -314,6 +314,41 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
   assert.equal(frSurLaSociete.companyName, 'Sopra Steria');
   assert.equal(frSurLaSociete.overallRating, 3.9);
 
+  const colonEmployeeReviews = parseGlassdoorSnapshot({
+    title: 'Capgemini: Employee Reviews | Glassdoor',
+    text: 'Filter by rating: 5 stars (40%)\n4 stars (30%)\n3.9 out of 5 · 1,200 reviews',
+    url: 'https://www.glassdoor.com/Reviews/Capgemini.htm'
+  });
+  assert.equal(colonEmployeeReviews.companyName, 'Capgemini');
+  assert.equal(colonEmployeeReviews.overallRating, 3.9);
+  assert.equal(colonEmployeeReviews.reviewCount, 1200);
+
+  const colonCompanyOverview = parseGlassdoorSnapshot({
+    title: 'Capgemini: Company Overview | Glassdoor',
+    text: '5 stars (40%)\n4 stars (30%)\n3.9 out of 5',
+    url: 'https://www.glassdoor.com/Overview/Capgemini.htm'
+  });
+  assert.equal(colonCompanyOverview.companyName, 'Capgemini');
+  assert.equal(colonCompanyOverview.overallRating, 3.9);
+
+  const colonCountEn = parseGlassdoorSnapshot({
+    title: 'Capgemini: 1,200 Reviews | Glassdoor',
+    text: 'Overall rating 4.0 · 1,200 reviews',
+    url: 'https://www.glassdoor.com/Reviews/Capgemini.htm'
+  });
+  assert.equal(colonCountEn.companyName, 'Capgemini');
+
+  const colonCountFr = parseGlassdoorSnapshot({
+    title: 'Capgemini : 450 avis | Glassdoor',
+    text: 'Note globale 4,1\n82 % de recommandation\nApprobation PDG : 74 %\n450 avis',
+    url: 'https://www.glassdoor.fr/Avis/Capgemini.htm'
+  });
+  assert.equal(colonCountFr.companyName, 'Capgemini');
+  assert.equal(colonCountFr.overallRating, 4.1);
+  assert.equal(colonCountFr.recommendPercent, 82);
+  assert.equal(colonCountFr.ceoApprovalPercent, 74);
+  assert.equal(colonCountFr.reviewCount, 450);
+
   const merged = mergeGlassdoorSnapshots(
     { source: 'GLASSDOOR', companyName: null, overallRating: 4.1, recommendPercent: null, ceoApprovalPercent: null, reviewCount: null, sourceUrl: 'https://www.glassdoor.com/Overview/Acme.htm' },
     { source: 'GLASSDOOR', companyName: 'Acme', overallRating: 3.9, recommendPercent: 81, ceoApprovalPercent: 88, reviewCount: 540, sourceUrl: 'https://www.glassdoor.com/Overview/Acme.htm' }

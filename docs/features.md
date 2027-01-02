@@ -973,7 +973,9 @@ interviews, follow-ups due, new offers, bookings, activity reports, and invoices
 account, saved at once and true in every browser it uses (`GET`/`PUT /api/push/events`, `users.push_events_off`); all are
 on until turned off. Each browser keeps its own subscription (ten per account at most: an eleventh, new or signed in until then to another
 account, is refused with 409, the switch saying so and turning the browser's subscription back off), sent to the
-server (`POST /api/push/subscriptions`, `/remove`) and dropped once its push service no longer knows it. Pushes are
+server (`POST /api/push/subscriptions`, `/remove`) and dropped once its push service no longer knows it. Registered
+devices can be listed, revoked, or checked with a test push (`GET /api/push/subscriptions`,
+`DELETE /api/push/subscriptions/{id}`, `POST /api/push/test`, also aliased under `/api/users/push/*`). Pushes are
 encrypted for the browser (RFC 8291) and signed with Indezy's VAPID key (RFC 8292); only the push services of the major
 browsers are accepted as endpoints. Without the server's VAPID keys ([Deployment](./deployment.md#web-push-keys)),
 the switch says push is not available yet.
@@ -1831,12 +1833,15 @@ An accepted mission's page has an **Activity reports** card for the monthly comp
   once the month is saved (`ActivityReportEmails`); the links open the validation page at the name or at the
   corrections to describe (`?decision=`), the answer given there, so a mail scanner following a link decides nothing.
   The link is also shown once, to copy or to **Send by email** through the client email dialog. The client or ESN
-  opens it without an account, signs with their name and validates, or requests corrections, saying which; a month is
-  answered once, and the freelancer is emailed the answer. A month sent back shows the corrections to make above it and
+  opens it without an account, signs with their name and validates, or requests corrections, saying which; a mission
+  may also declare a second validator (`Project.secondaryActivityValidator`, e.g., end-client manager first, then ESN
+  validator), advancing to the second validation step once the first approves. Each step is answered once, and the
+  freelancer is emailed the answer. A month sent back shows the corrections to make above it and
   is open again. **Generate a new link** replaces a lost one, emailed to the validator too; **Reopen to edit** returns
   the month to draft and stops its link.
 - **Download PDF** follows the template of the mission's ESN, else its client (title, portrait day list or landscape
-  month grid, language, on-site / remote split, footer), and prints who answered and when, a simple electronic
+  month grid, language, on-site / remote split, footer), optionally appends the month's **Weekly Mission Log** summary
+  when requested, and prints who answered and when, a simple electronic
   signature. The freelancer's company heads it as on the invoices, from the same billing identity: the logo, name,
   tagline, address, email and phone beside the title, the legal mentions (legal form and capital, registration, SIRET,
   VAT number) in the page footer, so that a month with its comment and answer still fits one page.
@@ -1888,8 +1893,9 @@ copy, or send from Indezy with a copy to the freelancer, recorded in the contact
 client contact with their Factur-X PDF attached (`POST /api/invoices/{id}/email`), recording a `ContactInteraction`.
 
 **Currency**: an invoice is in euros, or in US dollars, pounds sterling or Swiss francs for an international client.
-In another currency its draft takes the value of one unit in euros at the issue date, typed by the freelancer (the
-bank's or the ECB's rate), without which it cannot be issued. The lines and totals are in that currency; the list
+In another currency its draft takes the value of one unit in euros at the issue date, which Indezy can look up live
+from the European Central Bank reference rates (`GET /api/invoices/exchange-rate`) or the freelancer can type directly
+(the bank's or the ECB's rate), without which it cannot be issued. The lines and totals are in that currency; the list
 shows the euros beside, and the totals awaiting payment, overdue and by client are in euros. The PDF states the rate
 and the amounts in euros, the VAT's included (art. 242 nonies A, annexe II du CGI); the Factur-X XML gives the
 currency and the VAT in euros as well (BT-6, BT-111). The FEC entries are in euros with each line's amount in the
@@ -2463,7 +2469,7 @@ LFSS/LFI statutory parameters and 2027 provisional projections).
   manages monthly, quarterly, and annual subscriptions (with category/VAT-exempt default VAT rates, billing day, inline
   editing, and one-click monthly confirmation) alongside a personal email-to-expense forwarding address that parses
   forwarded receipts into reviewable drafts.
-- **Unavailability Planner** (`/calendar`, `/api/unavailability/**`): schedules vacations, training, and bench blocks
+- **Unavailability Planner** (`/calendar`, `/api/calendar/unavailability/**`): schedules vacations, training, and bench blocks
   that automatically block booking slots and prefill CRA absences.
 
 ## 360° Company & ESN Reputation Intelligence

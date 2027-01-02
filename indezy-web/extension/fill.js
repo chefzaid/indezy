@@ -72,7 +72,7 @@ export function fillFields(values, cv) {
   };
   const SKIP_AUTOCOMPLETE = new Set([
     'username', 'current-password', 'new-password', 'one-time-code',
-    'fax', 'pager',
+    'billing', 'shipping', 'fax', 'pager',
     'honorific-prefix', 'honorific-suffix', 'additional-name', 'nickname', 'sex', 'language', 'impp', 'photo',
     'postal-code', 'address-level1', 'address-level3', 'address-level4', 'address-line2', 'address-line3',
     'country', 'country-name', 'tel-country-code', 'tel-area-code', 'tel-extension',
@@ -81,16 +81,17 @@ export function fillFields(values, cv) {
   ]);
   const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|mission|offer|offre|job|team|equipe|product|produit|contract|contrat|school|ecole|user|login|identifiant|domain|domaine|country|pays|street|rue|voie|region|departe?ment|state|brand|business|commercial|legal|trade|reference|referee|manager|recruiter|recruteur|emergency|urgence|responsable|referent|middle|maiden|jeune fille|naissance)\b/;
   const NON_PERSONAL_LOCATION = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|office|bureau|work|travail|mission|project|projet|site|campus|branch|filiale|billing|facturation|shipping|livraison|delivery|headquarters|siege|ip|mac|wallet|web|url|server|serveur|host|hote|btc|eth|crypto|dns|network|reseau)\b/;
-  const NON_PERSONAL_TITLE = /\b(mission|project|projet|offer|offre|document|doc|file|fichier|article|post|page|book|livre|course|formation|civilit[ey]|salutation|honorific|prefix|courtesy|courtoisie|m\.?\/?mme|mr\.?\/?ms|company|entreprise|client|ticket|issue|subject|objet)\b/;
+  const NON_PERSONAL_TITLE = /\b(mission|project|projet|offer|offre|document|doc|file|fichier|article|post|page|book|livre|course|formation|civilit[ey]|salutation|honorific|prefix|courtesy|courtoisie|m\.?\/?mme|mr\.?\/?ms|company|entreprise|client|ticket|issue|subject|objet|telephonique|telephone|budgetaire|comptable|event|evenement|meeting|reunion|video|note|task|tache|report|rapport|invoice|facture|review|avis|comment|commentaire|ad|annonce|card|carte|section|sort|tri|order|ordre|gps|map|seat|display|affichage|scroll|cursor)\b/;
   const THIRD_PARTY_CONTACT = /\b(manager|recruiter|recruteur|reference|referee|emergency|urgence|responsable|referent|employer|employeur)\b/;
   const NON_PERSONAL_CONTACT = /\b(billing|facturation|client|cliente|company|entreprise|societe|accounting|comptabilite|support|hr|rh|invoices?|factures?)\b/;
   const NON_PERSONAL_SOCIAL = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|recruiter|recruteur|manager|reference|referee)\b/;
   const NON_PERSONAL_PHONE = /\b(fax|telecopie|siret|siren|tva|vat|iban|bic|postal|zip|code.?postal|cp|naf|ape|tjm|rate|budget|salary|salaire|amount|montant)\b/;
   const NON_PERSONAL_COMPANY = /\b(client|cliente|target|cible|agency|agence|recruiter|recruteur|previous|former|past|precedente?|ancienne?|employer|employeur|partner|partenaire|customer|prospect|vendor|supplier|fournisseur|intermediaire|esn|ssii)\b/;
+  const NON_PERSONAL_RATE = /\b(client|cliente|agency|agence|esn|ssii|employer|employeur|error|erreur|failure|echec|pass|reussite|response|reponse|completion|retention|churn|win|approval|approbation|acceptance|acceptation|rejection|rejet|cancellation|annulation|burn|engagement|turnover|utilization|utilisation|occupancy|occupation|delivery|livraison|defect|defaut|heart|cardiaque|frame|sample|bit|refresh|inflation|unemployment|chomage|star|etoile|score|rating|note)\b/;
   const NON_PERSONAL_AVAILABILITY = /\b(project|projet|mission|offer|offre|job|contract|contrat|education|formation|school|ecole|study|etude|experience|employment|emploi|course|degree|diplom[ae]|internship|stage|billing|facturation|invoice|facture|warranty|garantie|campaign|campagne|budget|spots?|seats?|slots?|places?|balance|solde|credit|stock|amount|montant|funds?|fonds|hours?|heures?|days?|jours?|status|statut|notes?|comments?|commentaires?)\b/;
   const NON_PERSONAL_SKILLS = /\b(required|requis(?:es?)?|wanted|recherchee?s?|expected|attendue?s?|desired|souhaitee?s?|mandatory|obligatoire|job|offer|offre|mission|position|poste|role)\b/;
   const NON_PERSONAL_URL = /\b(twitter|x|facebook|instagram|tiktok|youtube|company|entreprise|employer|employeur|client|agency|agence|school|ecole|recruiter|recruteur|job|offer|offre|photo|avatar|image|logo|video|calendar|calendly|booking|meeting|cv|resume|curriculum|gitlab|dribbble|behance|stackoverflow|mastodon|bluesky|threads|webhook|callback|api)\b/;
-  const NON_CV_FILE = /\b(cover.?letter|lettre|motivation|portfolio|rib|iban|kbis|identity|identite|passport|passeport|id.?card|cni|photo|avatar|logo|invoice|facture|receipt|justificatif|attestation|urssaf|rc.?pro|insurance|assurance|contract|contrat|nda|diplom[ae]|certificat[e]?|transcript|releve)\b/;
+  const NON_CV_FILE = /\b(cover.?letter|lettre|motivation|portfolio|rib|iban|kbis|identity|identite|passport|passeport|id.?card|cni|photo|avatar|logo|invoice|facture|receipt|justificatif|attestation|urssaf|rc.?pro|insurance|assurance|contract|contrat|nda|diplom[ae]|certificat[e]?|transcript|releve|picture|image|screenshot|capture|banner|banniere|payslip|paie|bulletin|sirene|statuts|signature|tampon|stamp|letterhead|cgv|terms|reference|recommendation|recommandation|visa|permit|permis|sejour)\b/;
   const isDisabled = field => Boolean(field.disabled || (typeof field.matches === 'function' && field.matches(':disabled')));
   const splitCamel = value => value ? value.replace(/([a-z\d])([A-Z])/g, '$1 $2') : '';
   const describe = field => {
@@ -238,9 +239,10 @@ export function fillFields(values, cv) {
       if (kind === 'company' && !auto && (NON_PERSONAL_COMPANY.test(text) || THIRD_PARTY_CONTACT.test(text))) {
         kind = undefined;
       }
-      if ((kind === 'address' || kind === 'city') &&
-          (autoTokens.includes('billing') || autoTokens.includes('shipping') ||
-            (!auto && (NON_PERSONAL_LOCATION.test(text) || THIRD_PARTY_CONTACT.test(text))))) {
+      if ((kind === 'address' || kind === 'city') && !auto && (NON_PERSONAL_LOCATION.test(text) || THIRD_PARTY_CONTACT.test(text))) {
+        kind = undefined;
+      }
+      if (kind === 'rate' && !auto && (NON_PERSONAL_RATE.test(text) || THIRD_PARTY_CONTACT.test(text))) {
         kind = undefined;
       }
       if (kind === 'title' && !auto && (NON_PERSONAL_TITLE.test(text) || THIRD_PARTY_CONTACT.test(text))) {
