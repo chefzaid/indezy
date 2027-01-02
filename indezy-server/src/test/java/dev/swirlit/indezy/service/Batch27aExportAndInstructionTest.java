@@ -112,7 +112,7 @@ class Batch27aExportAndInstructionTest {
         when(attendees.findByUserId(1L)).thenReturn(List.of(new NetworkMeetupAttendee()));
         when(invitations.findByInviterIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(new NetworkInvitation()));
         when(reports.findByReporterIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(new NetworkReport()));
-        when(communities.findByUserIdAndRemovedFalse(1L)).thenReturn(List.of(new NetworkCommunityMember()));
+        when(communities.findByUserId(1L)).thenReturn(List.of(new NetworkCommunityMember()));
         NetworkIdeaVote ideaVote = new NetworkIdeaVote();
         ideaVote.setIdeaId(11L);
         NetworkPostDismissal dismissal = new NetworkPostDismissal();

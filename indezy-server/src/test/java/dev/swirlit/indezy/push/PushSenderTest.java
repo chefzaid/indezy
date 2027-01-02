@@ -59,6 +59,7 @@ class PushSenderTest {
         PushSubscriptionRepository subscriptions = mock(PushSubscriptionRepository.class);
         PushService push = new PushService(new PushProperties(vapid[0], vapid[1]), subscriptions, mock(UserRepository.class),
             new SyncTaskExecutor(), JsonMapper.builder().build(), Clock.systemUTC(), new MailProperties(null, "x", "https://indezy.example", "x"));
+        push.allowUncheckedEndpointsForTest();
         KeyPair browser = WebPushCrypto.generate();
         byte[] browserKey = WebPushCrypto.point((ECPublicKey) browser.getPublic());
         byte[] secret = "0123456789abcdef".getBytes(StandardCharsets.US_ASCII);

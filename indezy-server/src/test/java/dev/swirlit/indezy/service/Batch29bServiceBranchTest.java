@@ -194,8 +194,7 @@ class Batch29bServiceBranchTest {
 
         NetworkReview unratedInterview = new NetworkReview();
         unratedInterview.setKind(NetworkReviewKind.CLIENT);
-        Object iAvg = ReflectionTestUtils.invokeMethod(
-            CompanyReputationService.class, "interviewAverages", List.of(unratedInterview));
+        Object iAvg = NetworkReviewStats.interviewAverages(List.of(unratedInterview));
         assertThat(iAvg).isNotNull();
 
         // ProfileImportAiService: PNG file rejected by TEXT_FORMATS + Recommendation with blank text

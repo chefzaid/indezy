@@ -270,7 +270,7 @@ test.describe('Pass 11 extended end-to-end flows', () => {
         await route.fulfill({ status: 204, body: '' });
       }
     });
-    await page.route('**/api/network/posts/301/preview', async route => {
+    await page.route('**/api/network/posts/301/preview*', async route => {
       previewDismissed = true;
       post = { ...post, preview: null, version: Number(post['version']) + 1 };
       await route.fulfill({ json: post });

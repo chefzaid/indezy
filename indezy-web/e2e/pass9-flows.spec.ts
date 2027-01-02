@@ -272,7 +272,7 @@ test.describe('Pass 9 extended end-to-end flows', () => {
     await page.route('**/api/network/communities/java-lyon/posts*', route => route.fulfill({
       json: { posts: [ownPost, pollPost], page: 0, more: false }
     }));
-    await page.route(/\/api\/network\/communities\/java-lyon\/pin(\?|$)/, async route => {
+    await page.route(/\/api\/network\/communities\/java-lyon\/pin(\/\d+)?(\?|$)/, async route => {
       if (route.request().method() === 'PUT') {
         pinPutCalled = true;
         pinnedPostId = 101;

@@ -146,7 +146,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ErrorResponse> handleConstraintViolation(ConstraintViolationException ex) {
         log.warn("Constraint violation on {}", describeViolations(ex));
-        return buildResponse(HttpStatus.BAD_REQUEST, "Validation Failed", "Invalid input data");
+        if (ex.getConstraintViolations() == null || ex.getConstraintViolations().isEmpty()) {
+            return buildResponse(HttpStatus.BAD_REQUEST, "Validation Failed", "Invalid input data");
+        }
+        Map<String, String> errors = new HashMap<>();
+        ex.getConstraintViolations().forEach(violation -> {
+            String path = violation.getPropertyPath() == null ? "" : violation.getPropertyPath().toString();
+            int dot = path.lastIndexOf('.');
+            String field = dot >= 0 && dot + 1 < path.length() ? path.substring(dot + 1) : path;
+            if (!field.isEmpty()) {
+                errors.put(field, violation.getMessage());
+            }
+        });
+        return errors.isEmpty() ?
+            buildResponse(HttpStatus.BAD_REQUEST, "Validation Failed", "Invalid input data") :
+            validationFailed(errors);
     }
 
     /** Malformed JSON bodies, wrong parameter types and missing parameters are client errors, not server faults. */
