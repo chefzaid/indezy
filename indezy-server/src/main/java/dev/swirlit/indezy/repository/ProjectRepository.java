@@ -58,6 +58,15 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
         "dev.swirlit.indezy.model.enums.ProjectStatus.OFFER) and p.updatedAt <= :idleSince")
     int archiveIdle(@Param("freelanceId") Long freelanceId, @Param("idleSince") LocalDateTime idleSince, @Param("now") LocalDateTime now);
 
+    /** Archives idle pipeline opportunities across multiple workspaces sharing the same inactivity cutoff in one UPDATE. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Project p set p.archivedAt = :now where p.freelance.id in :freelanceIds and p.archivedAt is null " +
+        "and p.status in (dev.swirlit.indezy.model.enums.ProjectStatus.CONTACT, dev.swirlit.indezy.model.enums.ProjectStatus.INTERVIEW, " +
+        "dev.swirlit.indezy.model.enums.ProjectStatus.OFFER) and p.updatedAt <= :idleSince")
+    int archiveIdleForWorkspaces(@Param("freelanceIds") Collection<Long> freelanceIds,
+                                 @Param("idleSince") LocalDateTime idleSince,
+                                 @Param("now") LocalDateTime now);
+
     /** Says who refused the refused opportunities that do not, when they were refused for one of {@code reasons}. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Project p set p.refusedBy = :refusedBy where p.status = dev.swirlit.indezy.model.enums.ProjectStatus.LOST " +

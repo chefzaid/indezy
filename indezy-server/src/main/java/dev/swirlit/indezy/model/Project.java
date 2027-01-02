@@ -35,7 +35,8 @@ import java.util.List;
     @Index(name = "idx_projects_activity_validator_2", columnList = "activity_validator_2_id"),
     @Index(name = "idx_projects_freelance_link", columnList = "freelance_id, link"),
     @Index(name = "idx_projects_freelance_archived_status_updated", columnList = "freelance_id, archived_at, status, updated_at"),
-    @Index(name = "idx_projects_freelance_season_created", columnList = "freelance_id, season_id, created_at")
+    @Index(name = "idx_projects_freelance_season_created", columnList = "freelance_id, season_id, created_at"),
+    @Index(name = "idx_projects_freelance_middleman_client", columnList = "freelance_id, middleman_id, client_id")
 })
 @Getter
 @Setter

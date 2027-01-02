@@ -75,7 +75,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u.id from User u where (u.shareEsnRecords is null or u.shareEsnRecords = true) and u.deletedAt is null")
     List<Long> sharingEsnRecords();
 
-    /** The accounts that turned the daily autopilot run on. */
+    /** The accounts that turned the daily autopilot run on, with skills preloaded to avoid N+1 lazy queries. */
+    @EntityGraph(attributePaths = {"skills", "skillDetails"})
     List<User> findByAutopilotTrue();
 
     /** The accounts holding one of these emails, compared lower-case. */

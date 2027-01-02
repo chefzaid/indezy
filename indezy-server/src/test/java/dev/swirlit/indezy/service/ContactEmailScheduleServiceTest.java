@@ -73,6 +73,8 @@ class ContactEmailScheduleServiceTest {
         org.mockito.Mockito.when(bench.scheduled().claim(org.mockito.ArgumentMatchers.eq(id), org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any())).thenReturn(1);
         org.mockito.Mockito.when(bench.scheduled().findById(id)).thenReturn(java.util.Optional.of(email));
+        org.mockito.Mockito.when(bench.scheduled().findWithContactByIdIn(org.mockito.ArgumentMatchers.any()))
+            .thenReturn(List.of(email));
         return email;
     }
 
@@ -244,8 +246,7 @@ class ContactEmailScheduleServiceTest {
         dev.swirlit.indezy.model.User disabledUser = new dev.swirlit.indezy.model.User();
         disabledUser.setId(4L);
         disabledUser.setDisabledAt(java.time.LocalDateTime.of(2026, 1, 1, 0, 0));
-        org.mockito.Mockito.when(userRepo.findById(3L)).thenReturn(java.util.Optional.of(activeUser));
-        org.mockito.Mockito.when(userRepo.findById(4L)).thenReturn(java.util.Optional.of(disabledUser));
+        org.mockito.Mockito.when(userRepo.findAllById(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(activeUser, disabledUser));
 
         dev.swirlit.indezy.model.Contact c = new dev.swirlit.indezy.model.Contact();
         c.setId(7L);
@@ -262,6 +263,8 @@ class ContactEmailScheduleServiceTest {
         org.mockito.Mockito.when(scheduledRepo.claim(org.mockito.ArgumentMatchers.eq(10L), org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any())).thenReturn(1);
         org.mockito.Mockito.when(scheduledRepo.findById(10L)).thenReturn(java.util.Optional.of(e));
+        org.mockito.Mockito.when(scheduledRepo.findWithContactByIdIn(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(e));
+        org.mockito.Mockito.when(interactionRepo.exchangesOf(org.mockito.ArgumentMatchers.any())).thenReturn(java.util.Map.of());
 
         // 1. Inactive user -> skipped, deleted from queue
         svc.sendDue();
@@ -271,7 +274,7 @@ class ContactEmailScheduleServiceTest {
         e.setUserId(3L);
         e.setReminder(true);
         e.setCampaignId(88L);
-        org.mockito.Mockito.when(interactionRepo.findByContactIdOrderByOccurredOnDescIdDesc(7L)).thenReturn(List.of());
+        org.mockito.Mockito.when(interactionRepo.exchangesOf(org.mockito.ArgumentMatchers.any())).thenReturn(java.util.Map.of(7L, List.of()));
         svc.sendDue();
         org.mockito.Mockito.verifyNoInteractions(emailSvc);
 
@@ -280,7 +283,8 @@ class ContactEmailScheduleServiceTest {
         firstEmail.setCampaignId(88L);
         firstEmail.setEmailSentAt(Instant.parse("2026-11-16T09:00:00Z"));
         firstEmail.setCreatedAt(java.time.LocalDateTime.of(2026, 11, 16, 9, 0));
-        org.mockito.Mockito.when(interactionRepo.findByContactIdOrderByOccurredOnDescIdDesc(7L)).thenReturn(List.of(firstEmail));
+        org.mockito.Mockito.when(interactionRepo.exchangesOf(org.mockito.ArgumentMatchers.any()))
+            .thenReturn(java.util.Map.of(7L, List.of(firstEmail)));
         svc.sendDue();
         org.mockito.Mockito.verify(emailSvc).send(org.mockito.ArgumentMatchers.eq(3L), org.mockito.ArgumentMatchers.eq(9L),
             org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.any());
@@ -363,6 +367,7 @@ class ContactEmailScheduleServiceTest {
         org.mockito.Mockito.when(scheduledRepo.claim(org.mockito.ArgumentMatchers.eq(10L), org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any())).thenReturn(1);
         org.mockito.Mockito.when(scheduledRepo.findById(10L)).thenReturn(java.util.Optional.empty());
+        org.mockito.Mockito.when(scheduledRepo.findWithContactByIdIn(org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
         svc.sendDue();
 
         dev.swirlit.indezy.model.ScheduledContactEmail e = new dev.swirlit.indezy.model.ScheduledContactEmail();
@@ -374,6 +379,8 @@ class ContactEmailScheduleServiceTest {
         e.setBody("Body");
         e.setCreatedAt(java.time.LocalDateTime.of(2026, 11, 15, 10, 0));
         org.mockito.Mockito.when(scheduledRepo.findById(10L)).thenReturn(java.util.Optional.of(e));
+        org.mockito.Mockito.when(scheduledRepo.findWithContactByIdIn(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(e));
+        org.mockito.Mockito.when(interactionRepo.exchangesOf(org.mockito.ArgumentMatchers.any())).thenReturn(java.util.Map.of());
 
         // Anonymized contact skipped
         noWs.setAnonymizedAt(java.time.LocalDateTime.of(2026, 11, 10, 0, 0));
@@ -384,12 +391,13 @@ class ContactEmailScheduleServiceTest {
         dev.swirlit.indezy.model.ContactInteraction nullCreated = new dev.swirlit.indezy.model.ContactInteraction();
         dev.swirlit.indezy.model.ContactInteraction reply = new dev.swirlit.indezy.model.ContactInteraction();
         reply.setCreatedAt(java.time.LocalDateTime.of(2026, 11, 16, 10, 0));
-        org.mockito.Mockito.when(interactionRepo.findByContactIdOrderByOccurredOnDescIdDesc(7L)).thenReturn(List.of(nullCreated, reply));
+        org.mockito.Mockito.when(interactionRepo.exchangesOf(org.mockito.ArgumentMatchers.any()))
+            .thenReturn(java.util.Map.of(7L, List.of(nullCreated, reply)));
         svc.sendDue();
         org.mockito.Mockito.verifyNoInteractions(emailSvc);
 
         // Blank exception message + >500-char exception message clipped cleanly
-        org.mockito.Mockito.when(interactionRepo.findByContactIdOrderByOccurredOnDescIdDesc(7L)).thenReturn(List.of());
+        org.mockito.Mockito.when(interactionRepo.exchangesOf(org.mockito.ArgumentMatchers.any())).thenReturn(java.util.Map.of());
         org.mockito.Mockito.when(emailSvc.send(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
             .thenThrow(new IllegalStateException("   "))
@@ -508,6 +516,7 @@ class ContactEmailScheduleServiceTest {
         org.mockito.Mockito.when(scheduledRepo.claim(org.mockito.ArgumentMatchers.eq(10L), org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any())).thenReturn(1);
         org.mockito.Mockito.when(scheduledRepo.findById(10L)).thenReturn(java.util.Optional.of(e));
+        org.mockito.Mockito.when(scheduledRepo.findWithContactByIdIn(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(e));
 
         dev.swirlit.indezy.model.ContactInteraction otherCamp = new dev.swirlit.indezy.model.ContactInteraction();
         otherCamp.setCampaignId(77L);
@@ -517,8 +526,8 @@ class ContactEmailScheduleServiceTest {
         unsentSameCamp.setCampaignId(88L);
         unsentSameCamp.setEmailSentAt(null);
         unsentSameCamp.setCreatedAt(java.time.LocalDateTime.of(2026, 11, 11, 9, 0));
-        org.mockito.Mockito.when(interactionRepo.findByContactIdOrderByOccurredOnDescIdDesc(7L))
-            .thenReturn(List.of(otherCamp, unsentSameCamp));
+        org.mockito.Mockito.when(interactionRepo.exchangesOf(org.mockito.ArgumentMatchers.any()))
+            .thenReturn(java.util.Map.of(7L, List.of(otherCamp, unsentSameCamp)));
         // campaignId == null on reminder -> ofCampaign false -> skipped (!first)
         svc.sendDue();
 

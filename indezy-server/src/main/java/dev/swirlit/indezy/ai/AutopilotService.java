@@ -142,14 +142,32 @@ public class AutopilotService {
     @Scheduled(cron = "0 10 4 * * *", zone = "Europe/Paris")
     public void runNightly() {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
-        for (User user : users.findByAutopilotTrue()) {
+        List<User> autopilotUsers = users.findByAutopilotTrue();
+        if (autopilotUsers.isEmpty()) {
+            return;
+        }
+        List<String> emails = autopilotUsers.stream()
+            .map(User::getEmail)
+            .filter(java.util.Objects::nonNull)
+            .distinct()
+            .toList();
+        java.util.Map<String, Freelance> freelancesByEmail = new java.util.HashMap<>();
+        if (!emails.isEmpty()) {
+            for (Freelance f : freelances.findByEmailIn(emails)) {
+                if (f.getEmail() != null) {
+                    freelancesByEmail.putIfAbsent(f.getEmail(), f);
+                }
+            }
+        }
+        for (User user : autopilotUsers) {
             try {
                 // Claim per-account in a short transaction so no JDBC connection is held across LLM HTTP calls.
                 if (user.getId() != null && users.claimAutopilotRun(user.getId(), today) == 0) {
                     continue;
                 }
-                int triaged = run(user);
-                int drafted = draft(user);
+                Freelance workspace = user.getEmail() == null ? null : freelancesByEmail.get(user.getEmail());
+                int triaged = run(user, workspace);
+                int drafted = draft(user, workspace);
                 if (triaged + drafted > 0) {
                     log.info("Autopilot triaged {} offer(s) and drafted {} follow-up(s) for account {}", triaged, drafted, user.getId());
                 }
@@ -164,11 +182,17 @@ public class AutopilotService {
         if (!user.isActive() || !Boolean.TRUE.equals(user.getAutopilot())) {
             return 0;
         }
-        Optional<Freelance> freelance = freelances.findByEmail(user.getEmail());
-        if (freelance.isEmpty() || !ai.status(user.getId()).available()) {
+        return run(user, freelances.findByEmail(user.getEmail()).orElse(null));
+    }
+
+    int run(User user, Freelance workspace) {
+        if (!user.isActive() || !Boolean.TRUE.equals(user.getAutopilot())) {
             return 0;
         }
-        Long freelanceId = freelance.get().getId();
+        if (workspace == null || !ai.status(user.getId()).available()) {
+            return 0;
+        }
+        Long freelanceId = workspace.getId();
         OfferSearchRequest request = new OfferSearchRequest();
         request.setMatchesProfile(true);
         request.setUnseenOnly(true);
@@ -290,11 +314,17 @@ public class AutopilotService {
         if (!user.isActive() || !Boolean.TRUE.equals(user.getAutopilot())) {
             return 0;
         }
-        Optional<Freelance> freelance = freelances.findByEmail(user.getEmail());
-        if (freelance.isEmpty() || !ai.status(user.getId()).available()) {
+        return draft(user, freelances.findByEmail(user.getEmail()).orElse(null));
+    }
+
+    int draft(User user, Freelance workspace) {
+        if (!user.isActive() || !Boolean.TRUE.equals(user.getAutopilot())) {
             return 0;
         }
-        Long freelanceId = freelance.get().getId();
+        if (workspace == null || !ai.status(user.getId()).available()) {
+            return 0;
+        }
+        Long freelanceId = workspace.getId();
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
         LocalDateTime draftCutoff = LocalDateTime.now(clock.withZone(ZoneId.systemDefault())).minus(DRAFT_KEPT);
         DocumentLanguage language = "fr".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.FR : DocumentLanguage.EN;

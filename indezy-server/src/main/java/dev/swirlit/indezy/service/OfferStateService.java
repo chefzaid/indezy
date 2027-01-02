@@ -61,22 +61,104 @@ public class OfferStateService {
     public OfferStateDto update(Long freelanceId, Long offerId, OfferStateUpdateRequest request) {
         List<JobOfferState> group = groupStates(freelanceId, offerId);
         for (JobOfferState state : group) {
-            if (request.saved() != null) {
-                state.setSaved(request.saved());
-            }
-            if (request.hidden() != null) {
-                state.setHidden(request.hidden());
-            }
-            if (Boolean.TRUE.equals(request.seen()) && state.getSeenAt() == null) {
-                state.setSeenAt(clock.instant());
-            } else if (Boolean.FALSE.equals(request.seen())) {
-                state.setSeenAt(null);
-            }
-            if (request.note() != null) {
-                state.setNote(request.note());
-            }
+            applyUpdate(state, request);
         }
         return OfferStateDto.merged(offerId, states.saveAllAndFlush(group).stream().map(OfferStateService::toDto).toList());
+    }
+
+    /**
+     * Batched update of several offers (and their copy-group siblings) in one preload and flush:
+     * skips offers no longer collected and preserves input order for those found.
+     */
+    @RetriedOnConflict
+    public List<OfferStateDto> updateBatch(Long freelanceId, Collection<Long> offerIds, OfferStateUpdateRequest request) {
+        if (offerIds == null || offerIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> uniqueIds = offerIds.stream().distinct().toList();
+        List<JobOffer> found = offers.findAllById(uniqueIds);
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, JobOffer> byId = found.stream().collect(Collectors.toMap(JobOffer::getId, Function.identity()));
+        Set<Long> groups = found.stream().map(JobOffer::getCopyGroup).filter(Objects::nonNull).collect(Collectors.toSet());
+        List<JobOffer> siblings = groups.isEmpty() ? List.of() : offers.findByCopyGroupIn(groups);
+        Map<Long, List<JobOffer>> byGroup = new HashMap<>();
+        siblings.forEach(s -> {
+            if (s.getCopyGroup() != null) {
+                byGroup.computeIfAbsent(s.getCopyGroup(), k -> new ArrayList<>()).add(s);
+            }
+        });
+        Set<Long> allOfferIds = new HashSet<>(byId.keySet());
+        siblings.forEach(s -> allOfferIds.add(s.getId()));
+        Map<Long, JobOfferState> stateByOfferId = states.findByFreelanceIdAndOfferIdIn(freelanceId, allOfferIds).stream()
+            .collect(Collectors.toMap(s -> s.getOffer().getId(), Function.identity(), (a, b) -> a));
+        Freelance freelance = null;
+        List<JobOfferState> toSave = new ArrayList<>();
+        Set<Long> touchedOfferIds = new HashSet<>();
+        Map<Long, List<JobOfferState>> groupsByRequestedId = new java.util.LinkedHashMap<>();
+        for (Long offerId : uniqueIds) {
+            JobOffer offer = byId.get(offerId);
+            if (offer == null) {
+                continue;
+            }
+            List<JobOffer> cluster = new ArrayList<>();
+            cluster.add(offer);
+            if (offer.getCopyGroup() != null) {
+                for (JobOffer sib : byGroup.getOrDefault(offer.getCopyGroup(), List.of())) {
+                    if (!sib.getId().equals(offer.getId())) {
+                        cluster.add(sib);
+                    }
+                }
+            }
+            List<JobOfferState> clusterStates = new ArrayList<>(cluster.size());
+            for (JobOffer member : cluster) {
+                JobOfferState state = stateByOfferId.get(member.getId());
+                if (state == null) {
+                    if (freelance == null) {
+                        freelance = freelances.findById(freelanceId)
+                            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.FREELANCE_NOT_FOUND, freelanceId)));
+                    }
+                    state = new JobOfferState();
+                    state.setOffer(member);
+                    state.setFreelance(freelance);
+                    stateByOfferId.put(member.getId(), state);
+                }
+                if (touchedOfferIds.add(member.getId())) {
+                    applyUpdate(state, request);
+                    toSave.add(state);
+                }
+                clusterStates.add(state);
+            }
+            groupsByRequestedId.put(offerId, clusterStates);
+        }
+        Map<Long, OfferStateDto> savedDtos = states.saveAllAndFlush(toSave).stream()
+            .collect(Collectors.toMap(s -> s.getOffer().getId(), OfferStateService::toDto, (a, b) -> a));
+        List<OfferStateDto> result = new ArrayList<>(groupsByRequestedId.size());
+        groupsByRequestedId.forEach((offerId, clusterStates) -> {
+            List<OfferStateDto> dtos = clusterStates.stream()
+                .map(s -> savedDtos.getOrDefault(s.getOffer().getId(), toDto(s)))
+                .toList();
+            result.add(OfferStateDto.merged(offerId, dtos));
+        });
+        return result;
+    }
+
+    private void applyUpdate(JobOfferState state, OfferStateUpdateRequest request) {
+        if (request.saved() != null) {
+            state.setSaved(request.saved());
+        }
+        if (request.hidden() != null) {
+            state.setHidden(request.hidden());
+        }
+        if (Boolean.TRUE.equals(request.seen()) && state.getSeenAt() == null) {
+            state.setSeenAt(clock.instant());
+        } else if (Boolean.FALSE.equals(request.seen())) {
+            state.setSeenAt(null);
+        }
+        if (request.note() != null) {
+            state.setNote(request.note());
+        }
     }
 
     /** The workspace's state of the offer, then of each of its copies, created (not yet saved) where it never acted. */

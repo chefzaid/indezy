@@ -6,7 +6,6 @@ import dev.swirlit.indezy.dto.OfferBulkStateRequest;
 import dev.swirlit.indezy.dto.OfferStateDto;
 import dev.swirlit.indezy.dto.OfferStateUpdateRequest;
 import dev.swirlit.indezy.dto.ProjectDto;
-import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -30,14 +29,14 @@ class OfferBulkServiceTest {
     @Test
     void changesEachOfferOnceAndLeavesOutTheOnesNoLongerCollected() {
         OfferStateUpdateRequest hide = new OfferStateUpdateRequest(null, true, null);
-        when(states.update(3L, 7L, hide)).thenReturn(new OfferStateDto(7L, false, true, false, null));
-        when(states.update(3L, 8L, hide)).thenThrow(new ResourceNotFoundException("Job offer not found with id: 8"));
-        when(states.update(3L, 9L, hide)).thenReturn(new OfferStateDto(9L, false, true, true, null));
+        when(states.updateBatch(3L, List.of(7L, 8L, 9L), hide)).thenReturn(List.of(
+            new OfferStateDto(7L, false, true, false, null),
+            new OfferStateDto(9L, false, true, true, null)));
 
         List<OfferStateDto> updated = service.updateAll(3L, new OfferBulkStateRequest(List.of(7L, 8L, 9L, 7L), null, true, null));
 
         assertThat(updated).extracting(OfferStateDto::offerId).containsExactly(7L, 9L);
-        verify(states, times(1)).update(3L, 7L, hide);
+        verify(states, times(1)).updateBatch(3L, List.of(7L, 8L, 9L), hide);
     }
 
     @Test

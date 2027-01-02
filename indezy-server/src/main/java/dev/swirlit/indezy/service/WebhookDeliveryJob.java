@@ -85,7 +85,7 @@ public class WebhookDeliveryJob {
 
     /** Sends the deliveries due, a batch at a time; answers how many it tried. */
     public int deliverDue() {
-        List<Long> claimed;
+        List<ClaimedDelivery> claimed;
         try {
             claimed = claim();
         } catch (RuntimeException e) {
@@ -97,38 +97,85 @@ public class WebhookDeliveryJob {
         return claimed.size();
     }
 
-    /** Leases the due deliveries, so another replica leaves them while they are sent. */
-    private List<Long> claim() {
+    /** Leases the due deliveries and batch-preloads their active webhooks and owner accounts in one transaction. */
+    private List<ClaimedDelivery> claim() {
         return transaction.execute(status -> {
             Instant now = clock.instant();
             List<WebhookDelivery> due = deliveries.findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(
                 WebhookDeliveryStatus.PENDING, now, PageRequest.of(0, BATCH));
+            if (due.isEmpty()) {
+                return List.of();
+            }
             due.forEach(delivery -> delivery.setNextAttemptAt(now.plus(LEASE)));
             deliveries.flush();
-            return due.stream().map(WebhookDelivery::getId).toList();
+            java.util.Set<Long> webhookIds = new java.util.HashSet<>();
+            due.forEach(delivery -> webhookIds.add(delivery.getWebhookId()));
+            java.util.Map<Long, Webhook> activeWebhooks = new java.util.HashMap<>();
+            webhooks.findAllById(webhookIds).forEach(webhook -> {
+                if (webhook.isActive()) {
+                    activeWebhooks.put(webhook.getId(), webhook);
+                }
+            });
+            java.util.Set<Long> activeFreelanceIds = activeOwnerFreelanceIds(activeWebhooks.values());
+            List<ClaimedDelivery> result = new java.util.ArrayList<>(due.size());
+            for (WebhookDelivery delivery : due) {
+                Webhook webhook = activeWebhooks.get(delivery.getWebhookId());
+                Optional<Attempt> attempt = webhook != null && (activeFreelanceIds == null || activeFreelanceIds.contains(webhook.getFreelanceId())) ?
+                    Optional.of(new Attempt(delivery.getId(), delivery.getEvent().name(), delivery.getPayload(),
+                        webhook.getUrl(), webhook.getSecret())) :
+                    Optional.empty();
+                result.add(new ClaimedDelivery(delivery.getId(), attempt));
+            }
+            return result;
         });
     }
 
-    private void deliver(Long id) {
-        Optional<Attempt> attempt = transaction.execute(status -> deliveries.findById(id).flatMap(delivery ->
-            webhooks.findById(delivery.getWebhookId()).filter(Webhook::isActive)
-                .filter(webhook -> ownerActive(webhook.getFreelanceId()))
-                .map(webhook -> new Attempt(delivery.getId(), delivery.getEvent().name(), delivery.getPayload(), webhook.getUrl(),
-                    webhook.getSecret()))));
+    private void deliver(ClaimedDelivery claimed) {
+        Optional<Attempt> attempt = claimed.attempt();
         Outcome outcome = attempt.map(this::send).orElse(new Outcome(null, "The webhook is off or deleted"));
-        transaction.executeWithoutResult(status -> record(id, outcome, attempt.isEmpty()));
+        transaction.executeWithoutResult(status -> record(claimed.id(), outcome, attempt.isEmpty()));
     }
 
-    private boolean ownerActive(Long freelanceId) {
+    /** Returns the subset of {@code webhooks}' freelance IDs whose owning account is active, or {@code null} when owner check is disabled. */
+    private java.util.Set<Long> activeOwnerFreelanceIds(java.util.Collection<Webhook> activeWebhooks) {
         dev.swirlit.indezy.repository.FreelanceRepository freelanceRepo = this.freelances;
         dev.swirlit.indezy.repository.UserRepository userRepo = this.users;
         if (freelanceRepo == null || userRepo == null) {
-            return true;
+            return null;
         }
-        return freelanceRepo.findById(freelanceId)
-            .flatMap(freelance -> userRepo.findByEmail(freelance.getEmail()))
-            .map(dev.swirlit.indezy.model.User::isActive)
-            .orElse(false);
+        java.util.Set<Long> freelanceIds = new java.util.HashSet<>();
+        activeWebhooks.forEach(w -> freelanceIds.add(w.getFreelanceId()));
+        if (freelanceIds.isEmpty()) {
+            return java.util.Set.of();
+        }
+        java.util.Map<Long, String> emailByFreelance = new java.util.HashMap<>();
+        java.util.Set<String> lowerEmails = new java.util.HashSet<>();
+        freelanceRepo.findAllById(freelanceIds).forEach(f -> {
+            if (f.getEmail() != null) {
+                String lower = f.getEmail().toLowerCase(java.util.Locale.ROOT);
+                emailByFreelance.put(f.getId(), lower);
+                lowerEmails.add(lower);
+            }
+        });
+        if (lowerEmails.isEmpty()) {
+            return java.util.Set.of();
+        }
+        java.util.Set<String> activeEmails = new java.util.HashSet<>();
+        userRepo.findByEmailsIgnoringCase(lowerEmails).forEach(u -> {
+            if (u.isActive() && u.getEmail() != null) {
+                activeEmails.add(u.getEmail().toLowerCase(java.util.Locale.ROOT));
+            }
+        });
+        java.util.Set<Long> active = new java.util.HashSet<>();
+        emailByFreelance.forEach((fId, lower) -> {
+            if (activeEmails.contains(lower)) {
+                active.add(fId);
+            }
+        });
+        return active;
+    }
+
+    private record ClaimedDelivery(Long id, Optional<Attempt> attempt) {
     }
 
     private Outcome send(Attempt attempt) {

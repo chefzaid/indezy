@@ -161,9 +161,8 @@ class NetworkNotificationServiceTest {
         NetworkMember adminRecip = activeMember(6L, "admin_u", null, null, false);
 
         when(members.findByUserId(1L)).thenReturn(Optional.of(author));
-        when(members.findByUserId(5L)).thenReturn(Optional.of(allowed));
-        when(members.findByUserId(6L)).thenReturn(Optional.of(adminRecip));
         when(members.findByHandleInAndActiveTrue(any())).thenReturn(List.of(outsider, pending, nonFollower, allowed, adminRecip));
+        when(members.findByUserIdInAndActiveTrue(any())).thenReturn(List.of(allowed, adminRecip));
 
         NetworkCommunityMember pendMem = new NetworkCommunityMember();
         pendMem.setUserId(3L);
@@ -339,7 +338,7 @@ class NetworkNotificationServiceTest {
         service.setPrivacyDependencies(null, null, null);
         NetworkMember target = activeMember(5L, "tar_u", "LIKE, ,COMMENT", null, false);
         when(members.findByHandleInAndActiveTrue(any())).thenReturn(List.of(target));
-        when(members.findByUserId(5L)).thenReturn(Optional.of(target));
+        when(members.findByUserIdInAndActiveTrue(any())).thenReturn(List.of(target));
         service.mentions("Hi @tar_u", 1L, 77L, 90L);
         verify(events).notice(5L);
     }
@@ -419,7 +418,7 @@ class NetworkNotificationServiceTest {
         when(communities.findById(95L)).thenReturn(Optional.of(publicComm));
         when(members.findByUserId(1L)).thenReturn(Optional.empty());
         when(members.findByHandleInAndActiveTrue(any())).thenReturn(List.of(target));
-        when(members.findByUserId(5L)).thenReturn(Optional.of(target));
+        when(members.findByUserIdInAndActiveTrue(any())).thenReturn(List.of(target));
         service.mentions("Hello @tar_u", 1L, 77L, 95L);
 
         service.setPrivacyDependencies(communityMembers, followRepository, null);

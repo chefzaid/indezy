@@ -249,14 +249,25 @@ public class ContactEmailScheduleService {
     @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT1M")
     public void sendDue() {
         Instant now = clock.instant();
-        for (Long id : scheduled.findDue(now, now.minus(STALE), PageRequest.of(0, BATCH))) {
+        List<Long> dueIds = scheduled.findDue(now, now.minus(STALE), PageRequest.of(0, BATCH));
+        List<Long> claimedIds = new ArrayList<>();
+        for (Long id : dueIds) {
             Integer taken = transaction.execute(status -> scheduled.claim(id, now, now.minus(STALE)));
-            if (taken == null || taken == 0) {
-                continue;
+            if (taken != null && taken > 0) {
+                claimedIds.add(id);
             }
+        }
+        if (claimedIds.isEmpty()) {
+            return;
+        }
+        // Batch-preload all claimed emails, active owners, and contact exchanges in one transaction before sending outside TX.
+        java.util.Map<Long, Due> prepared = transaction.execute(status -> loadDueBatch(claimedIds));
+        if (prepared == null) {
+            prepared = java.util.Map.of();
+        }
+        for (Long id : claimedIds) {
             try {
-                // Read in a transaction, sent outside one (the email records its exchange in its own), then taken off the plan.
-                Due due = transaction.execute(status -> due(id));
+                Due due = prepared.get(id);
                 if (due != null) {
                     emails.send(due.userId(), due.freelanceId(), due.contactId(), due.message());
                 }
@@ -273,29 +284,61 @@ public class ContactEmailScheduleService {
     private record Due(Long userId, Long freelanceId, Long contactId, ContactEmailService.Message message) {
     }
 
-    /** The planned email to send now; none when it is gone, or no longer goes (the contact in touch since, or opposed). */
-    private Due due(Long id) {
-        ScheduledContactEmail email = scheduled.findById(id).orElse(null);
-        if (email == null) {
-            return null;
+    /** Batch-evaluates all claimed scheduled emails, dropping any whose contact was in touch since or opted out. */
+    private java.util.Map<Long, Due> loadDueBatch(List<Long> ids) {
+        List<ScheduledContactEmail> batch = scheduled.findWithContactByIdIn(ids);
+        if (batch.isEmpty()) {
+            return java.util.Map.of();
         }
-        if (users != null && email.getUserId() != null && users.findById(email.getUserId()).filter(User::isActive).isEmpty()) {
-            return null;
+        java.util.Set<Long> activeUserIds = null;
+        if (users != null) {
+            java.util.Set<Long> userIds = batch.stream()
+                .map(ScheduledContactEmail::getUserId)
+                .filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+            activeUserIds = new java.util.HashSet<>();
+            if (!userIds.isEmpty()) {
+                for (User user : users.findAllById(userIds)) {
+                    if (user.isActive()) {
+                        activeUserIds.add(user.getId());
+                    }
+                }
+            }
         }
-        Contact contact = email.getContact();
-        List<ContactInteraction> exchanges = interactions.findByContactIdOrderByOccurredOnDescIdDesc(contact.getId());
-        boolean reminder = Boolean.TRUE.equals(email.getReminder());
-        // A reminder follows its campaign's first email: that email does not count as being in touch, and without it nothing goes.
-        boolean inTouch = exchanges.stream().filter(exchange -> !reminder || !ofCampaign(exchange, email.getCampaignId()))
-            .map(ContactInteraction::getCreatedAt)
-            .anyMatch(created -> created != null && email.getCreatedAt() != null && created.isAfter(email.getCreatedAt()));
-        boolean first = !reminder || exchanges.stream().anyMatch(exchange -> ofCampaign(exchange, email.getCampaignId()));
-        if (Boolean.TRUE.equals(contact.getDoNotContact()) || inTouch || !first || contact.getAnonymizedAt() != null) {
-            return null;
+        java.util.Set<Long> contactIds = batch.stream()
+            .map(ScheduledContactEmail::getContact)
+            .filter(java.util.Objects::nonNull)
+            .map(Contact::getId)
+            .filter(java.util.Objects::nonNull)
+            .collect(java.util.stream.Collectors.toSet());
+        java.util.Map<Long, List<ContactInteraction>> exchangesByContact = contactIds.isEmpty() ?
+            java.util.Map.of() :
+            interactions.exchangesOf(contactIds);
+        java.util.Map<Long, Due> result = new java.util.HashMap<>();
+        for (ScheduledContactEmail email : batch) {
+            if (activeUserIds != null && email.getUserId() != null && !activeUserIds.contains(email.getUserId())) {
+                continue;
+            }
+            Contact contact = email.getContact();
+            if (contact == null) {
+                continue;
+            }
+            List<ContactInteraction> exchanges = exchangesByContact.getOrDefault(contact.getId(), List.of());
+            boolean reminder = Boolean.TRUE.equals(email.getReminder());
+            // A reminder follows its campaign's first email: that email does not count as being in touch, and without it nothing goes.
+            boolean inTouch = exchanges.stream().filter(exchange -> !reminder || !ofCampaign(exchange, email.getCampaignId()))
+                .map(ContactInteraction::getCreatedAt)
+                .anyMatch(created -> created != null && email.getCreatedAt() != null && created.isAfter(email.getCreatedAt()));
+            boolean first = !reminder || exchanges.stream().anyMatch(exchange -> ofCampaign(exchange, email.getCampaignId()));
+            if (Boolean.TRUE.equals(contact.getDoNotContact()) || inTouch || !first || contact.getAnonymizedAt() != null) {
+                continue;
+            }
+            result.put(email.getId(), new Due(email.getUserId(), email.getFreelanceId(), contact.getId(),
+                new ContactEmailService.Message(null, email.getSubject(), email.getBody(), false, false,
+                    email.getLanguage(), email.isDossier(), email.getCampaignId(), email.getCvProfileId(), null,
+                    null, null, false)));
         }
-        return new Due(email.getUserId(), email.getFreelanceId(), contact.getId(), new ContactEmailService.Message(null, email.getSubject(),
-            email.getBody(), false, false, email.getLanguage(), email.isDossier(), email.getCampaignId(), email.getCvProfileId(), null,
-            null, null, false));
+        return result;
     }
 
     private static boolean ofCampaign(ContactInteraction exchange, Long campaignId) {

@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
     @Index(name = "idx_account_sessions_expires_at", columnList = "expires_at"),
     @Index(name = "idx_account_sessions_revoked_at", columnList = "revoked_at"),
     @Index(name = "idx_account_sessions_user_revoked_expires", columnList = "user_id, revoked_at, expires_at"),
+    @Index(name = "idx_account_sessions_user_key_revoked_expires", columnList = "user_id, session_key, revoked_at, expires_at"),
     @Index(name = "idx_account_sessions_user_created", columnList = "user_id, created_at")
 })
 @Getter

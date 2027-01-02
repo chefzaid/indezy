@@ -26,6 +26,10 @@ public interface ScheduledContactEmailRepository extends JpaRepository<Scheduled
     @EntityGraph(attributePaths = {"contact", "contact.client"})
     List<ScheduledContactEmail> findByCampaignIdIn(java.util.Collection<Long> campaignIds);
 
+    /** Batch-loads claimed due scheduled emails with their contact initialized in one query. */
+    @EntityGraph(attributePaths = "contact")
+    List<ScheduledContactEmail> findWithContactByIdIn(java.util.Collection<Long> ids);
+
     Optional<ScheduledContactEmail> findByIdAndFreelanceId(Long id, Long freelanceId);
 
     /** The ids of the emails whose time came, not failed, and not taken yet (or taken by a replica that stopped long ago). */

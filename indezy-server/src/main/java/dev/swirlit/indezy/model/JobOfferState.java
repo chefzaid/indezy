@@ -23,7 +23,8 @@ import java.time.Instant;
     @Index(name = "idx_job_offer_states_offer", columnList = "offer_id"),
     @Index(name = "idx_job_offer_states_imported_project", columnList = "imported_project_id"),
     @Index(name = "idx_job_offer_states_freelance_hidden_updated", columnList = "freelance_id, hidden, updated_at"),
-    @Index(name = "idx_job_offer_states_freelance_saved_updated", columnList = "freelance_id, saved, updated_at")
+    @Index(name = "idx_job_offer_states_freelance_saved_updated", columnList = "freelance_id, saved, updated_at"),
+    @Index(name = "idx_job_offer_states_freelance_note_key", columnList = "freelance_id, note_key")
 })
 @Getter
 @Setter

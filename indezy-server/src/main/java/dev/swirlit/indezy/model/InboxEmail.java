@@ -23,7 +23,8 @@ import lombok.Setter;
     @Index(name = "idx_inbox_emails_project", columnList = "project_id"),
     @Index(name = "idx_inbox_emails_contact", columnList = "contact_id"),
     @Index(name = "idx_inbox_emails_contact_created", columnList = "contact_id, created_at"),
-    @Index(name = "idx_inbox_emails_freelance_sender", columnList = "freelance_id, sender")
+    @Index(name = "idx_inbox_emails_freelance_sender", columnList = "freelance_id, sender"),
+    @Index(name = "idx_inbox_emails_freelance_sender_created", columnList = "freelance_id, sender, created_at")
 })
 @Getter
 @Setter

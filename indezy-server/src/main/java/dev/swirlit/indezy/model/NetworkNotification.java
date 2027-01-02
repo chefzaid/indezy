@@ -18,6 +18,7 @@ import lombok.Setter;
     @Index(name = "idx_network_notifications_recipient_read_created", columnList = "recipient_id, is_read, created_at"),
     @Index(name = "idx_network_notifications_recipient_read_emailed_created", columnList = "recipient_id, is_read, emailed, created_at"),
     @Index(name = "idx_network_notifications_dedup", columnList = "recipient_id, actor_id, type, post_id"),
+    @Index(name = "idx_network_notifications_recipient_type_post", columnList = "recipient_id, type, post_id"),
     @Index(name = "idx_network_notifications_email_scan", columnList = "is_read, emailed, created_at"),
     @Index(name = "idx_network_notifications_actor", columnList = "actor_id"),
     @Index(name = "idx_network_notifications_post", columnList = "post_id"),

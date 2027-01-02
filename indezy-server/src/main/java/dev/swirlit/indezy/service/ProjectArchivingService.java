@@ -34,11 +34,16 @@ public class ProjectArchivingService {
      */
     @Transactional
     public int archiveIdle(LocalDateTime idleNow, LocalDateTime archivedAt) {
-        int archived = 0;
+        java.util.Map<Integer, java.util.List<Long>> byInactivityDays = new java.util.LinkedHashMap<>();
         for (Object[] workspace : freelances.findAutoArchivingWorkspaces()) {
             Long freelanceId = (Long) workspace[0];
             int inactivityDays = workspace[1] != null ? (Integer) workspace[1] : UserPreferenceDefaults.INACTIVITY_DAYS;
-            archived += projects.archiveIdle(freelanceId, idleNow.minusDays(inactivityDays), archivedAt);
+            byInactivityDays.computeIfAbsent(inactivityDays, k -> new java.util.ArrayList<>()).add(freelanceId);
+        }
+        int archived = 0;
+        for (java.util.Map.Entry<Integer, java.util.List<Long>> entry : byInactivityDays.entrySet()) {
+            archived += projects.archiveIdleForWorkspaces(
+                entry.getValue(), idleNow.minusDays(entry.getKey()), archivedAt);
         }
         if (archived > 0) {
             log.info("Archived {} idle opportunities", archived);

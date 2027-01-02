@@ -21,6 +21,7 @@ import java.time.Instant;
 @Entity
 @Table(name = "network_reports", indexes = {
     @Index(name = "idx_network_reports_target", columnList = "target_type, target_id"),
+    @Index(name = "idx_network_reports_target_outcome", columnList = "target_type, target_id, outcome"),
     @Index(name = "idx_network_reports_reporter", columnList = "reporter_id"),
     @Index(name = "idx_network_reports_target_user", columnList = "target_user_id"),
     @Index(name = "idx_network_reports_outcome_created", columnList = "outcome, created_at"),

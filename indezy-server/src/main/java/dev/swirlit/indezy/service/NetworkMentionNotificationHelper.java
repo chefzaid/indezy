@@ -82,6 +82,7 @@ final class NetworkMentionNotificationHelper {
                 .map(NetworkFollow::getFollowerId)
                 .collect(Collectors.toSet()) :
             Set.of();
+        List<Long> toNotify = new java.util.ArrayList<>();
         for (NetworkMember member : mentioned) {
             Long recipientId = member.getUserId();
             if (privateCommunity && cmRepo != null && (adminService == null || !adminService.isAdmin(recipientId)) &&
@@ -91,7 +92,10 @@ final class NetworkMentionNotificationHelper {
             if (privateAuthor && fRepo != null && !recipientId.equals(actorId) && !followerIds.contains(recipientId)) {
                 continue;
             }
-            owner.notify(recipientId, actorId, NetworkNotificationType.MENTION, postId);
+            toNotify.add(recipientId);
+        }
+        if (!toNotify.isEmpty()) {
+            owner.notifyMany(toNotify, actorId, NetworkNotificationType.MENTION, postId, null);
         }
     }
 }

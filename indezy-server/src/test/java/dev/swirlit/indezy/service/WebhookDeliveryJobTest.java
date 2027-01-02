@@ -64,6 +64,7 @@ class WebhookDeliveryJobTest {
             .thenReturn(List.of(delivery));
         when(deliveries.findById(8L)).thenReturn(Optional.of(delivery));
         when(webhooks.findById(3L)).thenReturn(Optional.of(webhook));
+        when(webhooks.findAllById(any())).thenReturn(List.of(webhook));
     }
 
     @Test

@@ -166,7 +166,11 @@ class AutopilotServiceTest {
         fine.setAutopilot(true);
         Freelance workspace = new Freelance();
         workspace.setId(10L);
-        when(freelances.findByEmail("paul@example.com")).thenReturn(Optional.of(workspace));
+        workspace.setEmail("paul@example.com");
+        Freelance brokenWs = new Freelance();
+        brokenWs.setId(9L);
+        brokenWs.setEmail(broken.getEmail());
+        when(freelances.findByEmailIn(any())).thenReturn(List.of(brokenWs, workspace));
         when(ai.status(4L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         when(users.findByAutopilotTrue()).thenReturn(List.of(broken, fine));
         when(users.claimAutopilotRun(anyLong(), any())).thenReturn(1);

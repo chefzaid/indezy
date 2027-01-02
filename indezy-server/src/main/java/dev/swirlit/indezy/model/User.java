@@ -30,6 +30,7 @@ import java.util.stream.Collectors;
     @Index(name = "idx_users_created_at", columnList = "created_at"),
     @Index(name = "idx_users_autopilot", columnList = "autopilot"),
     @Index(name = "idx_users_share_rates", columnList = "share_rates"),
+    @Index(name = "idx_users_share_rates_deleted", columnList = "share_rates, deleted_at"),
     @Index(name = "idx_users_share_esn_records", columnList = "share_esn_records"),
     @Index(name = "idx_users_weekly_digest", columnList = "weekly_reports, weekly_digest_sent_on"),
     @Index(name = "idx_users_deleted_disabled", columnList = "deleted_at, disabled_at")

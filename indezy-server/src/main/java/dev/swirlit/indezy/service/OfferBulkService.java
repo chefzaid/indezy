@@ -29,15 +29,7 @@ public class OfferBulkService {
     /** Saves, hides or marks seen each offer and its copies; offers no longer collected are left out of the answer. */
     public List<OfferStateDto> updateAll(Long freelanceId, OfferBulkStateRequest request) {
         OfferStateUpdateRequest update = new OfferStateUpdateRequest(request.saved(), request.hidden(), request.seen());
-        List<OfferStateDto> updated = new ArrayList<>();
-        for (Long offerId : request.offerIds().stream().distinct().toList()) {
-            try {
-                updated.add(states.update(freelanceId, offerId, update));
-            } catch (ResourceNotFoundException gone) {
-                log.debug("Offer {} is no longer collected", offerId);
-            }
-        }
-        return updated;
+        return states.updateBatch(freelanceId, request.offerIds().stream().distinct().toList(), update);
     }
 
     /** Adds each offer's mission to the pipeline, once: a mission already there, by any of its copies, is reported. */
