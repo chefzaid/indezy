@@ -1,6 +1,9 @@
+import { DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateService } from '@ngx-translate/core';
+import { Observable } from 'rxjs';
 import { Offer, OfferApplicationRequest, OfferStateUpdate, OfferView, publisherKey } from '../../../models/offer.models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
@@ -35,7 +38,12 @@ export class OfferActions {
 
   constructor(private readonly host: OfferActionsHost, private readonly offers: OfferService,
               private readonly notifications: NotificationService, private readonly dialog: MatDialog,
-              private readonly translate: TranslateService, private readonly confirm?: ConfirmDialogService) {}
+              private readonly translate: TranslateService, private readonly confirm?: ConfirmDialogService,
+              private readonly destroyRef?: DestroyRef) {}
+
+  private managed<T>(obs$: Observable<T>): Observable<T> {
+    return this.destroyRef ? obs$.pipe(takeUntilDestroyed(this.destroyRef)) : obs$;
+  }
 
   toggleSaved(offer: Offer): void {
     this.change(offer, { saved: !offer.saved });
@@ -48,13 +56,13 @@ export class OfferActions {
   markSeen(offer: Offer): void {
     if (!offer.seen) {
       this.host.patch(offer.id, { seen: true });
-      this.offers.updateState(offer.id, { seen: true }, true).subscribe({ error: () => undefined });
+      this.managed(this.offers.updateState(offer.id, { seen: true }, true)).subscribe({ error: () => undefined });
     }
   }
 
   importOffer(offer: Offer): void {
     this.host.importing.add(offer.id);
-    this.offers.importOffer(offer.id).subscribe({
+    this.managed(this.offers.importOffer(offer.id)).subscribe({
       next: project => {
         this.host.importing.delete(offer.id);
         this.host.patch(offer.id, { importedProjectId: project.id, seen: true });
@@ -65,7 +73,7 @@ export class OfferActions {
         this.host.patch(offer.id, {});
         if (error.status === 409) {
           this.notifications.error('offers.errors.alreadyImported');
-          this.offers.getQuietly(offer.id).subscribe({ next: full => this.host.patch(offer.id, { importedProjectId: full.importedProjectId }), error: () => undefined });
+          this.managed(this.offers.getQuietly(offer.id)).subscribe({ next: full => this.host.patch(offer.id, { importedProjectId: full.importedProjectId }), error: () => undefined });
         } else {
           this.notifications.error('offers.errors.import');
         }
@@ -75,13 +83,13 @@ export class OfferActions {
 
   /** Asks how and when the workspace applied, then records it: the mission joins the pipeline with its steps. */
   applyToOffer(offer: Offer): void {
-    this.dialog.open<OfferApplyDialogComponent, OfferApplyDialogData, OfferApplicationRequest>(OfferApplyDialogComponent,
-      { data: { offer }, autoFocus: 'first-tabbable' }).afterClosed().subscribe(request => {
+    this.managed(this.dialog.open<OfferApplyDialogComponent, OfferApplyDialogData, OfferApplicationRequest>(OfferApplyDialogComponent,
+      { data: { offer }, autoFocus: 'first-tabbable' }).afterClosed()).subscribe(request => {
       if (!request) {
         return;
       }
       const language = this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR';
-      this.offers.apply(offer.id, { ...request, language }).subscribe({
+      this.managed(this.offers.apply(offer.id, { ...request, language })).subscribe({
         next: state => {
           this.host.patch(offer.id, { application: state.application, importedProjectId: state.importedProjectId, seen: true });
           this.notifications.success(request.followUpInDays ? 'offers.notifications.appliedWithFollowUp' : 'offers.notifications.applied',
@@ -90,7 +98,7 @@ export class OfferActions {
         error: (error: HttpErrorResponse) => {
           if (error.status === 409) {
             this.notifications.error('offers.errors.alreadyApplied');
-            this.offers.getQuietly(offer.id).subscribe({
+            this.managed(this.offers.getQuietly(offer.id)).subscribe({
               next: full => this.host.patch(offer.id, { application: full.application, importedProjectId: full.importedProjectId }),
               error: () => undefined
             });
@@ -117,7 +125,7 @@ export class OfferActions {
       if (this.host.view === 'APPLIED') {
         this.host.drop(item => item.id === offer.id);
       }
-      this.offers.withdrawApplication(offer.id).subscribe({
+      this.managed(this.offers.withdrawApplication(offer.id)).subscribe({
         next: () => {
           this.withdrawing.delete(offer.id);
           this.notifications.success('offers.notifications.withdrawn', 4000);
@@ -135,11 +143,11 @@ export class OfferActions {
       run();
       return;
     }
-    this.confirm.confirm({
+    this.managed(this.confirm.confirm({
       messageKey: 'offers.confirmWithdraw',
       confirmKey: 'common.confirm',
       danger: true
-    }).subscribe(confirmed => {
+    })).subscribe(confirmed => {
       if (confirmed) {
         run();
       }
@@ -161,7 +169,8 @@ export class OfferActions {
         return;
       }
       this.blocking.add(key);
-      this.offers.blockPublisher(name).subscribe({
+      this.host.markForCheck?.();
+      this.managed(this.offers.blockPublisher(name)).subscribe({
         next: () => {
           this.blocking.delete(key);
           if (this.host.view === 'FEED') {
@@ -181,12 +190,12 @@ export class OfferActions {
       run();
       return;
     }
-    this.confirm.confirm({
+    this.managed(this.confirm.confirm({
       messageKey: 'offers.confirmBlockPublisher',
       messageParams: { publisher: name },
       confirmKey: 'common.confirm',
       danger: true
-    }).subscribe(confirmed => {
+    })).subscribe(confirmed => {
       if (confirmed) {
         run();
       }
@@ -197,7 +206,7 @@ export class OfferActions {
   saveNote(offer: Offer, note: string): void {
     const before = offer.note;
     this.host.patch(offer.id, { note: note.trim() || undefined });
-    this.offers.updateState(offer.id, { note }).subscribe({
+    this.managed(this.offers.updateState(offer.id, { note })).subscribe({
       next: state => this.host.patch(offer.id, { note: state.note ?? undefined }),
       error: () => {
         this.host.patch(offer.id, { note: before });
@@ -213,7 +222,7 @@ export class OfferActions {
     if (leavesView(this.host.view, update)) {
       this.host.drop(item => item.id === offer.id);
     }
-    this.offers.updateState(offer.id, update).subscribe({
+    this.managed(this.offers.updateState(offer.id, update)).subscribe({
       error: () => {
         restore();
         this.notifications.error('offers.errors.state');

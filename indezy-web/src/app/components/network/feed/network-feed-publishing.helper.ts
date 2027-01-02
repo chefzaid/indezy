@@ -1,4 +1,7 @@
+import { DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Observable } from 'rxjs';
 import { FileRef, NetworkPost, NewPoll, PostDetails, PostKind, isHeld } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -26,19 +29,24 @@ export interface FeedPublishCallbacks {
   onFinished: () => void;
 }
 
+function managed<T>(obs$: Observable<T>, destroyRef?: DestroyRef): Observable<T> {
+  return destroyRef ? obs$.pipe(takeUntilDestroyed(destroyRef)) : obs$;
+}
+
 /** Reviews a feed post for client/contact confidentiality leaks, then publishes it if approved. */
 export function runPublishFeedPost(
   confidentiality: ConfidentialityGuardService,
   network: NetworkService,
   notifications: NotificationService,
   payload: FeedPublishPayload,
-  callbacks: FeedPublishCallbacks
+  callbacks: FeedPublishCallbacks,
+  destroyRef?: DestroyRef
 ): void {
   const { reviewText, hasExtras } = buildFeedConfidentialityReview(payload.text, payload.facts, payload.poll);
-  confidentiality.review(reviewText).subscribe(choice => {
+  managed(confidentiality.review(reviewText), destroyRef).subscribe(choice => {
     if (choice?.action === 'publish') {
       const finalText = hasExtras ? payload.text : choice.text;
-      network.post(finalText, payload.kind, payload.facts, payload.poll, payload.files).subscribe({
+      managed(network.post(finalText, payload.kind, payload.facts, payload.poll, payload.files), destroyRef).subscribe({
         next: post => {
           callbacks.onFinished();
           if (isHeld(post)) {
@@ -70,10 +78,11 @@ export function runKeepFeedDraft(
   notifications: NotificationService,
   payload: FeedPublishPayload,
   scheduleValue: string,
-  callbacks: { onSaved: () => void; onFinished: () => void }
+  callbacks: { onSaved: () => void; onFinished: () => void },
+  destroyRef?: DestroyRef
 ): void {
   const at = resolveFeedScheduleIso(scheduleValue);
-  resolveCreateDraftRequest(network, payload.text, at, payload.kind, payload.facts, payload.poll, payload.files).subscribe({
+  managed(resolveCreateDraftRequest(network, payload.text, at, payload.kind, payload.facts, payload.poll, payload.files), destroyRef).subscribe({
     next: () => {
       callbacks.onFinished();
       callbacks.onSaved();

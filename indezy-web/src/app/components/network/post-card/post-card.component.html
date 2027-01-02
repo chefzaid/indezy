@@ -184,7 +184,7 @@
     <div class="poll" data-post-poll>
       @for (choice of poll.choices; track $index; let index = $index) {
         @if (choice.votes === null) {
-          <button type="button" class="poll-choice" (click)="vote(index)" [disabled]="isVoting" [attr.data-poll-vote]="index">
+          <button type="button" class="poll-choice" (click)="vote(index)" [disabled]="isVoting" [attr.aria-pressed]="false" [attr.data-poll-vote]="index">
             {{ choice.text }}
           </button>
         } @else {
@@ -312,7 +312,7 @@
       <mat-icon>send</mat-icon>
       <span class="label">{{ 'network.send.action' | translate }}</span>
     </button>
-    <button type="button" class="action save" (click)="toggleBookmark()" [attr.aria-pressed]="post.bookmarked"
+    <button type="button" class="action save" (click)="toggleBookmark()" [disabled]="bookmarking" [attr.aria-pressed]="post.bookmarked"
       [matTooltip]="(post.bookmarked ? 'network.post.saved' : 'network.post.save') | translate" data-bookmark [class.on]="post.bookmarked">
       <mat-icon>{{ post.bookmarked ? 'bookmark' : 'bookmark_border' }}</mat-icon>
       <span class="label">{{ (post.bookmarked ? 'network.post.saved' : 'network.post.save') | translate }}</span>

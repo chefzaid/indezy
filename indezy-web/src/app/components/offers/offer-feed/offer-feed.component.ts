@@ -100,8 +100,8 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
   private readonly dialog = inject(MatDialog);
   private readonly translate = inject(TranslateService);
   /** The offers picked for an action on several at once. */
-  readonly bulk = new OfferBulkActions(this, this.offerService, this.notifications);
-  readonly actions = new OfferActions(this, this.offerService, this.notifications, this.dialog, this.translate, inject(ConfirmDialogService));
+  readonly bulk = new OfferBulkActions(this, this.offerService, this.notifications, this.destroyRef);
+  readonly actions = new OfferActions(this, this.offerService, this.notifications, this.dialog, this.translate, inject(ConfirmDialogService), this.destroyRef);
   /** Searches again with the same filters (after a failure). */
   private readonly reload$ = new BehaviorSubject<void>(undefined);
   /** The query of the page shown, whose total another page or sort of the same filters reuses. */

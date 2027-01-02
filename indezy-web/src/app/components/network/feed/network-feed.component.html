@@ -53,7 +53,7 @@
       </div>
       <div class="composer-bar">
         <span class="counter" [class.near]="draft.value.length > max - 200" aria-live="polite">{{ draft.value.length }} / {{ max }}</span>
-        <button mat-icon-button type="button" (click)="toggleScheduling()" [attr.aria-pressed]="scheduling"
+        <button mat-icon-button type="button" (click)="toggleScheduling()" [attr.aria-pressed]="scheduling" [attr.aria-expanded]="scheduling"
           [attr.aria-label]="'network.drafts.scheduleAt' | translate" [matTooltip]="'network.drafts.scheduleAt' | translate" data-schedule-toggle>
           <mat-icon>schedule</mat-icon>
         </button>

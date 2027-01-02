@@ -459,9 +459,9 @@ export class RecurringExpensesPanelComponent implements OnInit {
           this.forwarding.set(addr);
           this.notifications.success('expenses.forwarded.rotated');
         },
-        error: () => {
+        error: (error: { status?: number }) => {
           this.busy.set(false);
-          this.notifications.error('expenses.forwarded.rotateError');
+          handleRecurringConflictOrError(error, this.notifications, this.destroyRef, 'expenses.forwarded.rotateError', () => this.load());
         }
       });
     });

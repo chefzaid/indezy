@@ -52,10 +52,13 @@ export class NetworkInvitationComponent implements OnInit {
     this.load();
   }
 
+  private loadSub?: import('rxjs').Subscription;
+
   load(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadFailed = false;
-    this.invitations.read(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub = this.invitations.read(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: view => this.show(view),
       error: (error: HttpErrorResponse) => {
         this.loading = false;

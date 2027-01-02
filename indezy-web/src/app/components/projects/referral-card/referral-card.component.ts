@@ -149,16 +149,33 @@ export class ReferralCardComponent implements OnChanges {
     });
   }
 
+  removing = false;
+
   /** Removes the co-optation once confirmed. */
   remove(): void {
+    if (this.removing) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'referral.removeConfirm', confirmKey: 'common.delete', danger: true })
-      .pipe(switchMap(confirmed => confirmed ? this.referrals.remove(this.project.id!) : EMPTY), takeUntilDestroyed(this.destroyRef))
+      .pipe(switchMap(confirmed => {
+        if (!confirmed || this.removing) {
+          return EMPTY;
+        }
+        this.removing = true;
+        this.changes.markForCheck();
+        return this.referrals.remove(this.project.id!);
+      }), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          this.removing = false;
           this.view = null;
           this.changes.markForCheck();
         },
-        error: () => this.notifications.error('common.deleteError')
+        error: () => {
+          this.removing = false;
+          this.notifications.error('common.deleteError');
+          this.changes.markForCheck();
+        }
       });
   }
 }

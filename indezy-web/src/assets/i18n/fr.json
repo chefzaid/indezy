@@ -2334,6 +2334,7 @@
       "privateOff": "Votre carte est publique : les demandes en attente sont acceptées",
       "requestApproved": "Demande acceptée",
       "requestDeclined": "Demande refusée",
+      "declineRequestConfirm": "Refuser la demande d’abonnement de {{name}} ?",
       "esnLabel": "Suggérer les membres passés par les mêmes ESN",
       "esnHint": "Vous avez tous deux eu une opportunité avec cette ESN ; seulement entre membres qui l'activent tous les deux. L'ESN est nommée à chacun.",
       "esnOn": "Les membres passés par les mêmes ESN seront suggérés",
@@ -5944,6 +5945,7 @@
       "decline": "Refuser",
       "approved": "Demande acceptée : ce membre vous suit",
       "declined": "Demande refusée",
+      "declineConfirm": "Refuser cette demande d’abonnement ?",
       "answerError": "La demande n'a pas pu être traitée",
       "messageTo": "Écrire à {{name}}",
       "empty": {
@@ -6207,6 +6209,7 @@
       "unpinned": "Publication désépinglée.",
       "noBanned": "Aucun membre banni dans cette communauté.",
       "unban": "Débannir",
+      "unbanConfirm": "Débannir {{ name }} afin qu’il puisse rejoindre de nouveau cette communauté ?",
       "unbanned": "Membre débanni.",
       "leaveConfirm": "Quitter la communauté {{ name }} ?"
     },

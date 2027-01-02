@@ -9,6 +9,7 @@ import { Conversation, MemberCard, MemberDirectory, NetworkMembership } from '..
 import { NetworkService } from '../../../services/network/network.service';
 import { NetworkMessagesService } from '../../../services/network/network-messages.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MemberDirectoryComponent } from './member-directory.component';
 import en from '../../../../assets/i18n/en.json';
 import { stubNetworkNav } from '../nav/network-nav.stub';
@@ -40,7 +41,8 @@ describe('MemberDirectoryComponent', () => {
       imports: [MemberDirectoryComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: NetworkService, useValue: network }, { provide: NotificationService, useValue: notifications },
-        { provide: NetworkMessagesService, useValue: messages }]
+        { provide: NetworkMessagesService, useValue: messages },
+        { provide: ConfirmDialogService, useValue: { confirm: jasmine.createSpy('confirm').and.returnValue(of(true)) } }]
     });
     stubNetworkNav(MemberDirectoryComponent);
     stubNetworkColumns(MemberDirectoryComponent);

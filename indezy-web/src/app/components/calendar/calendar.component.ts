@@ -290,6 +290,8 @@ export class CalendarComponent implements OnInit {
     });
   }
 
+  private feedVersion?: number;
+
   /** Copies the private subscribable .ics feed URL for external calendar apps (confirming before token rotation). */
   copyFeedUrl(renew = false): void {
     if (this.copyingFeed) {
@@ -300,16 +302,26 @@ export class CalendarComponent implements OnInit {
         return;
       }
       this.copyingFeed = true;
-      const request = renew ? this.bookingService.renewCalendarFeedToken() : this.bookingService.calendarFeedToken();
+      const request = renew
+        ? (this.feedVersion !== undefined ? this.bookingService.renewCalendarFeedToken(this.feedVersion) : this.bookingService.renewCalendarFeedToken())
+        : this.bookingService.calendarFeedToken();
       request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: ({ token }) => {
+        next: ({ token, version }) => {
           this.copyingFeed = false;
+          if (version !== undefined) {
+            this.feedVersion = version;
+          }
           const base = environment.apiUrl.startsWith('http') ? environment.apiUrl : `${globalThis.location.origin}${environment.apiUrl}`;
           this.copier.copy(`${base}/public/calendar/${encodeURIComponent(token)}.ics`,
             renew ? 'calendar.feedRenewed' : 'calendar.feedCopied');
         },
-        error: () => {
+        error: (err: { status?: number }) => {
           this.copyingFeed = false;
+          if (renew && err?.status === 409) {
+            this.feedVersion = undefined;
+            this.notificationService.error('errors.recordChangedMeanwhile');
+            return;
+          }
           this.notificationService.error('calendar.exportError');
         }
       });

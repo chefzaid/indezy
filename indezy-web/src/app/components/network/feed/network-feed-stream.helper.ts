@@ -1,3 +1,5 @@
+import { DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
@@ -74,19 +76,24 @@ export function preferredFeedScrollBehavior(): ScrollBehavior {
   return reducedMotion ? 'auto' : 'smooth';
 }
 
+function managed<T>(obs$: Observable<T>, destroyRef?: DestroyRef): Observable<T> {
+  return destroyRef ? obs$.pipe(takeUntilDestroyed(destroyRef)) : obs$;
+}
+
 export function followSuggestedMember(
   network: NetworkService,
   notifications: NotificationService,
   followingHandles: Set<string>,
   suggestion: MemberSuggestion,
-  onFollowed: () => void
+  onFollowed: () => void,
+  destroyRef?: DestroyRef
 ): void {
   const handle = suggestion.card.handle;
   if (followingHandles.has(handle)) {
     return;
   }
   followingHandles.add(handle);
-  network.follow(handle).subscribe({
+  managed(network.follow(handle), destroyRef).subscribe({
     next: () => {
       followingHandles.delete(handle);
       onFollowed();
@@ -104,13 +111,14 @@ export function dismissFeedPostWithUndo(
   post: NetworkPost,
   at: number,
   getPosts: () => NetworkPost[],
-  setPosts: (posts: NetworkPost[]) => void
+  setPosts: (posts: NetworkPost[]) => void,
+  destroyRef?: DestroyRef
 ): void {
-  network.notInterested(post.id, true).subscribe({
+  managed(network.notInterested(post.id, true), destroyRef).subscribe({
     next: () => {
       setPosts(getPosts().filter(item => item !== post));
-      notifications.successWithAction('network.post.notInterestedDone', 'network.post.undo').subscribe(() =>
-        network.notInterested(post.id, false).subscribe({
+      managed(notifications.successWithAction('network.post.notInterestedDone', 'network.post.undo'), destroyRef).subscribe(() =>
+        managed(network.notInterested(post.id, false), destroyRef).subscribe({
           next: () => setPosts(insertRestoredFeedPost(getPosts(), post, at)),
           error: () => notifications.error('network.feed.postError')
         }));
@@ -125,20 +133,21 @@ export function confirmAndResetForYouDismissals(
   notifications: NotificationService,
   isBusy: () => boolean,
   setBusy: (busy: boolean) => void,
-  onReset: () => void
+  onReset: () => void,
+  destroyRef?: DestroyRef
 ): void {
   if (isBusy()) {
     return;
   }
-  confirm.confirm({
+  managed(confirm.confirm({
     messageKey: 'network.feed.resetDismissedConfirm',
     confirmKey: 'common.confirm'
-  }).subscribe(confirmed => {
+  }), destroyRef).subscribe(confirmed => {
     if (!confirmed || isBusy()) {
       return;
     }
     setBusy(true);
-    network.resetForYouDismissals().subscribe({
+    managed(network.resetForYouDismissals(), destroyRef).subscribe({
       next: () => {
         setBusy(false);
         notifications.success('network.feed.dismissalsReset');
@@ -157,13 +166,14 @@ export function confirmAndDeleteFeedPost(
   network: NetworkService,
   notifications: NotificationService,
   post: NetworkPost,
-  onDeleted: () => void
+  onDeleted: () => void,
+  destroyRef?: DestroyRef
 ): void {
-  confirm.confirm({ messageKey: 'network.feed.deleteConfirm', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
+  managed(confirm.confirm({ messageKey: 'network.feed.deleteConfirm', confirmKey: 'common.delete', danger: true }), destroyRef).subscribe(confirmed => {
     if (!confirmed) {
       return;
     }
-    network.deletePost(post.id).subscribe({
+    managed(network.deletePost(post.id), destroyRef).subscribe({
       next: () => {
         onDeleted();
         notifications.success('network.feed.deleted');

@@ -57,13 +57,14 @@ export class BookingService {
   }
 
   /** Gets (or initializes) the private token for subscribing to the workspace .ics feed. */
-  calendarFeedToken(): Observable<{ token: string }> {
-    return this.http.get<{ token: string }>(`${this.API_URL}/calendar/feed-token`);
+  calendarFeedToken(): Observable<{ token: string; version?: number }> {
+    return this.http.get<{ token: string; version?: number }>(`${this.API_URL}/calendar/feed-token`);
   }
 
   /** Rotates the private .ics feed token so the previous subscription URL stops working. */
-  renewCalendarFeedToken(): Observable<{ token: string }> {
-    return this.http.post<{ token: string }>(`${this.API_URL}/calendar/feed-token/renew`, null);
+  renewCalendarFeedToken(version?: number): Observable<{ token: string; version?: number }> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<{ token: string; version?: number }>(`${this.API_URL}/calendar/feed-token/renew`, null, options);
   }
 
   /** Public URL for downloading a booked call's .ics calendar invite. */

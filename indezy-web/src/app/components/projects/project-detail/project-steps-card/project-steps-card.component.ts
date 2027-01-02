@@ -170,8 +170,10 @@ export class ProjectStepsCardComponent implements OnChanges {
       });
   }
 
+  readonly deletingSteps = new Set<number>();
+
   deleteStep(step: InterviewStepDto): void {
-    if (!step.id) {
+    if (!step.id || this.deletingSteps.has(step.id)) {
       return;
     }
     const stepId = step.id;
@@ -179,18 +181,23 @@ export class ProjectStepsCardComponent implements OnChanges {
       messageKey: 'steps.deleteConfirm',
       messageParams: { title: step.title },
       danger: true
-    }).subscribe(confirmed => {
-      if (!confirmed) {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.deletingSteps.has(stepId)) {
         return;
       }
+      this.deletingSteps.add(stepId);
       this.interviewStepService.delete(stepId)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: () => {
+            this.deletingSteps.delete(stepId);
             this.notificationService.success('steps.deletedSuccess', 2000);
             this.notifyStepChange();
           },
-          error: () => this.notificationService.error('errors.updatingStep')
+          error: () => {
+            this.deletingSteps.delete(stepId);
+            this.notificationService.error('errors.updatingStep');
+          }
         });
     });
   }

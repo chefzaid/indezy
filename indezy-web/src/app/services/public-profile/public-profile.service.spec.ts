@@ -32,9 +32,30 @@ describe('PublicProfileService', () => {
       .flush('conflict', { status: 409, statusText: 'Conflict' });
     expect(users.currentUserVersion()).toBeUndefined();
 
+    // Non-409 error leaves user version intact
+    users.syncUserVersion(9);
+    service.save({ enabled: true, slug: 'ada' }).subscribe({ error: () => undefined });
+    const req9 = http.expectOne(call => call.url.endsWith('/users/public-profile') && call.method === 'PUT');
+    expect(req9.request.body).toEqual({ enabled: true, slug: 'ada', version: 9 });
+    req9.flush('boom', { status: 500, statusText: 'Server Error' });
+    expect(users.currentUserVersion()).toBe(9);
+
     service.view('ada lovelace').subscribe();
     const viewed = http.expectOne(call => call.url.endsWith('/public/profiles/ada%20lovelace'));
     expect(viewed.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    http.verify();
+  });
+
+  it('works when UserManagementService is not provided (optional DI branch)', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: UserManagementService, useValue: null }]
+    });
+    const service = TestBed.inject(PublicProfileService);
+    const http = TestBed.inject(HttpTestingController);
+    service.save({ enabled: true, slug: 'ada', version: 3 }).subscribe();
+    const req = http.expectOne(call => call.url.endsWith('/users/public-profile') && call.method === 'PUT');
+    expect(req.request.body).toEqual({ enabled: true, slug: 'ada', version: 3 });
+    req.flush({ enabled: true, slug: 'ada', version: 4 });
     http.verify();
   });
 });

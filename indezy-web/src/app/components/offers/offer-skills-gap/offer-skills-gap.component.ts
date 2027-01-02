@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -101,6 +102,7 @@ export class OfferSkillsGapComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly trainingService = inject(TrainingService);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   gap: OfferSkillsGap | null = null;
   /** The skill whose trainings are shown, one at a time. */
@@ -112,7 +114,7 @@ export class OfferSkillsGapComponent implements OnInit {
     this.open = this.open === skill ? null : skill;
     if (this.open && (!this.trainings.has(skill) || this.trainings.get(skill) === 'error')) {
       this.trainings.set(skill, 'loading');
-      this.offers.skillTrainings(skill).subscribe({
+      this.offers.skillTrainings(skill).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: found => {
           this.trainings.set(skill, found);
           this.changes.markForCheck();
@@ -143,7 +145,8 @@ export class OfferSkillsGapComponent implements OnInit {
     this.dialog.open<TrainingDialogComponent, Training | null, TrainingDetails>(TrainingDialogComponent,
       { data: draft, width: '560px', autoFocus: 'first-tabbable', maxWidth: '95vw' }).afterClosed().pipe(
       filter((details): details is TrainingDetails => !!details),
-      switchMap(details => this.trainingService.create(details))
+      switchMap(details => this.trainingService.create(details)),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => this.notifications.success('offers.skillsGap.planned'),
       error: () => this.notifications.error('offers.skillsGap.planError')
@@ -151,7 +154,7 @@ export class OfferSkillsGapComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.offers.skillsGap().subscribe({
+    this.offers.skillsGap().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: gap => {
         this.gap = gap;
         this.changes.markForCheck();

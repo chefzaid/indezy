@@ -13,10 +13,10 @@
       <mat-icon>add_task</mat-icon>{{ 'network.pipeline.add' | translate }}
     </button>
     <mat-menu #how="matMenu">
-      <button mat-menu-item type="button" (click)="take(true)" data-mission-add-named>
+      <button mat-menu-item type="button" (click)="take(true)" [disabled]="taking" data-mission-add-named>
         {{ 'network.pipeline.addNamed' | translate: { handle: post.author.handle } }}
       </button>
-      <button mat-menu-item type="button" (click)="take(false)" data-mission-add-quiet>{{ 'network.pipeline.addQuiet' | translate }}</button>
+      <button mat-menu-item type="button" (click)="take(false)" [disabled]="taking" data-mission-add-quiet>{{ 'network.pipeline.addQuiet' | translate }}</button>
     </mat-menu>
   }
 </div>

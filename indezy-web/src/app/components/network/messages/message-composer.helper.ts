@@ -125,15 +125,20 @@ export class MessageComposerHelper {
       .pipe(takeUntilDestroyed(this.host.destroyRef))
       .subscribe(confirmed => {
         if (confirmed) {
-          this.host.api.remove(message.id).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+          const req$ = message.version !== undefined
+            ? this.host.api.remove(message.id, message.version)
+            : this.host.api.remove(message.id);
+          req$.pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
             next: deleted => {
               if (id === this.host.conversationId) {
                 this.host.messages = this.host.messages.map(item => item.id === deleted.id ? deleted : item);
               }
             },
             error: (error: HttpErrorResponse) => {
-              this.host.notifications.error(pastMessageEditWindow(error) ? 'network.messages.editWindow' : 'network.messages.changeError');
-              if (pastMessageEditWindow(error) && id === this.host.conversationId) {
+              const late = pastMessageEditWindow(error);
+              const stale = error.status === 409 && !late;
+              this.host.notifications.error(late ? 'network.messages.editWindow' : stale ? 'errors.recordChangedMeanwhile' : 'network.messages.changeError');
+              if ((late || stale) && id === this.host.conversationId) {
                 this.host.load(false);
               }
             }

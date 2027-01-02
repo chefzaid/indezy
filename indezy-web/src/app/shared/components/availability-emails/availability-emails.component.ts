@@ -152,7 +152,7 @@ export class AvailabilityEmailsComponent implements OnInit {
       userService: this.userService,
       destroyRef: this.destroyRef
     }, MEMBER_MISSIONS, {
-      onBookingPage: page => { this.bookingPage = page; },
+      onBookingPage: page => { this.bookingPage = page; this.changes.markForCheck(); },
       onEmailStatus: status => { this.emailStatus = status; this.changes.markForCheck(); },
       onMemberMissions: posts => { this.memberMissions = posts; this.changes.markForCheck(); },
       onRecipients: recipients => { this.recipients = recipients; this.loadClosestCvs(); this.changes.markForCheck(); },

@@ -226,7 +226,12 @@ export class OfferSavedSearchesComponent implements OnInit {
     return search.emails.stoppedAt ? 'notifications_paused' : 'notifications_none';
   }
 
+  readonly removingIds = new Set<number>();
+
   remove(search: SavedOfferSearch): void {
+    if (this.removingIds.has(search.id)) {
+      return;
+    }
     this.confirmDialog.confirm({
       titleKey: 'offers.savedSearches.deleteTitle',
       messageKey: 'offers.savedSearches.deleteMessage',
@@ -235,15 +240,24 @@ export class OfferSavedSearchesComponent implements OnInit {
       danger: true
     }).pipe(
       filter(Boolean),
-      switchMap(() => this.offerService.deleteSearch(search.id)),
+      switchMap(() => {
+        this.removingIds.add(search.id);
+        this.changes.markForCheck();
+        return this.offerService.deleteSearch(search.id);
+      }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => {
+        this.removingIds.delete(search.id);
         this.searches = this.searches.filter(item => item.id !== search.id);
         this.alerts.refresh();
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('offers.savedSearches.errors.delete')
+      error: () => {
+        this.removingIds.delete(search.id);
+        this.notifications.error('offers.savedSearches.errors.delete');
+        this.changes.markForCheck();
+      }
     });
   }
 }

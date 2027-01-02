@@ -141,18 +141,25 @@ export class ExternalBenchmarksComponent implements OnChanges {
       ceoApprovalPercent: raw.ceoApprovalPercent,
       reviewCount: raw.reviewCount,
       sourceUrl: raw.sourceUrl?.trim() ? raw.sourceUrl.trim() : null,
-      notes: raw.notes?.trim() ? raw.notes.trim() : null
+      notes: raw.notes?.trim() ? raw.notes.trim() : null,
+      ...(this.benchmarks?.snapshot?.version !== undefined ? { version: this.benchmarks.snapshot.version } : {})
     };
     this.saving = true;
-    this.service.saveSnapshot(this.clientId, request).subscribe({
+    this.service.saveSnapshot(this.clientId, request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.benchmarks = updated;
         this.saving = false;
         this.editing = false;
         this.notifications.success('clients.externalBenchmarks.saved');
       },
-      error: () => {
+      error: (err: { status?: number }) => {
         this.saving = false;
+        if (err?.status === 409) {
+          this.editing = false;
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+          return;
+        }
         this.notifications.error('clients.externalBenchmarks.saveError');
       }
     });

@@ -66,7 +66,7 @@
                     [matTooltip]="'common.edit' | translate" [attr.aria-label]="'common.edit' | translate">
                     <mat-icon>edit</mat-icon>
                   </button>
-                  <button mat-icon-button (click)="deleteStep(step)"
+                  <button mat-icon-button (click)="deleteStep(step)" [disabled]="step.id !== undefined && deletingSteps.has(step.id)"
                     [matTooltip]="'common.delete' | translate" [attr.aria-label]="'common.delete' | translate">
                     <mat-icon>delete_outline</mat-icon>
                   </button>

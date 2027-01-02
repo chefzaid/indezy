@@ -145,12 +145,14 @@ export class MessagesPageComponent implements OnInit {
 
   /** Writes to one member the reader follows or is followed by: their conversation opens, a new one if none. */
   newMessage(): void {
-    GroupDialogComponent.open(this.dialog, { title: null, present: [], room: 1, direct: true }).subscribe(choice => {
+    GroupDialogComponent.open(this.dialog, { title: null, present: [], room: 1, direct: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(choice => {
       const handle = choice?.handles[0];
       if (!handle) {
         return;
       }
-      this.api.open(handle).subscribe({
+      this.api.open(handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: conversation => {
           this.updated(conversation);
           void this.router.navigate(['/network/messages', conversation.id]);
@@ -163,11 +165,13 @@ export class MessagesPageComponent implements OnInit {
 
   /** Names a group and picks its members among the reader's followers, then opens it. */
   newGroup(): void {
-    GroupDialogComponent.open(this.dialog, { title: null, present: [], room: GROUP_ROOM }).subscribe(choice => {
+    GroupDialogComponent.open(this.dialog, { title: null, present: [], room: GROUP_ROOM })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(choice => {
       if (!choice) {
         return;
       }
-      this.api.createGroup(choice.title, choice.handles).subscribe({
+      this.api.createGroup(choice.title, choice.handles).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: group => {
           this.updated(group);
           void this.router.navigate(['/network/messages', group.id]);

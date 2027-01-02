@@ -2334,6 +2334,7 @@
       "privateOff": "Your card is public: the requests waiting are approved",
       "requestApproved": "Request approved",
       "requestDeclined": "Request declined",
+      "declineRequestConfirm": "Decline {{name}}'s follow request?",
       "esnLabel": "Suggest members who went through the same ESNs",
       "esnHint": "Both of you had an opportunity with that ESN; only between members who both turn this on. The ESN is named to each.",
       "esnOn": "Members who went through the same ESNs will be suggested",
@@ -5944,6 +5945,7 @@
       "decline": "Decline",
       "approved": "Request approved: this member follows you",
       "declined": "Request declined",
+      "declineConfirm": "Decline this follow request?",
       "answerError": "The request could not be answered",
       "messageTo": "Write to {{name}}",
       "empty": {
@@ -6207,6 +6209,7 @@
       "unpinned": "Post unpinned.",
       "noBanned": "No banned members in this community.",
       "unban": "Unban",
+      "unbanConfirm": "Unban {{ name }} so they can join this community again?",
       "unbanned": "Member unbanned.",
       "leaveConfirm": "Leave the {{ name }} community?"
     },

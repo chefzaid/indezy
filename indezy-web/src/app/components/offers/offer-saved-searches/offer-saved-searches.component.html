@@ -28,7 +28,7 @@
               <mat-icon>tune</mat-icon><span>{{ 'offers.savedSearches.updateFilters' | translate }}</span>
             </button>
           </mat-menu>
-          <button mat-icon-button type="button" class="delete-search" (click)="remove(search)"
+          <button mat-icon-button type="button" class="delete-search" (click)="remove(search)" [disabled]="removingIds.has(search.id)"
             [attr.aria-label]="'offers.savedSearches.delete' | translate: { name: search.name }">
             <mat-icon>close</mat-icon>
           </button>

@@ -185,6 +185,7 @@ export class ProfileNotificationsComponent implements OnInit {
         next: saved => {
           this.settings = saved;
           this.noticesEmailed = [];
+          this.networkService.syncMemberVersion?.(null);
           this.notifications.success('profile.notifications.unsubscribedAll');
           this.userMutated.emit();
         },

@@ -109,6 +109,7 @@ export function confirmAndCancelCampaignWaiting(
       return;
     }
     cancellingCampaigns.add(campaign.id);
+    callbacks.onDone();
     contacts.cancelCampaignScheduledEmails(campaign.id).pipe(takeUntilDestroyed(destroyRef)).subscribe({
       next: () => {
         cancellingCampaigns.delete(campaign.id);

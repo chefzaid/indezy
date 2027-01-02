@@ -35,8 +35,9 @@ export class NetworkMessagesService {
     return this.http.post<Conversation>(`${this.API_URL}/groups`, { title, handles });
   }
 
-  addMembers(id: number, handles: string[]): Observable<Conversation> {
-    return this.http.post<Conversation>(`${this.API_URL}/groups/${id}/members`, { handles });
+  addMembers(id: number, handles: string[], version?: number): Observable<Conversation> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<Conversation>(`${this.API_URL}/groups/${id}/members`, { handles }, options);
   }
 
   renameGroup(id: number, title: string, version?: number): Observable<Conversation> {
@@ -48,8 +49,9 @@ export class NetworkMessagesService {
   }
 
   /** Removes another member from a group owned by the reader. */
-  removeMember(id: number, handle: string): Observable<Conversation> {
-    return this.http.delete<Conversation>(`${this.API_URL}/groups/${id}/members/${encodeURIComponent(handle)}`);
+  removeMember(id: number, handle: string, version?: number): Observable<Conversation> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<Conversation>(`${this.API_URL}/groups/${id}/members/${encodeURIComponent(handle)}`, options);
   }
 
   /** The message requests waiting for the reader's answer, the latest first; silent when counted or read again in the background. */
@@ -139,8 +141,9 @@ export class NetworkMessagesService {
     return this.http.put<Message>(`${this.API_URL}/messages/${id}`, version !== undefined ? { text, version } : { text });
   }
 
-  remove(id: number): Observable<Message> {
-    return this.http.delete<Message>(`${this.API_URL}/messages/${id}`);
+  remove(id: number, version?: number): Observable<Message> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<Message>(`${this.API_URL}/messages/${id}`, options);
   }
 
   /** Reacts to a message, or takes the reaction back (null). */

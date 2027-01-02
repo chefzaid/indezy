@@ -1,4 +1,6 @@
-import { forkJoin } from 'rxjs';
+import { DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, forkJoin } from 'rxjs';
 import { Offer, OfferPage, OfferQuery, OfferStateUpdate } from '../../../models/offer.models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
@@ -30,7 +32,11 @@ export class OfferBulkActions {
   busy = false;
 
   constructor(private readonly host: OfferPageHost, private readonly offers: OfferService,
-              private readonly notifications: NotificationService) {}
+              private readonly notifications: NotificationService, private readonly destroyRef?: DestroyRef) {}
+
+  private managed<T>(obs$: Observable<T>): Observable<T> {
+    return this.destroyRef ? obs$.pipe(takeUntilDestroyed(this.destroyRef)) : obs$;
+  }
 
   toggle(offer: Offer): void {
     if (!this.selected.delete(offer.id)) {
@@ -67,11 +73,11 @@ export class OfferBulkActions {
     this.host.page = patchOffers(leavesView(this.host.query.view, update) ? dropOffers(page, offer => picked.has(offer.id)) : page,
       picked, update);
     this.clear();
-    this.offers.updateStates(ids, update).subscribe({
+    this.managed(this.offers.updateStates(ids, update)).subscribe({
       next: () => {
         if (update.hidden) {
-          this.notifications.successWithAction(countKey('offers.bulk.hidden', ids.length), 'offers.bulk.undo', 8000, { count: ids.length })
-            .subscribe(() => this.offers.updateStates(ids, { hidden: false }).subscribe({
+          this.managed(this.notifications.successWithAction(countKey('offers.bulk.hidden', ids.length), 'offers.bulk.undo', 8000, { count: ids.length }))
+            .subscribe(() => this.managed(this.offers.updateStates(ids, { hidden: false })).subscribe({
               next: () => this.host.retry(),
               error: () => this.notifications.error('offers.errors.state')
             }));
@@ -98,7 +104,7 @@ export class OfferBulkActions {
     ids.forEach(id => this.host.importing.add(id));
     this.busy = true;
     this.host.redraw();
-    forkJoin(inChunks(ids, IMPORT_SIZE).map(chunk => this.offers.importOffers(chunk))).subscribe({
+    this.managed(forkJoin(inChunks(ids, IMPORT_SIZE).map(chunk => this.offers.importOffers(chunk)))).subscribe({
       next: results => {
         const added = results.flatMap(result => result.imported);
         const all = [...added, ...results.flatMap(result => result.alreadyInPipeline)];

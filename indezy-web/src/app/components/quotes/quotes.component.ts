@@ -235,6 +235,7 @@ export class QuotesComponent implements OnInit {
       return;
     }
     this.openingDialog = true;
+    this.cdr.markForCheck();
     forkJoin({ clients: this.clientService.getForCurrentFreelance(), projects: this.projectService.getByFreelanceId(freelanceId) })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

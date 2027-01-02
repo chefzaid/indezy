@@ -55,6 +55,7 @@ export class PublicProfileComponent implements OnInit, OnDestroy {
   failed = false;
 
   private currentSlug = '';
+  private loadSub?: import('rxjs').Subscription;
 
   ngOnInit(): void {
     (this.route.paramMap ?? of(this.route.snapshot.paramMap)).pipe(takeUntil(this.destroy$)).subscribe(params => {
@@ -65,11 +66,12 @@ export class PublicProfileComponent implements OnInit, OnDestroy {
 
   load(): void {
     const slug = this.currentSlug || this.route.snapshot.paramMap.get('slug') || '';
+    this.loadSub?.unsubscribe();
     this.isLoading = true;
     this.notFound = false;
     this.failed = false;
     this.profile = undefined;
-    this.profiles.view(slug).pipe(takeUntil(this.destroy$)).subscribe({
+    this.loadSub = this.profiles.view(slug).pipe(takeUntil(this.destroy$)).subscribe({
       next: profile => {
         this.profile = profile;
         this.isLoading = false;

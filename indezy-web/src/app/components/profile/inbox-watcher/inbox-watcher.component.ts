@@ -104,6 +104,10 @@ export class InboxWatcherComponent implements OnInit {
   busy = false;
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  private load(): void {
     this.ai.inboxWatcher().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: watcher => this.show(watcher), error: () => undefined });
   }
 
@@ -131,8 +135,14 @@ export class InboxWatcherComponent implements OnInit {
         this.show(watcher);
         this.userMutated.emit();
       },
-      error: () => {
+      error: (err: { status?: number }) => {
         this.busy = false;
+        if (err?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.userMutated.emit();
+          this.load();
+          return;
+        }
         this.notifications.error('inboxWatcher.failed');
         this.changes.markForCheck();
       }
@@ -161,8 +171,14 @@ export class InboxWatcherComponent implements OnInit {
           this.show(watcher);
           this.userMutated.emit();
         },
-        error: () => {
+        error: (err: { status?: number }) => {
           this.busy = false;
+          if (err?.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.userMutated.emit();
+            this.load();
+            return;
+          }
           this.notifications.error('inboxWatcher.failed');
           this.changes.markForCheck();
         }

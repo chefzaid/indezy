@@ -166,15 +166,20 @@ export class CompanyReputationHubComponent implements OnInit {
     });
   }
 
+  private leaderboardsSub?: Subscription;
+  private watchlistSub?: Subscription;
+
   loadLeaderboards(): void {
-    this.reputation.leaderboards().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.leaderboardsSub?.unsubscribe();
+    this.leaderboardsSub = this.reputation.leaderboards().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: lb => this.leaderboards = lb,
       error: () => this.leaderboards = null
     });
   }
 
   loadWatchlist(): void {
-    this.reputation.watchlist().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.watchlistSub?.unsubscribe();
+    this.watchlistSub = this.reputation.watchlist().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => {
         this.watchlist = list;
         this.watchedKeys = new Set(list.map(w => w.companyKey));

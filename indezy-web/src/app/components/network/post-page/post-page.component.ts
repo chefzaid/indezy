@@ -107,14 +107,17 @@ export class PostPageComponent implements OnInit {
     });
   }
 
+  private reloadSub?: import('rxjs').Subscription;
+
   reload(): void {
     if (this.currentId === null) {
       return;
     }
+    this.reloadSub?.unsubscribe();
     this.loading = true;
     this.loadFailed = false;
     this.changes.markForCheck();
-    this.network.onePost(this.currentId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.reloadSub = this.network.onePost(this.currentId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: post => {
         this.post = post;
         this.loading = false;

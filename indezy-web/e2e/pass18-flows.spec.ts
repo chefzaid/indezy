@@ -199,6 +199,7 @@ test.describe('Pass 18 extended end-to-end flows', () => {
     await expect(page.locator('[data-decline="claire_d"]')).toBeVisible();
 
     await page.locator('[data-decline="claire_d"]').click();
+    await page.locator('mat-dialog-container button[mat-flat-button]').click();
     await expect.poll(() => declinedHandle).toBe('claire_d');
     await expect(page.locator('[data-members-empty="received"]')).toBeVisible();
   });

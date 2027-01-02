@@ -199,7 +199,7 @@
                 <p class="menu-note" data-expense-locked>{{ 'expenses.rebilledLocked' | translate }}</p>
               } @else {
                 <button mat-menu-item type="button" (click)="write(expense)"><mat-icon>edit</mat-icon>{{ 'common.edit' | translate }}</button>
-                <button mat-menu-item type="button" (click)="remove(expense)"><mat-icon>delete</mat-icon>{{ 'common.delete' | translate }}</button>
+                <button mat-menu-item type="button" (click)="remove(expense)" [disabled]="removingIds.has(expense.id)"><mat-icon>delete</mat-icon>{{ 'common.delete' | translate }}</button>
               }
             </mat-menu>
           </li>

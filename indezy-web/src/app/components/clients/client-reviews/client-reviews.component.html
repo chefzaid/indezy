@@ -408,10 +408,10 @@
                 <mat-icon>edit</mat-icon>{{ (company.mine ? 'clients.reviews.edit' : 'clients.reviews.write') | translate }}
               </button>
               @if (company.mine) {
-                <button mat-button color="warn" type="button" (click)="remove('MISSION')" data-delete-review>{{ 'common.delete' | translate }}</button>
+                <button mat-button color="warn" type="button" (click)="remove('MISSION')" [disabled]="removingTracks.has('MISSION')" data-delete-review>{{ 'common.delete' | translate }}</button>
               }
             } @else if (company.mine && company.mine.status !== 'REMOVED') {
-              <button mat-button color="warn" type="button" (click)="remove('MISSION')" data-delete-review>{{ 'common.delete' | translate }}</button>
+              <button mat-button color="warn" type="button" (click)="remove('MISSION')" [disabled]="removingTracks.has('MISSION')" data-delete-review>{{ 'common.delete' | translate }}</button>
             }
 
             @if (company.canReviewInterview && company.mineInterview?.status !== 'REMOVED') {
@@ -419,10 +419,10 @@
                 <mat-icon>forum</mat-icon>{{ (company.mineInterview ? 'clients.reviews.editInterview' : 'clients.reviews.writeInterview') | translate }}
               </button>
               @if (company.mineInterview) {
-                <button mat-button color="warn" type="button" (click)="remove('INTERVIEW')" data-delete-interview-review>{{ 'clients.reviews.deleteInterview' | translate }}</button>
+                <button mat-button color="warn" type="button" (click)="remove('INTERVIEW')" [disabled]="removingTracks.has('INTERVIEW')" data-delete-interview-review>{{ 'clients.reviews.deleteInterview' | translate }}</button>
               }
             } @else if (company.mineInterview && company.mineInterview.status !== 'REMOVED') {
-              <button mat-button color="warn" type="button" (click)="remove('INTERVIEW')" data-delete-interview-review>{{ 'clients.reviews.deleteInterview' | translate }}</button>
+              <button mat-button color="warn" type="button" (click)="remove('INTERVIEW')" [disabled]="removingTracks.has('INTERVIEW')" data-delete-interview-review>{{ 'clients.reviews.deleteInterview' | translate }}</button>
             }
           </div>
 

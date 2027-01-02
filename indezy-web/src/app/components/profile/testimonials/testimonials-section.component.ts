@@ -107,7 +107,7 @@ export class TestimonialsSectionComponent implements OnInit {
     }
     this.asking = true;
     this.testimonialService.request(contactId !== EXTERNAL ? { contactId } : { recipientFirstName: external.firstName,
-      recipientLastName: external.lastName, recipientEmail: external.email }).subscribe({
+      recipientLastName: external.lastName, recipientEmail: external.email }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: link => {
         this.asking = false;
         this.asked = { recipient: link.testimonial.recipientName, url: `${globalThis.location.origin}/testimonial#${link.token}`,
@@ -142,7 +142,7 @@ export class TestimonialsSectionComponent implements OnInit {
       return;
     }
     this.busyIds.add(testimonial.id);
-    this.testimonialService.setStatus(testimonial.id, status, testimonial.version).subscribe({
+    this.testimonialService.setStatus(testimonial.id, status, testimonial.version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.busyIds.delete(testimonial.id);
         this.show(this.testimonials.map(each => each.id === saved.id ? saved : each));
@@ -200,7 +200,8 @@ export class TestimonialsSectionComponent implements OnInit {
       switchMap(() => {
         this.busyIds.add(testimonial.id);
         return this.testimonialService.delete(testimonial.id);
-      })
+      }),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => {
         this.busyIds.delete(testimonial.id);

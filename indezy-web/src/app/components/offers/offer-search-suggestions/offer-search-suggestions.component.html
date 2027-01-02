@@ -33,11 +33,11 @@
               [attr.aria-label]="'offers.suggestions.previewNamed' | translate: { name: item.name }">
               {{ 'offers.suggestions.preview' | translate }}
             </button>
-            <button mat-stroked-button color="primary" type="button" (click)="save(item)" data-save-suggestion
+            <button mat-stroked-button color="primary" type="button" (click)="save(item)" [disabled]="busyItems.has(item)" data-save-suggestion
               [attr.aria-label]="'offers.suggestions.saveNamed' | translate: { name: item.name }">
               <mat-icon>bookmark_add</mat-icon>{{ 'offers.suggestions.save' | translate }}
             </button>
-            <button mat-icon-button type="button" (click)="dismiss(item)" data-dismiss-suggestion
+            <button mat-icon-button type="button" (click)="dismiss(item)" [disabled]="busyItems.has(item)" data-dismiss-suggestion
               [attr.aria-label]="'offers.suggestions.dismiss' | translate: { name: item.name }"
               [matTooltip]="'offers.suggestions.dismissHint' | translate">
               <mat-icon>close</mat-icon>

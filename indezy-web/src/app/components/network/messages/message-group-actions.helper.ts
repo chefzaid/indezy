@@ -37,6 +37,7 @@ export interface MessageGroupActionsHost {
  */
 export class MessageGroupActionsHelper {
   private savingTitle = false;
+  private removingMember = false;
   private renameFocusTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly host: MessageGroupActionsHost) {}
@@ -57,14 +58,27 @@ export class MessageGroupActionsHelper {
       room: GROUP_MAX - group.size
     }).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe(choice => {
       if (choice) {
-        this.host.api.addMembers(id, choice.handles).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+        const version = this.host.conversation?.version;
+        const req$ = version !== undefined
+          ? this.host.api.addMembers(id, choice.handles, version)
+          : this.host.api.addMembers(id, choice.handles);
+        req$.pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
           next: conversation => {
             if (id === this.host.conversationId) {
               this.updatedGroup(conversation);
             }
           },
-          error: (error: HttpErrorResponse) =>
-            this.host.notifications.error(error.status === 409 ? 'network.groups.refused' : 'network.groups.error')
+          error: (error: HttpErrorResponse) => {
+            const msg = typeof error.error?.message === 'string' ? error.error.message : '';
+            if (error.status === 409 && msg.includes('changed meanwhile')) {
+              this.host.notifications.error('errors.recordChangedMeanwhile');
+              if (id === this.host.conversationId) {
+                this.host.load(false);
+              }
+              return;
+            }
+            this.host.notifications.error(error.status === 409 ? 'network.groups.refused' : 'network.groups.error');
+          }
         });
       }
     });
@@ -118,6 +132,9 @@ export class MessageGroupActionsHelper {
   }
 
   removeGroupMember(member: MemberCard): void {
+    if (this.removingMember) {
+      return;
+    }
     const id = this.host.conversationId;
     this.host.confirm.confirm({
       messageKey: 'network.groups.removeMemberConfirm',
@@ -125,14 +142,30 @@ export class MessageGroupActionsHelper {
       confirmKey: 'common.delete',
       danger: true
     }).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe(confirmed => {
-      if (confirmed) {
-        this.host.api.removeMember(id, member.handle).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+      if (confirmed && !this.removingMember) {
+        this.removingMember = true;
+        const version = this.host.conversation?.version;
+        const req$ = version !== undefined
+          ? this.host.api.removeMember(id, member.handle, version)
+          : this.host.api.removeMember(id, member.handle);
+        req$.pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
           next: conversation => {
+            this.removingMember = false;
             if (id === this.host.conversationId) {
               this.updatedGroup(conversation);
             }
           },
-          error: () => this.host.notifications.error('network.groups.error')
+          error: (error: HttpErrorResponse) => {
+            this.removingMember = false;
+            if (error.status === 409) {
+              this.host.notifications.error('errors.recordChangedMeanwhile');
+              if (id === this.host.conversationId) {
+                this.host.load(false);
+              }
+              return;
+            }
+            this.host.notifications.error('network.groups.error');
+          }
         });
       }
     });

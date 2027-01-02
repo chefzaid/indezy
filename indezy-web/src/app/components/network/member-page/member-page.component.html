@@ -209,7 +209,7 @@
                 }
               </div>
               @if (page.own && list === 'followers') {
-                <button mat-stroked-button type="button" (click)="removeFollower(member)" [attr.data-remove-follower]="member.handle">
+                <button mat-stroked-button type="button" (click)="removeFollower(member)" [disabled]="removingFollowers.has(member.handle)" [attr.data-remove-follower]="member.handle">
                   {{ 'network.page.removeFollower' | translate }}
                 </button>
               }

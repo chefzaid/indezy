@@ -95,13 +95,17 @@ export class TagPageComponent implements OnInit {
     });
   }
 
+  private reloadSub?: Subscription;
+  togglingFollow = false;
+
   reload(): void {
     if (!this.currentTag) {
       return;
     }
+    this.reloadSub?.unsubscribe();
     this.loading = true;
     this.loadFailed = false;
-    this.network.tagPage(this.currentTag).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.reloadSub = this.network.tagPage(this.currentTag).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.loading = false;
         this.loadFailed = false;
@@ -157,10 +161,22 @@ export class TagPageComponent implements OnInit {
   }
 
   toggleFollow(): void {
+    if (this.togglingFollow) {
+      return;
+    }
     const page = this.page!;
-    this.network.followTag(page.tag, !page.followed).subscribe({
-      next: tags => this.page = { ...page, followed: tags.includes(page.tag) },
-      error: () => this.notifications.error('network.tags.followError')
+    this.togglingFollow = true;
+    this.network.followTag(page.tag, !page.followed).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: tags => {
+        this.togglingFollow = false;
+        this.page = { ...page, followed: tags.includes(page.tag) };
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.togglingFollow = false;
+        this.notifications.error('network.tags.followError');
+        this.changes.markForCheck();
+      }
     });
   }
 

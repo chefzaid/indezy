@@ -92,8 +92,9 @@ export class NetworkCommunitiesService {
     return this.http.get<CommunityMember[]>(`${this.url}/${encodeURIComponent(slug)}/members`);
   }
 
-  removeMember(slug: string, handle: string): Observable<void> {
-    return this.http.delete<void>(`${this.url}/${encodeURIComponent(slug)}/members/${encodeURIComponent(handle)}`);
+  removeMember(slug: string, handle: string, version?: number): Observable<void> {
+    const options = version !== undefined ? { params: new HttpParams().set('version', version) } : {};
+    return this.http.delete<void>(`${this.url}/${encodeURIComponent(slug)}/members/${encodeURIComponent(handle)}`, options);
   }
 
   /** Members removed/banned from this community, for moderators. */

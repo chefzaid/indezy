@@ -65,7 +65,7 @@
 
   <div class="actions">
     @if (membership?.joined) {
-      <button mat-stroked-button type="button" (click)="leave()" data-network-leave>{{ 'profile.network.leave' | translate }}</button>
+      <button mat-stroked-button type="button" (click)="leave()" [disabled]="isLeaving" data-network-leave>{{ 'profile.network.leave' | translate }}</button>
     }
     <button mat-flat-button color="primary" type="submit" [disabled]="isSaving" data-network-save>
       {{ (membership?.joined ? 'common.save' : 'profile.network.join') | translate }}

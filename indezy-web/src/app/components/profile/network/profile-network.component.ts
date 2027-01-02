@@ -42,6 +42,9 @@ import {
 export function verificationErrorKey(error: HttpErrorResponse): string {
   const message: unknown = error.error?.message;
   if (error.status === 409 && typeof message === 'string') {
+    if (message.includes('changed meanwhile')) {
+      return 'errors.recordChangedMeanwhile';
+    }
     if (message.startsWith('Add your SIRET')) {
       return 'profile.network.verifyErrors.noSiret';
     }
@@ -281,13 +284,15 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
     });
   }
 
+  isLeaving = false;
+
   /** Asks the public registry whether the billing SIRET is the member's own business; says why not when it is not. */
   verify(): void {
     if (this.isVerifying) {
       return;
     }
     this.isVerifying = true;
-    this.network.verify().pipe(takeUntil(this.destroy$)).subscribe({
+    this.network.verify(this.membership?.version).pipe(takeUntil(this.destroy$)).subscribe({
       next: membership => {
         this.isVerifying = false;
         this.show(membership);
@@ -298,24 +303,41 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       },
       error: (error: HttpErrorResponse) => {
         this.isVerifying = false;
-        this.notifications.error(verificationErrorKey(error));
+        const key = verificationErrorKey(error);
+        this.notifications.error(key);
+        if (key === 'errors.recordChangedMeanwhile') {
+          this.load();
+        }
       }
     });
   }
 
   leave(): void {
+    if (this.isLeaving) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'profile.network.leaveConfirm', confirmKey: 'profile.network.leave', danger: true })
       .pipe(takeUntil(this.destroy$))
       .subscribe(confirmed => {
-        if (!confirmed) {
+        if (!confirmed || this.isLeaving) {
           return;
         }
-        this.network.leave().pipe(takeUntil(this.destroy$)).subscribe({
+        this.isLeaving = true;
+        this.network.leave(this.membership?.version).pipe(takeUntil(this.destroy$)).subscribe({
           next: () => {
+            this.isLeaving = false;
             this.membership = { ...this.membership!, joined: false, card: null };
             this.notifications.success('profile.network.left');
           },
-          error: () => this.notifications.error('profile.network.saveError')
+          error: (error: HttpErrorResponse) => {
+            this.isLeaving = false;
+            if (error.status === 409) {
+              this.notifications.error('errors.recordChangedMeanwhile');
+              this.load();
+              return;
+            }
+            this.notifications.error('profile.network.saveError');
+          }
         });
       });
   }

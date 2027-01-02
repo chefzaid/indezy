@@ -98,10 +98,13 @@ export class TestimonialWritingComponent implements OnInit, OnDestroy, LeavesUns
     this.destroy$.complete();
   }
 
+  private loadSub?: import('rxjs').Subscription;
+
   load(): void {
+    this.loadSub?.unsubscribe();
     this.isLoading = true;
     this.loadFailed = false;
-    this.testimonials.open(this.token).pipe(takeUntil(this.destroy$)).subscribe({
+    this.loadSub = this.testimonials.open(this.token).pipe(takeUntil(this.destroy$)).subscribe({
       next: request => {
         this.request = request;
         this.form.patchValue({ authorName: request.recipientName ?? '', authorTitle: request.authorTitle ?? '' });

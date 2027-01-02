@@ -147,8 +147,11 @@ export class AiInterviewDialogComponent implements OnInit {
     this.loadOpenSteps();
   }
 
+  private stepsSub?: import('rxjs').Subscription;
+
   private loadOpenSteps(): void {
-    this.optionalService(InterviewStepService)?.getByProjectIdOrderByDate(this.data.projectId)
+    this.stepsSub?.unsubscribe();
+    this.stepsSub = this.optionalService(InterviewStepService)?.getByProjectIdOrderByDate(this.data.projectId)
       .pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef))
       .subscribe(steps => {
         this.openSteps = steps.filter(s => s.id && (s.status === StepStatus.TO_PLAN || s.status === StepStatus.PLANNED));

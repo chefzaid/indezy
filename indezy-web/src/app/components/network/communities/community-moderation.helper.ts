@@ -104,20 +104,29 @@ export class CommunityModerationHelper {
     if (this.host.busyKeys.has(key)) {
       return;
     }
-    this.host.busyKeys.add(key);
-    this.host.changes.markForCheck();
-    this.host.communities.unban(this.host.slug, member.handle).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
-      next: () => {
-        this.host.busyKeys.delete(key);
-        this.host.banned = (this.host.banned ?? []).filter(item => item.handle !== member.handle);
-        this.host.notifications.success('network.communities.unbanned');
-        this.host.changes.markForCheck();
-      },
-      error: () => {
-        this.host.busyKeys.delete(key);
-        this.host.notifications.error('network.communities.saveError');
-        this.host.changes.markForCheck();
+    this.host.confirm.confirm({
+      messageKey: 'network.communities.unbanConfirm',
+      messageParams: { name: member.firstName },
+      confirmKey: 'network.communities.unban'
+    }).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.host.busyKeys.has(key)) {
+        return;
       }
+      this.host.busyKeys.add(key);
+      this.host.changes.markForCheck();
+      this.host.communities.unban(this.host.slug, member.handle).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+        next: () => {
+          this.host.busyKeys.delete(key);
+          this.host.banned = (this.host.banned ?? []).filter(item => item.handle !== member.handle);
+          this.host.notifications.success('network.communities.unbanned');
+          this.host.changes.markForCheck();
+        },
+        error: () => {
+          this.host.busyKeys.delete(key);
+          this.host.notifications.error('network.communities.saveError');
+          this.host.changes.markForCheck();
+        }
+      });
     });
   }
 
@@ -253,16 +262,25 @@ export class CommunityModerationHelper {
       }
       this.host.busyKeys.add(key);
       this.host.changes.markForCheck();
-      this.host.communities.removeMember(this.host.slug, member.card.handle).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
+      const req$ = member.version !== undefined
+        ? this.host.communities.removeMember(this.host.slug, member.card.handle, member.version)
+        : this.host.communities.removeMember(this.host.slug, member.card.handle);
+      req$.pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
         next: () => {
           this.host.busyKeys.delete(key);
           this.host.members = (this.host.members ?? []).filter(item => item !== member);
           this.host.page = { ...this.host.page!, community: { ...this.host.page!.community, members: this.host.page!.community.members - 1 } };
           this.host.changes.markForCheck();
         },
-        error: () => {
+        error: (err: { status?: number }) => {
           this.host.busyKeys.delete(key);
-          this.host.notifications.error('network.communities.saveError');
+          if (err?.status === 409) {
+            this.host.notifications.error('errors.recordChangedMeanwhile');
+            this.showMembers();
+            this.host.reload?.();
+          } else {
+            this.host.notifications.error('network.communities.saveError');
+          }
           this.host.changes.markForCheck();
         }
       });

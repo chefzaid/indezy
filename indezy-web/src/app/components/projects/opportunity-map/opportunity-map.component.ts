@@ -104,14 +104,17 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
     this.load();
   }
 
+  private loadSub?: import('rxjs').Subscription;
+
   load(): void {
     const freelanceId = this.auth.getUser()?.id;
     if (!freelanceId) {
       return;
     }
+    this.loadSub?.unsubscribe();
     this.loadFailed = false;
     this.loading = true;
-    this.commute.getMap(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub = this.commute.getMap(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: data => {
         this.loading = false;
         this.loadFailed = false;

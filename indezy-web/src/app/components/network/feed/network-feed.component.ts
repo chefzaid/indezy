@@ -431,6 +431,6 @@ export class NetworkFeedComponent implements OnInit {
   remove(post: NetworkPost): void {
     confirmAndDeleteFeedPost(this.confirm, this.network, this.notifications, post, () => {
       this.posts = this.posts.filter(item => item.id !== post.id);
-    });
+    }, this.destroyRef);
   }
 }

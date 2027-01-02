@@ -10,6 +10,7 @@ import { Subscription, finalize } from 'rxjs';
 import { MemberCard, NetworkMembership } from '../../../../models';
 import { NetworkService } from '../../../../services/network/network.service';
 import { NotificationService } from '../../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog.service';
 
 /**
  * Profile → Network: whether the member's card is private (following then asks them, and only their followers read their
@@ -25,6 +26,7 @@ import { NotificationService } from '../../../../services/notification/notificat
 export class ProfileFollowRequestsComponent implements OnInit, OnChanges {
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
   private loadSub?: Subscription;
 
@@ -140,16 +142,35 @@ export class ProfileFollowRequestsComponent implements OnInit, OnChanges {
     if (this.answering.has(member.handle)) {
       return;
     }
-    this.answering.add(member.handle);
-    this.network.answerFollowRequest(member.handle, approve).pipe(
-      finalize(() => this.answering.delete(member.handle)),
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe({
-      next: requests => {
-        this.requests = requests;
-        this.notifications.success(approve ? 'profile.network.requestApproved' : 'profile.network.requestDeclined');
-      },
-      error: () => this.notifications.error('profile.network.saveError')
-    });
+    const run = (): void => {
+      if (this.answering.has(member.handle)) {
+        return;
+      }
+      this.answering.add(member.handle);
+      this.network.answerFollowRequest(member.handle, approve).pipe(
+        finalize(() => this.answering.delete(member.handle)),
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe({
+        next: requests => {
+          this.requests = requests;
+          this.notifications.success(approve ? 'profile.network.requestApproved' : 'profile.network.requestDeclined');
+        },
+        error: () => this.notifications.error('profile.network.saveError')
+      });
+    };
+    if (!approve) {
+      this.confirm.confirm({
+        messageKey: 'profile.network.declineRequestConfirm',
+        messageParams: { name: `${member.firstName} ${member.lastName}` },
+        confirmKey: 'profile.network.decline',
+        danger: true
+      }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+        if (confirmed) {
+          run();
+        }
+      });
+      return;
+    }
+    run();
   }
 }

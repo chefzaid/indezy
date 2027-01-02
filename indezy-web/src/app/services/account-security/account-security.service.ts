@@ -38,7 +38,8 @@ export class AccountSecurityService {
     return this.http.post<CreatedApiToken>(`${this.API_URL}/api-tokens`, { name, expiresInDays, scopes });
   }
 
-  revokeApiToken(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/api-tokens/${id}`);
+  revokeApiToken(id: number, version?: number): Observable<void> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<void>(`${this.API_URL}/api-tokens/${id}`, options);
   }
 }

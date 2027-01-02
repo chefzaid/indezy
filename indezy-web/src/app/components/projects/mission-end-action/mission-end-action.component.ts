@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -58,6 +59,7 @@ export class MissionEndActionComponent {
   private readonly dialog = inject(MatDialog);
   private readonly projectService = inject(ProjectService);
   private readonly notificationService = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Asks when and why, then ends the mission; a save that fails opens the dialog again with what was written. */
   end(written?: MissionEnd): void {
@@ -69,7 +71,7 @@ export class MissionEndActionComponent {
       data: { role: this.project.role, startDate: this.project.startDate, written },
       width: '480px',
       maxWidth: '95vw'
-    }).afterClosed().subscribe(missionEnd => {
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(missionEnd => {
       if (!missionEnd) {
         return;
       }
@@ -77,7 +79,7 @@ export class MissionEndActionComponent {
       const end$ = this.project.version !== undefined
         ? this.projectService.endMission(projectId, missionEnd.endedOn, missionEnd.reason, this.project.version)
         : this.projectService.endMission(projectId, missionEnd.endedOn, missionEnd.reason);
-      end$.subscribe({
+      end$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: saved => this.saved(saved, 'missionEnd.endedSuccess'),
         error: (error: { status?: number }) => {
           if (error?.status === 409) {
@@ -99,7 +101,7 @@ export class MissionEndActionComponent {
     const resume$ = this.project.version !== undefined
       ? this.projectService.resumeMission(this.project.id, this.project.version)
       : this.projectService.resumeMission(this.project.id);
-    resume$.subscribe({
+    resume$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => this.saved(saved, 'missionEnd.resumedSuccess'),
       error: (error: { status?: number }) => this.failed(error?.status === 409 ? 'errors.recordChangedMeanwhile' : 'missionEnd.resumeError')
     });

@@ -67,7 +67,7 @@ export class NetworkCommunitiesComponent implements OnInit {
     // The list asked for last only: an answer for what was typed before, coming after it, is dropped.
     this.loading?.unsubscribe();
     this.loadFailed = false;
-    this.loading = this.communities.list(typed).subscribe({
+    this.loading = this.communities.list(typed).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => {
         this.list = list;
         this.loadFailed = false;
@@ -87,7 +87,9 @@ export class NetworkCommunitiesComponent implements OnInit {
       return;
     }
     this.saving = true;
-    this.communities.create(this.name.value.trim(), this.description.value.trim() || null, this.privateCommunity.value).subscribe({
+    this.communities.create(this.name.value.trim(), this.description.value.trim() || null, this.privateCommunity.value)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: community => {
         this.saving = false;
         void this.router.navigate(['/network/communities', community.slug]);
@@ -103,7 +105,7 @@ export class NetworkCommunitiesComponent implements OnInit {
   /** Joins a community from the list. */
   join(community: Community): void {
     this.pending.add(community.slug);
-    this.communities.join(community.slug).subscribe({
+    this.communities.join(community.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.pending.delete(community.slug);
         this.list = (this.list ?? []).map(item => item.slug === community.slug ? page.community : item);

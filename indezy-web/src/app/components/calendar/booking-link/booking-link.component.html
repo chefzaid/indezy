@@ -48,11 +48,11 @@
             </button>
             <mat-menu #convertMenu="matMenu">
               @if (!call.contactId) {
-                <button mat-menu-item type="button" (click)="convert(call, false)">
+                <button mat-menu-item type="button" (click)="convert(call, false)" [disabled]="converting.has(call.id)">
                   <mat-icon>person_add</mat-icon>{{ 'booking.createContact' | translate }}
                 </button>
               }
-              <button mat-menu-item type="button" (click)="convert(call, true)">
+              <button mat-menu-item type="button" (click)="convert(call, true)" [disabled]="converting.has(call.id)">
                 <mat-icon>work_outline</mat-icon>{{ 'booking.createContactAndProject' | translate }}
               </button>
             </mat-menu>

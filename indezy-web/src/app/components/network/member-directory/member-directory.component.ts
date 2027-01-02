@@ -20,6 +20,7 @@ import { NetworkMeCardComponent } from '../me-card/network-me-card.component';
 import { NetworkNavComponent } from '../nav/network-nav.component';
 import { NetworkSideComponent } from '../side/network-side.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { TRANSLATED_PAGINATOR } from '../../../shared/i18n/translated-paginator-intl';
 
 type Availability = Exclude<NetworkAvailability, 'AUTO'>;
@@ -52,6 +53,7 @@ export const MEMBERS_TABS: MembersTab[] = ['all', 'following', 'followers', 'rec
 export class MemberDirectoryComponent implements OnInit {
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly messages = inject(NetworkMessagesService);
   private readonly router = inject(Router);
@@ -328,24 +330,42 @@ export class MemberDirectoryComponent implements OnInit {
     if (this.pending.has(handle)) {
       return;
     }
-    this.pending.add(handle);
-    this.network.answerFollowRequest(handle, approve).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: left => {
-        this.pending.delete(handle);
-        if (approve) {
-          this.followers.add(handle);
-        }
-        this.list = left;
-        this.received = left.length;
-        this.notifications.success(approve ? 'network.members.approved' : 'network.members.declined');
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.pending.delete(handle);
-        this.notifications.error('network.members.answerError');
-        this.changes.markForCheck();
+    const run = (): void => {
+      if (this.pending.has(handle)) {
+        return;
       }
-    });
+      this.pending.add(handle);
+      this.network.answerFollowRequest(handle, approve).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: left => {
+          this.pending.delete(handle);
+          if (approve) {
+            this.followers.add(handle);
+          }
+          this.list = left;
+          this.received = left.length;
+          this.notifications.success(approve ? 'network.members.approved' : 'network.members.declined');
+          this.changes.markForCheck();
+        },
+        error: () => {
+          this.pending.delete(handle);
+          this.notifications.error('network.members.answerError');
+          this.changes.markForCheck();
+        }
+      });
+    };
+    if (!approve) {
+      this.confirm.confirm({
+        messageKey: 'network.members.declineConfirm',
+        confirmKey: 'network.members.decline',
+        danger: true
+      }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+        if (confirmed) {
+          run();
+        }
+      });
+      return;
+    }
+    run();
   }
 
   /** Opens the conversation with the member, a new one if none. */

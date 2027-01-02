@@ -43,9 +43,18 @@ export class WebPushService {
   }
 
   /** Turns events on or off, those not named left as they were. */
-  setEvents(changes: Partial<Record<PushEvent, boolean>>): Observable<Record<PushEvent, boolean>> {
-    return this.http.put<Record<PushEvent, boolean>>(`${this.API_URL}/events`, changes)
-      .pipe(tap(() => this.users?.syncUserVersion?.(null)));
+  setEvents(changes: Partial<Record<PushEvent, boolean>>, version?: number): Observable<Record<PushEvent, boolean>> {
+    const resolved = this.users?.resolveUserVersion ? this.users.resolveUserVersion(version) : version;
+    if (resolved !== undefined) {
+      // Invalidate immediately before in-flight concurrent toggles send the same version twice (self-409).
+      this.users?.syncUserVersion?.(null);
+    }
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.put<Record<PushEvent, boolean>>(`${this.API_URL}/events`, changes, options)
+      .pipe(tap({
+        next: () => this.users?.syncUserVersion?.(null),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.users?.syncUserVersion?.(null); } }
+      }));
   }
 
   /** The server's VAPID public key; null while web push is not set up. */

@@ -55,8 +55,9 @@ export interface ExpenseDialogData {
 }
 
 /** Shows a receipt in the page, read with the session's credentials; says so when it cannot be read. */
-export function showReceipt(receipt: ExpenseReceipt, expenses: ExpenseService, dialog: MatDialog, notifications: NotificationService): void {
-  expenses.receiptContent(receipt.id).subscribe({
+export function showReceipt(receipt: ExpenseReceipt, expenses: ExpenseService, dialog: MatDialog, notifications: NotificationService, destroyRef?: DestroyRef): void {
+  const req$ = expenses.receiptContent(receipt.id);
+  (destroyRef ? req$.pipe(takeUntilDestroyed(destroyRef)) : req$).subscribe({
     next: blob => dialog.open(AttachmentPreviewDialogComponent, {
       data: { fileName: receipt.fileName, contentType: receipt.contentType || blob.type, blob }, maxWidth: '95vw'
     }),
@@ -296,7 +297,7 @@ export class ExpenseDialogComponent implements OnInit {
   }
 
   private sendReceipt(file: File): void {
-    this.expenses.uploadReceipt(file).subscribe({
+    this.expenses.uploadReceipt(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: receipt => {
         this.receipt = receipt;
         this.isUploading = false;

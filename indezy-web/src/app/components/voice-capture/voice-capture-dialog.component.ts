@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, NgZone, OnDestroy, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, NgZone, OnDestroy, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -331,12 +332,14 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
     this.listening.set(false);
   }
 
+  private readonly destroyRef = inject(DestroyRef);
+
   parse(): void {
     this.stopDictation();
     const text = this.transcript().trim();
     if (!text) { return; }
     this.parsing.set(true);
-    this.service.parseNote(text).subscribe({
+    this.service.parseNote(text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.proposal.set(res);
         this.existingClientId.set(res.client.matchedClientId);
@@ -401,7 +404,7 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
       nextActionOn: this.nextActionOn().trim() || null,
       nextActionLabel: this.nextActionLabel().trim() || null
     };
-    this.service.commit(req).subscribe({
+    this.service.commit(req).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.saving.set(false);
         this.notifications.success('voiceCapture.saved');

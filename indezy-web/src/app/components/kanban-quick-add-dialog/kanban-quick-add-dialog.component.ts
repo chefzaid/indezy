@@ -1,4 +1,4 @@
-import { Component, Inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, Inject, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { FormBuilder, FormGroup, FormsModule, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -65,6 +65,7 @@ export class KanbanQuickAddDialogComponent implements OnInit {
   inlineClientCity = '';
   inlineClientIsFinal = true;
   inlineClientSaving = false;
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(
     private readonly fb: FormBuilder,
@@ -110,7 +111,7 @@ export class KanbanQuickAddDialogComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.clientService.getForCurrentFreelance().subscribe({
+    this.clientService.getForCurrentFreelance().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (clients) => {
         const byName = (a: ClientDto, b: ClientDto): number => a.companyName.localeCompare(b.companyName);
         this.clients = clients.filter(client => client.isFinal !== false).sort(byName);
@@ -141,7 +142,7 @@ export class KanbanQuickAddDialogComponent implements OnInit {
       city: this.inlineClientCity.trim() || undefined,
       isFinal: this.inlineClientIsFinal,
       freelanceId: this.data.freelanceId
-    } as ClientDto).subscribe({
+    } as ClientDto).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (created) => {
         const byName = (a: ClientDto, b: ClientDto): number => a.companyName.localeCompare(b.companyName);
         if (created.isFinal === false) {
@@ -181,7 +182,7 @@ export class KanbanQuickAddDialogComponent implements OnInit {
         ...(this.data.seasonId ? { seasonId: this.data.seasonId } : {})
       };
 
-      this.projectService.create(projectData).subscribe({
+      this.projectService.create(projectData).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.notificationService.success('kanban.quickAddSuccess');
           this.dialogRef.close(true);

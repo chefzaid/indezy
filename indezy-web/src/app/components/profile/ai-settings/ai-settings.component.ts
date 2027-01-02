@@ -66,8 +66,11 @@ export class AiSettingsComponent implements OnInit {
     this.loadPreferences();
   }
 
+  private preferencesSub?: import('rxjs').Subscription;
+
   private loadPreferences(): void {
-    this.users.getUserPreferences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.preferencesSub?.unsubscribe();
+    this.preferencesSub = this.users.getUserPreferences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: preferences => {
         this.autopilot = preferences.autopilot === true;
         this.preferencesVersion = preferences.version;

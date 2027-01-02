@@ -89,6 +89,7 @@
                 <mat-icon>edit</mat-icon>
               </button>
               <button mat-icon-button type="button" (click)="remove(amendment.id, amendment.number, false)"
+                [disabled]="removingIds.has(amendment.id)"
                 [attr.aria-label]="'purchaseOrders.deleteAmendment' | translate:{ number: amendment.number }">
                 <mat-icon>delete</mat-icon>
               </button>

@@ -159,7 +159,10 @@ export class ProfileApiTokensComponent implements OnInit, OnDestroy {
         return;
       }
       this.revoking.add(token.id);
-      this.security.revokeApiToken(token.id).pipe(
+      const req$ = token.version !== undefined
+        ? this.security.revokeApiToken(token.id, token.version)
+        : this.security.revokeApiToken(token.id);
+      req$.pipe(
         finalize(() => this.revoking.delete(token.id)),
         takeUntil(this.destroy$)
       ).subscribe({
@@ -170,7 +173,14 @@ export class ProfileApiTokensComponent implements OnInit, OnDestroy {
           }
           this.notifications.success('profile.apiTokens.revoked');
         },
-        error: () => this.notifications.error('profile.apiTokens.revokeError')
+        error: (err: { status?: number }) => {
+          if (err?.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.load();
+            return;
+          }
+          this.notifications.error('profile.apiTokens.revokeError');
+        }
       });
     });
   }

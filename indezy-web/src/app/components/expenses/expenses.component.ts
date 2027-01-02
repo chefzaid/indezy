@@ -11,7 +11,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { currentLanguage } from '../../shared/locale/app-locale';
-import { Observable, catchError, forkJoin, of } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, of } from 'rxjs';
 
 import { EXPENSE_CATEGORIES, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseSummary, ProjectStatus, hasVehicle, needsReceipt } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
@@ -282,12 +282,25 @@ export class ExpensesComponent implements OnInit {
     });
   }
 
+  readonly removingIds = new Set<number>();
+
   remove(expense: Expense): void {
+    if (this.removingIds.has(expense.id)) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'expenses.deleteConfirm', confirmKey: 'common.delete', danger: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
-        if (confirmed) {
-          this.apply(this.expenseService.delete(expense.id), 'expenses.deleted');
+        if (confirmed && !this.removingIds.has(expense.id)) {
+          this.removingIds.add(expense.id);
+          this.cdr.markForCheck();
+          this.apply(
+            this.expenseService.delete(expense.id).pipe(finalize(() => {
+              this.removingIds.delete(expense.id);
+              this.cdr.markForCheck();
+            })),
+            'expenses.deleted'
+          );
         }
       });
   }

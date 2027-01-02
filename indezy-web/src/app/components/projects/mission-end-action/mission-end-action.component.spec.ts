@@ -116,4 +116,21 @@ describe('MissionEndActionComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('missionEnd.resumeError');
     expect(endedFixture.componentInstance.busy).toBeFalse();
   });
+
+  it('sends optimistic-lock version and handles 409 conflicts on end and resume', () => {
+    const versioned = { ...mission, version: 4 };
+    const fixture = create(versioned, { endedOn: '2026-10-31', reason: 'Done' });
+    projects.endMission.and.returnValue(throwError(() => ({ status: 409 })));
+    element(fixture, '[data-mission-end]')!.click();
+    expect(projects.endMission).toHaveBeenCalledWith(12, '2026-10-31', 'Done', 4);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+
+    TestBed.resetTestingModule();
+    const endedFixture = create({ ...versioned, endedOn: '2026-10-31' });
+    projects.resumeMission.and.returnValue(throwError(() => ({ status: 409 })));
+    element(endedFixture, '[data-mission-resume]')!.click();
+    expect(projects.resumeMission).toHaveBeenCalledWith(12, 4);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+  });
 });

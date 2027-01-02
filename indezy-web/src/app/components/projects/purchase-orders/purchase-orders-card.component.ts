@@ -77,21 +77,31 @@ export class PurchaseOrdersCardComponent implements OnChanges {
     );
   }
 
+  readonly removingIds = new Set<number>();
+
   /** Deletes an amendment, or an order with its amendments, once confirmed. */
   remove(id: number, number: string, withAmendments: boolean): void {
+    if (this.removingIds.has(id)) {
+      return;
+    }
     this.confirm.confirm({
       titleKey: 'purchaseOrders.deleteTitle', messageKey: withAmendments ? 'purchaseOrders.deleteWithAmendments' : 'purchaseOrders.deleteMessage',
       messageParams: { number }, confirmKey: 'common.delete', danger: true
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.removingIds.has(id)) {
         return;
       }
+      this.removingIds.add(id);
       this.purchaseOrders.delete(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
+          this.removingIds.delete(id);
           this.notifications.success('purchaseOrders.deleted');
           this.load();
         },
-        error: () => this.notifications.error('common.deleteError')
+        error: () => {
+          this.removingIds.delete(id);
+          this.notifications.error('common.deleteError');
+        }
       });
     });
   }

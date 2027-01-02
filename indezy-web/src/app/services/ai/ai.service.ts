@@ -52,15 +52,25 @@ export class AiService {
   }
 
   /** A new inbox watcher address; the previous one receives nothing from then on. */
-  renewInboxAddress(): Observable<InboxWatcher> {
-    return this.http.post<InboxWatcher>(`${this.API_URL}/inbox-watcher/address`, null)
-      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
+  renewInboxAddress(version?: number): Observable<InboxWatcher> {
+    const resolved = this.userManagement?.resolveUserVersion ? this.userManagement.resolveUserVersion(version) : version;
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.post<InboxWatcher>(`${this.API_URL}/inbox-watcher/address`, null, options)
+      .pipe(tap({
+        next: () => this.userManagement?.syncUserVersion(null),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.userManagement?.syncUserVersion(null); } }
+      }));
   }
 
   /** Pauses/disables the inbox watcher by clearing its private address. */
-  disableInboxAddress(): Observable<InboxWatcher> {
-    return this.http.delete<InboxWatcher>(`${this.API_URL}/inbox-watcher/address`)
-      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
+  disableInboxAddress(version?: number): Observable<InboxWatcher> {
+    const resolved = this.userManagement?.resolveUserVersion ? this.userManagement.resolveUserVersion(version) : version;
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.delete<InboxWatcher>(`${this.API_URL}/inbox-watcher/address`, options)
+      .pipe(tap({
+        next: () => this.userManagement?.syncUserVersion(null),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.userManagement?.syncUserVersion(null); } }
+      }));
   }
 
   setKey(apiKey: string, model: AiModel | null): Observable<AiStatus> {

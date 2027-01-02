@@ -38,12 +38,15 @@ export class NetworkViewersComponent implements OnInit {
   loadingMore = false;
   saving = false;
 
+  private loadSub?: import('rxjs').Subscription;
+
   ngOnInit(): void {
     this.loadViews();
   }
 
   private loadViews(): void {
-    this.network.pageViews().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.network.pageViews().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: views => {
         this.views = views;
         this.loading = false;

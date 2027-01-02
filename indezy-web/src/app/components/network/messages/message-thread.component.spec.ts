@@ -687,9 +687,13 @@ describe('MessageThreadComponent', () => {
     component.remove(message(3, { mine: true }));
     expect(notifications.error).toHaveBeenCalledWith('network.messages.editWindow');
 
-    // Non-409 or body-less 409 on remove uses changeError
+    // Stale-version 409 on remove reports recordChangedMeanwhile, while non-409 uses changeError
     notifications.error.calls.reset();
     api.remove.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.remove(message(3, { mine: true }));
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    notifications.error.calls.reset();
+    api.remove.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     component.remove(message(3, { mine: true }));
     expect(notifications.error).toHaveBeenCalledWith('network.messages.changeError');
 

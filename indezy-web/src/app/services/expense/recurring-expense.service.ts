@@ -42,9 +42,14 @@ export class RecurringExpenseService {
       .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
   }
 
-  rotateForwardingAddress(): Observable<ForwardingAddress> {
-    return this.http.post<ForwardingAddress>(`${this.api}/forwarding-address/rotate`, {})
-      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
+  rotateForwardingAddress(version?: number): Observable<ForwardingAddress> {
+    const resolved = this.userManagement?.resolveUserVersion ? this.userManagement.resolveUserVersion(version) : version;
+    const options = resolved !== undefined ? { params: { version: String(resolved) } } : {};
+    return this.http.post<ForwardingAddress>(`${this.api}/forwarding-address/rotate`, {}, options)
+      .pipe(tap({
+        next: () => this.userManagement?.syncUserVersion(null),
+        error: (err: { status?: number }) => { if (err?.status === 409) { this.userManagement?.syncUserVersion(null); } }
+      }));
   }
 
   listForwarded(): Observable<ForwardedExpenseDraft[]> {

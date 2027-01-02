@@ -280,7 +280,7 @@ export class NetworkCommunityComponent implements OnInit {
       this.submitPost(raw);
       return;
     }
-    this.confidentiality.review(reviewText).subscribe(choice => {
+    this.confidentiality.review(reviewText).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
       if (choice?.action === 'publish') {
         this.submitPost(extras.length ? raw : choice.text);
         return;
@@ -303,7 +303,7 @@ export class NetworkCommunityComponent implements OnInit {
     const payload = kind === 'POST' && !details && !poll && files.length === 0
       ? text
       : { text, kind, details, poll, files };
-    this.communities.post(this.slug, payload).subscribe({
+    this.communities.post(this.slug, payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: post => {
         this.posting = false;
         this.text.reset();

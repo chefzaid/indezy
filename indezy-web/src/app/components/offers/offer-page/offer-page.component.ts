@@ -61,7 +61,7 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
   private readonly translate = inject(TranslateService);
   private readonly fallbackLocale = inject(LOCALE_ID);
   private readonly backNavigation = inject(BackNavigationService);
-  readonly actions = new OfferActions(this, this.offerService, this.notifications, inject(MatDialog), this.translate, inject(ConfirmDialogService));
+  readonly actions = new OfferActions(this, this.offerService, this.notifications, inject(MatDialog), this.translate, inject(ConfirmDialogService), this.destroyRef);
   private id?: number;
   /** The record being read, dropped when another one is asked: its answer coming later never shows it in the other's place. */
   private reading?: Subscription;

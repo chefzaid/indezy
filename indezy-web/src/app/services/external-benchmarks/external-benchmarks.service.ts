@@ -39,6 +39,7 @@ export interface ExternalCompanySnapshot {
   sourceUrl: string | null;
   capturedAt: string;
   notes: string | null;
+  version?: number;
 }
 
 export interface ExternalSnapshotRequest {
@@ -53,6 +54,7 @@ export interface ExternalSnapshotRequest {
   reviewCount?: number | null;
   sourceUrl?: string | null;
   notes?: string | null;
+  version?: number;
 }
 
 export interface RealityGap {

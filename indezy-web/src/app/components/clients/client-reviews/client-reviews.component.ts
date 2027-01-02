@@ -146,6 +146,7 @@ export class ClientReviewsComponent implements OnChanges {
   private shownId?: number;
   saving = false;
   polishing = false;
+  readonly removingTracks = new Set<ReviewTrack>();
   votingReviewId: number | null = null;
   selectedTags = new Set<ReviewProcessTag>();
 
@@ -325,21 +326,29 @@ export class ClientReviewsComponent implements OnChanges {
   }
 
   remove(track: ReviewTrack = 'MISSION'): void {
+    if (this.removingTracks.has(track)) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'clients.reviews.deleteConfirm', confirmKey: 'common.delete', danger: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
-        if (!confirmed) {
+        if (!confirmed || this.removingTracks.has(track)) {
           return;
         }
+        this.removingTracks.add(track);
         const req$ = track === 'INTERVIEW'
           ? this.reviewService.delete(this.clientId, 'INTERVIEW')
           : this.reviewService.delete(this.clientId);
         req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: () => {
+            this.removingTracks.delete(track);
             this.notifications.success('clients.reviews.deleted');
             this.loadCompany();
           },
-          error: () => this.notifications.error('common.deleteError')
+          error: () => {
+            this.removingTracks.delete(track);
+            this.notifications.error('common.deleteError');
+          }
         });
       });
   }
@@ -371,7 +380,7 @@ export class ClientReviewsComponent implements OnChanges {
   }
 
   report(review: CompanyReview): void {
-    ReportDialogComponent.open(this.dialog, { target: 'reviews', id: review.id }).subscribe();
+    ReportDialogComponent.open(this.dialog, { target: 'reviews', id: review.id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   polishDraft(): void {

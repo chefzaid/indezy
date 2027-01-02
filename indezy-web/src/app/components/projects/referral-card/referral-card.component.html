@@ -89,7 +89,7 @@
         <p class="note">{{ current.referral.note }}</p>
       }
       <div class="actions">
-        <button mat-button type="button" (click)="remove()" data-referral-remove>{{ 'common.delete' | translate }}</button>
+        <button mat-button type="button" (click)="remove()" [disabled]="removing" data-referral-remove>{{ 'common.delete' | translate }}</button>
         <button mat-stroked-button type="button" (click)="edit()" data-referral-edit><mat-icon>edit</mat-icon>{{ 'common.edit' | translate }}</button>
       </div>
     } @else {

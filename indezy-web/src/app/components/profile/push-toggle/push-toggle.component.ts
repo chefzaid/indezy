@@ -87,10 +87,25 @@ export class PushToggleComponent implements OnInit {
     });
   }
 
+  private devicesSub?: import('rxjs').Subscription;
+  private eventsSub?: import('rxjs').Subscription;
+
   private loadDevices(): void {
-    this.push.subscriptions?.().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.devicesSub?.unsubscribe();
+    this.devicesSub = this.push.subscriptions?.().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: devices => {
         this.devices = devices;
+        this.changes.markForCheck();
+      },
+      error: () => undefined
+    });
+  }
+
+  private reloadEvents(): void {
+    this.eventsSub?.unsubscribe();
+    this.eventsSub = this.push.events().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: events => {
+        this.events = events;
         this.changes.markForCheck();
       },
       error: () => undefined
@@ -162,8 +177,15 @@ export class PushToggleComponent implements OnInit {
         this.userMutated.emit();
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (err: { status?: number }) => {
         change.source.checked = !change.checked;
+        if (err?.status === 409) {
+          this.userManagement?.syncUserVersion(null);
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.userMutated.emit();
+          this.reloadEvents();
+          return;
+        }
         this.notifications.error('profile.push.error');
       }
     });

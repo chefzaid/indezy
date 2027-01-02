@@ -53,6 +53,7 @@ export interface ApiToken {
   expiresAt: string | null;
   /** Empty: the whole workspace. */
   scopes: ApiTokenScope[];
+  version?: number;
 }
 
 export interface CreatedApiToken {

@@ -64,7 +64,7 @@ export class LoginComponent implements OnInit {
       return;
     }
     this.resending = true;
-    this.authService.resendVerification(this.unverifiedEmail).subscribe({
+    this.authService.resendVerification(this.unverifiedEmail).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.resending = false;
         this.notificationService.success('auth.verification.resent');
@@ -119,7 +119,7 @@ export class LoginComponent implements OnInit {
     }
     if (this.heldThroughSso) {
       this.isLoading = true;
-      this.authService.restoreSso().subscribe({
+      this.authService.restoreSso().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => this.restored(),
         error: () => {
           this.isLoading = false;
@@ -153,7 +153,7 @@ export class LoginComponent implements OnInit {
         credentials.restore = true;
       }
 
-      this.authService.login(credentials).subscribe({
+      this.authService.login(credentials).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           if (restore) {
             this.restored();

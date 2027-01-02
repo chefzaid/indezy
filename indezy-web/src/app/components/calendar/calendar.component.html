@@ -11,10 +11,10 @@
       <button mat-menu-item type="button" (click)="exportIcs()" data-calendar-export-ics>
         <mat-icon>download</mat-icon>{{ 'calendar.downloadIcs' | translate }}
       </button>
-      <button mat-menu-item type="button" (click)="copyFeedUrl(false)" data-calendar-copy-feed>
+      <button mat-menu-item type="button" (click)="copyFeedUrl(false)" [disabled]="copyingFeed" data-calendar-copy-feed>
         <mat-icon>rss_feed</mat-icon>{{ 'calendar.copyFeed' | translate }}
       </button>
-      <button mat-menu-item type="button" (click)="copyFeedUrl(true)" data-calendar-renew-feed>
+      <button mat-menu-item type="button" (click)="copyFeedUrl(true)" [disabled]="copyingFeed" data-calendar-renew-feed>
         <mat-icon>refresh</mat-icon>{{ 'calendar.renewFeed' | translate }}
       </button>
     </mat-menu>

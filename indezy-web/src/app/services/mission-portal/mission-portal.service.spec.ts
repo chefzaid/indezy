@@ -85,12 +85,20 @@ describe('MissionPortalService', () => {
     rotateReq.flush({ link: sampleLink, token: 'tok-456' });
     expect(rotated?.token).toBe('tok-456');
 
+    service.rotate(7, 11, 2).subscribe();
+    const rotateVer = http.expectOne(req => req.url === `${api}/projects/7/portal-links/11/rotate` && req.params.get('version') === '2');
+    rotateVer.flush({ link: sampleLink, token: 'tok-789' });
+
     let revoked = false;
     service.revoke(7, 11).subscribe(() => (revoked = true));
     const revokeReq = http.expectOne(`${api}/projects/7/portal-links/11`);
     expect(revokeReq.request.method).toBe('DELETE');
     revokeReq.flush(null);
     expect(revoked).toBeTrue();
+
+    service.revoke(7, 11, 3).subscribe();
+    const revokeVer = http.expectOne(req => req.url === `${api}/projects/7/portal-links/11` && req.params.get('version') === '3');
+    revokeVer.flush(null);
   });
 
   it('opens public portal, downloads PDFs/compliance docs, and decides on CRAs with/without comment', () => {

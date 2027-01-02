@@ -7,10 +7,11 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { PublicSavedSearchEmails } from '../../models/offer.models';
+import { NetworkService } from '../../services/network/network.service';
 import { OfferService } from '../../services/offer/offer.service';
 import { UserManagementService } from '../../services/user-management/user-management.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
@@ -42,8 +43,10 @@ export class EmailsUnsubscribeComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly offers = inject(OfferService);
   private readonly userManagement = inject(UserManagementService, { optional: true });
+  private readonly network = inject(NetworkService, { optional: true });
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   kind: UnsubscribeKind = 'saved-search';
   view?: PublicSavedSearchEmails;
@@ -83,17 +86,18 @@ export class EmailsUnsubscribeComponent implements OnInit {
   }
 
   load(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadFailed = false;
     this.invalidLink = false;
     if (this.kind === 'saved-search') {
-      this.offers.publicSearchEmails(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      this.loadSub = this.offers.publicSearchEmails(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: view => this.show(view),
         error: (error: HttpErrorResponse) => this.handleLoadError(error)
       });
       return;
     }
-    this.http.get<SimpleUnsubscribeStatus>(`${this.publicBase()}/status`, this.tokenOptions(true))
+    this.loadSub = this.http.get<SimpleUnsubscribeStatus>(`${this.publicBase()}/status`, this.tokenOptions(true))
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: status => {
           this.subscribed = status.subscribed;
@@ -117,6 +121,9 @@ export class EmailsUnsubscribeComponent implements OnInit {
       next: result => {
         this.sending = false;
         this.userManagement?.syncUserVersion(null);
+        if (this.kind === 'network-notifications') {
+          this.network?.syncMemberVersion?.(null);
+        }
         if (this.kind === 'saved-search') {
           this.show(result as PublicSavedSearchEmails);
         } else {
@@ -146,6 +153,7 @@ export class EmailsUnsubscribeComponent implements OnInit {
       next: result => {
         this.sending = false;
         this.userManagement?.syncUserVersion(null);
+        this.network?.syncMemberVersion?.(null);
         this.allStopped = true;
         this.subscribed = false;
         if (this.kind === 'saved-search') {

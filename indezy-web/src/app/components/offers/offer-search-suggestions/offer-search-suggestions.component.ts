@@ -55,14 +55,18 @@ export class OfferSearchSuggestionsComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
+  private loadSub?: import('rxjs').Subscription;
+  readonly busyItems = new Set<ShownSuggestion>();
+
   ngOnInit(): void {
     this.load();
   }
 
   load(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.failed = false;
-    this.offerService.searchSuggestions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub = this.offerService.searchSuggestions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ suggestions, missing }) => {
         this.shown = suggestions.map(suggestion => this.toShown(suggestion));
         this.missing = missing;
@@ -88,31 +92,48 @@ export class OfferSearchSuggestionsComponent implements OnInit {
   }
 
   save(item: ShownSuggestion): void {
+    if (this.busyItems.has(item)) {
+      return;
+    }
     const data: SaveSearchDialogData = { name: item.name };
     this.dialog.open<SaveSearchDialogComponent, SaveSearchDialogData, string>(SaveSearchDialogComponent, { data, width: '440px', maxWidth: '95vw' })
       .afterClosed()
       .pipe(
         filter((name): name is string => !!name),
-        switchMap(name => this.offerService.saveSearch(name, item.query)),
+        switchMap(name => {
+          this.busyItems.add(item);
+          this.changes.markForCheck();
+          return this.offerService.saveSearch(name, item.query);
+        }),
         takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: saved => {
+          this.busyItems.delete(item);
           this.shown = this.shown.filter(shown => shown !== item);
           this.saved.emit(saved);
           this.notifications.success('offers.savedSearches.saved', 4000, { name: saved.name });
           this.changes.markForCheck();
         },
-        error: (error: HttpErrorResponse) =>
-          this.notifications.error(error.status === 409 ? 'offers.savedSearches.errors.conflict' : 'offers.savedSearches.errors.save')
+        error: (error: HttpErrorResponse) => {
+          this.busyItems.delete(item);
+          this.notifications.error(error.status === 409 ? 'offers.savedSearches.errors.conflict' : 'offers.savedSearches.errors.save');
+          this.changes.markForCheck();
+        }
       });
   }
 
   /** Not suggested again: gone at once, back if the server refuses. */
   dismiss(item: ShownSuggestion): void {
+    if (this.busyItems.has(item)) {
+      return;
+    }
+    this.busyItems.add(item);
     const index = this.shown.indexOf(item);
     this.shown = this.shown.filter(shown => shown !== item);
     this.offerService.dismissSuggestion(item.suggestion.filters).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.busyItems.delete(item),
       error: () => {
+        this.busyItems.delete(item);
         this.shown = [...this.shown.slice(0, index), item, ...this.shown.slice(index)];
         this.notifications.error('offers.suggestions.errors.dismiss');
         this.changes.markForCheck();

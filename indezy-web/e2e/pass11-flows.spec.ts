@@ -481,6 +481,7 @@ test.describe('Pass 11 extended end-to-end flows', () => {
 
     await page.locator('[data-community-tab-banned]').click();
     await page.locator('[data-community-unban="claire_d"]').click();
+    await page.locator('mat-dialog-container button[mat-flat-button]').click();
     await expect.poll(() => unbannedHandle).toBe('claire_d');
 
     await page.locator('[data-community-manage]').click();

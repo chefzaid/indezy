@@ -8,12 +8,14 @@ import { Subject, of, throwError } from 'rxjs';
 import { MemberCard, NetworkMembership } from '../../../../models';
 import { NetworkService } from '../../../../services/network/network.service';
 import { NotificationService } from '../../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog.service';
 import { ProfileFollowRequestsComponent } from './profile-follow-requests.component';
 import en from '../../../../../assets/i18n/en.json';
 
 describe('ProfileFollowRequestsComponent', () => {
   let network: jasmine.SpyObj<NetworkService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
   const card = (handle: string, firstName: string): MemberCard => ({ handle, firstName, lastName: 'Martin', avatar: null, headline: null,
     stack: [], city: null, remote: false, availability: null, availabilityDate: null, languages: [], verified: false });
   const membership: NetworkMembership = { joined: true, handle: 'camille', availability: { mode: 'AUTO', date: null }, card: null,
@@ -25,10 +27,13 @@ describe('ProfileFollowRequestsComponent', () => {
       'setContactSuggestions']);
     network.followRequests.and.returnValue(requests);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [ProfileFollowRequestsComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
-        { provide: NetworkService, useValue: network }, { provide: NotificationService, useValue: notifications }]
+        { provide: NetworkService, useValue: network }, { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm }]
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);

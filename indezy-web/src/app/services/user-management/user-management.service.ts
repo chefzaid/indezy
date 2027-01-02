@@ -1,7 +1,8 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { Observable, tap } from 'rxjs';
+import { NetworkService } from '../network/network.service';
 import { SharedReads } from '../shared-reads/shared-reads.service';
 import { environment } from '../../../environments/environment';
 import {
@@ -33,6 +34,7 @@ export type DossierFormat = 'PDF' | 'DOCX';
 })
 export class UserManagementService {
   private readonly API_URL = `${environment.apiUrl}/users`;
+  private readonly network = inject(NetworkService, { optional: true });
   /** Latest known optimistic-lock version of the backing User row, shared across profile tabs, preferences, notifications, public profile & dashboard. */
   private latestUserVersion?: number;
   /** Set when a non-version-returning endpoint mutates User so callers do not fall back to a known-stale local version. */
@@ -158,7 +160,10 @@ export class UserManagementService {
 
   unsubscribeAllEmails(): Observable<UserNotificationSettings> {
     return this.http.post<UserNotificationSettings>(`${this.API_URL}/notifications/unsubscribe-all`, null)
-      .pipe(tap(saved => this.syncUserVersion(saved?.version)));
+      .pipe(tap(saved => {
+        this.syncUserVersion(saved?.version);
+        this.network?.syncMemberVersion?.(null);
+      }));
   }
 
   // Security Management
