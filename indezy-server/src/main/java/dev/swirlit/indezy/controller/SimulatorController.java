@@ -32,6 +32,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/simulators")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Simulators", description = "French freelance financial, status comparator, optimization lab, ARE/ARCE, Holding/SCI and multi-year trajectory simulators")
 public class SimulatorController {
 
@@ -126,7 +127,7 @@ public class SimulatorController {
 
     @Operation(summary = "Official French tax and social parameters for a calendar year")
     @GetMapping("/parameters/{year}")
-    public TaxYearRules parameters(@PathVariable int year) {
+    public TaxYearRules parameters(@PathVariable @jakarta.validation.constraints.Min(2020) @jakarta.validation.constraints.Max(2100) int year) {
         return TaxParametersRegistry.of(year);
     }
 

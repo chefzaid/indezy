@@ -49,6 +49,11 @@ public class DocumentLetterheadService {
 
     /** Checks and scans the letterhead outside any transaction, then keeps it. */
     public BillingIdentityDto upload(Long freelanceId, String originalName, byte[] bytes) {
+        return upload(freelanceId, originalName, bytes, null);
+    }
+
+    /** Checks and scans the letterhead outside any transaction, enforcing an optional workspace optimistic-lock version. */
+    public BillingIdentityDto upload(Long freelanceId, String originalName, byte[] bytes, Long version) {
         if (bytes.length == 0 || bytes.length > DocumentLetterhead.MAX_BYTES) {
             throw new IllegalArgumentException("A letterhead holds 5 MB at most");
         }
@@ -61,6 +66,7 @@ public class DocumentLetterheadService {
             originalName.replace('\\', '/').substring(originalName.replace('\\', '/').lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}\"]", "");
         return transactions.write(() -> {
             Freelance freelance = freelance(freelanceId);
+            OptimisticLocks.check(Freelance.class, freelanceId, version, freelance.getVersion());
             Long oldId = freelance.getBilling() == null ? null : freelance.getBilling().getLetterheadId();
             boolean deleteOld = oldId != null && isUnreferenced(oldId);
             long replacedBytes = deleteOld ? letterheads.findById(oldId)
@@ -90,7 +96,14 @@ public class DocumentLetterheadService {
     /** Stops drawing the letterhead under the documents to come; those issued with it keep it, and unreferenced blobs are reclaimed. */
     @Transactional
     public BillingIdentityDto remove(Long freelanceId) {
+        return remove(freelanceId, null);
+    }
+
+    /** Stops drawing the letterhead under the documents to come, enforcing an optional workspace optimistic-lock version. */
+    @Transactional
+    public BillingIdentityDto remove(Long freelanceId, Long version) {
         Freelance freelance = freelance(freelanceId);
+        OptimisticLocks.check(Freelance.class, freelanceId, version, freelance.getVersion());
         if (freelance.getBilling() != null) {
             Long oldId = freelance.getBilling().getLetterheadId();
             freelance.getBilling().setLetterheadId(null);

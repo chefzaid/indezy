@@ -205,7 +205,12 @@ public class CvRewriteAiService {
     public record Approved(
         @jakarta.validation.constraints.Size(max = 300) String headline,
         @jakarta.validation.constraints.Size(max = 2000) String summary,
-        @jakarta.validation.constraints.Size(max = 100) List<@jakarta.validation.Valid PositionText> positions) {
+        @jakarta.validation.constraints.Size(max = 100) List<@jakarta.validation.Valid PositionText> positions,
+        Long version) {
+
+        public Approved(String headline, String summary, List<PositionText> positions) {
+            this(headline, summary, positions, null);
+        }
 
         public Approved {
             positions = positions == null ? List.of() : List.copyOf(positions);
@@ -415,6 +420,7 @@ public class CvRewriteAiService {
     @Transactional
     public void approve(Long userId, Long freelanceId, Approved approved) {
         User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        dev.swirlit.indezy.service.OptimisticLocks.check(User.class, userId, approved.version(), user.getVersion());
         String headline = cleanCut(approved.headline(), HEADLINE_MAX);
         String summary = cleanCut(approved.summary(), DossierAiService.SUMMARY_MAX);
         if (headline != null) {
@@ -422,6 +428,9 @@ public class CvRewriteAiService {
         }
         if (summary != null) {
             user.setBio(summary);
+        }
+        if (headline != null || summary != null) {
+            users.saveAndFlush(user);
         }
         Map<Long, CareerDtos.Experience> byId = new LinkedHashMap<>();
         career.experiences(freelanceId).forEach(experience -> byId.put(experience.id(), experience));
@@ -432,7 +441,7 @@ public class CvRewriteAiService {
                 continue;
             }
             career.updateExperience(freelanceId, experience.id(), new CareerDtos.ExperienceDetails(experience.employer(), experience.title(),
-                experience.startsOn(), experience.endsOn(), description, experience.stack(), experience.shownPublicly()));
+                experience.startsOn(), experience.endsOn(), description, experience.stack(), experience.shownPublicly(), experience.version()));
         }
     }
 

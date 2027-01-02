@@ -32,7 +32,7 @@ public interface NetworkCommunityMemberRepository extends JpaRepository<NetworkC
         "group by m.communityId")
     List<Object[]> sizes();
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkCommunityMember m where m.communityId = :communityId")
     void deleteByCommunityId(@Param("communityId") Long communityId);
 }

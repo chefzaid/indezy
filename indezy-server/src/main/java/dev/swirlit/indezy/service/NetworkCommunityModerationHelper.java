@@ -125,19 +125,22 @@ final class NetworkCommunityModerationHelper {
         return waiting.stream().map(request -> cards.get(request.getUserId())).filter(Objects::nonNull).toList();
     }
 
-    static List<NetworkDtos.MemberCard> answer(NetworkCommunityService service, Long userId, String slug, String handle, boolean accepted) {
+    static List<NetworkDtos.MemberCard> answer(NetworkCommunityService service, Long userId, String slug, String handle,
+                                               boolean accepted, Long version) {
         NetworkCommunity community = service.moderated(userId, slug);
         service.requireNotSuspended(userId);
         NetworkMember member = service.members.findByHandle(Optional.ofNullable(handle).orElse(""))
             .orElseThrow(() -> new ResourceNotFoundException(NetworkService.NOT_FOUND));
         NetworkCommunityMember waiting = service.memberships.findByCommunityIdAndUserId(community.getId(), member.getUserId())
             .filter(NetworkCommunityMember::isPending).orElseThrow(() -> new ResourceNotFoundException(NetworkService.NOT_FOUND));
+        OptimisticLocks.check(NetworkCommunityMember.class, waiting.getId(), version, waiting.getVersion());
         if (accepted) {
             waiting.setPending(false);
             service.memberships.saveAndFlush(waiting);
             service.notices.notify(waiting.getUserId(), userId, NetworkNotificationType.COMMUNITY_ACCEPTED, null, community.getId());
         } else {
             service.memberships.delete(waiting);
+            service.memberships.flush();
         }
         return requests(service, userId, slug);
     }

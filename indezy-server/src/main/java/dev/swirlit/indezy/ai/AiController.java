@@ -110,8 +110,8 @@ public class AiController {
 
     @Operation(summary = "Go back to Indezy's key")
     @DeleteMapping("/key")
-    public AiDtos.Status removeKey() {
-        return ai.removeOwnKey(SecurityUtils.getCurrentUserId());
+    public AiDtos.Status removeKey(@RequestParam(required = false) Long version) {
+        return ai.removeOwnKey(SecurityUtils.getCurrentUserId(), version);
     }
 
     /** What the freelancer looks for, in their words. */

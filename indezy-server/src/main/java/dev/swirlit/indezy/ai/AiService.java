@@ -76,16 +76,18 @@ public class AiService {
             models.put(feature, model(user, feature));
         }
         return new AiDtos.Status(reason == null, reason, own, own ? user.getAiModel() : null, models, spent, properties.accountMonthlyCapUsd(),
-            own ? taskModels(user.getAiTaskModels()) : Map.of());
+            own ? taskModels(user.getAiTaskModels()) : Map.of(), user.getVersion());
     }
 
     /** Sets the member's own key and model; their requests then go through it, without Indezy's limits. */
     @Transactional
     public AiDtos.Status setOwnKey(Long userId, AiDtos.OwnKey request) {
         User user = user(userId);
+        dev.swirlit.indezy.service.OptimisticLocks.check(User.class, userId, request.version(), user.getVersion());
         forgetEncryptedKey(user.getAiApiKey());
         user.setAiApiKey(cipher.encrypt(request.apiKey().strip()));
         user.setAiModel(request.model());
+        users.saveAndFlush(user);
         return status(userId);
     }
 
@@ -93,22 +95,31 @@ public class AiService {
     @Transactional
     public AiDtos.Status setTaskModels(Long userId, AiDtos.TaskModels request) {
         User user = user(userId);
+        dev.swirlit.indezy.service.OptimisticLocks.check(User.class, userId, request.version(), user.getVersion());
         if (user.getAiApiKey() == null) {
             throw new InvalidStateException("Choosing a model per task needs your own Anthropic key");
         }
         user.setAiTaskModels(request.models().isEmpty() ? null : request.models().entrySet().stream()
             .sorted(Map.Entry.comparingByKey()).map(entry -> entry.getKey().name() + "=" + entry.getValue())
             .collect(Collectors.joining(",")));
+        users.saveAndFlush(user);
         return status(userId);
     }
 
     @Transactional
     public AiDtos.Status removeOwnKey(Long userId) {
+        return removeOwnKey(userId, null);
+    }
+
+    @Transactional
+    public AiDtos.Status removeOwnKey(Long userId, Long version) {
         User user = user(userId);
+        dev.swirlit.indezy.service.OptimisticLocks.check(User.class, userId, version, user.getVersion());
         forgetEncryptedKey(user.getAiApiKey());
         user.setAiApiKey(null);
         user.setAiModel(null);
         user.setAiTaskModels(null);
+        users.saveAndFlush(user);
         return status(userId);
     }
 

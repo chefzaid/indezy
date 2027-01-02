@@ -72,14 +72,14 @@ class BillingControllerTest {
         // Font upload: regular too large, bold too large, bold null, bold empty, bold non-empty
         MultipartFile bigFont = mock(MultipartFile.class);
         when(bigFont.getSize()).thenReturn((long) DocumentFontFile.MAX_BYTES + 1);
-        assertThatThrownBy(() -> controller.uploadFont(bigFont, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> controller.uploadFont(bigFont, null, null)).isInstanceOf(IllegalArgumentException.class);
         MockMultipartFile smallFont = new MockMultipartFile("file", "reg.ttf", "font/ttf", new byte[] {1, 2});
-        assertThatThrownBy(() -> controller.uploadFont(smallFont, bigFont)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> controller.uploadFont(smallFont, bigFont, null)).isInstanceOf(IllegalArgumentException.class);
 
-        when(fonts.upload(eq(7L), any(), any())).thenReturn(dto);
-        assertThat(controller.uploadFont(smallFont, null)).isSameAs(dto);
-        assertThat(controller.uploadFont(smallFont, new MockMultipartFile("bold", new byte[0]))).isSameAs(dto);
-        assertThat(controller.uploadFont(smallFont, new MockMultipartFile("bold", new byte[] {3, 4}))).isSameAs(dto);
+        when(fonts.upload(eq(7L), any(), any(), eq(null))).thenReturn(dto);
+        assertThat(controller.uploadFont(smallFont, null, null)).isSameAs(dto);
+        assertThat(controller.uploadFont(smallFont, new MockMultipartFile("bold", new byte[0]), null)).isSameAs(dto);
+        assertThat(controller.uploadFont(smallFont, new MockMultipartFile("bold", new byte[] {3, 4}), null)).isSameAs(dto);
 
         // Starter template & starter example in all 4 (kind x language) combinations
         when(billing.starterTemplate(eq(7L), any(), any(), any())).thenReturn(new byte[] {1});
@@ -120,39 +120,39 @@ class BillingControllerTest {
         // Remaining upload size guards & delegations
         MultipartFile huge = mock(MultipartFile.class);
         when(huge.getSize()).thenReturn(10L * 1024 * 1024);
-        assertThatThrownBy(() -> controller.uploadLogo(huge)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> controller.uploadLogo(huge, null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> controller.uploadTemplate(DocumentTemplateKind.INVOICE, huge)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> controller.uploadLetterhead(huge)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> controller.uploadTermsFile(huge)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> controller.uploadLetterhead(huge, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> controller.uploadTermsFile(huge, null)).isInstanceOf(IllegalArgumentException.class);
 
         MockMultipartFile ok = new MockMultipartFile("file", "doc.pdf", "application/pdf", new byte[] {9});
-        when(logos.upload(eq(7L), any())).thenReturn(dto);
-        assertThat(controller.uploadLogo(ok)).isSameAs(dto);
+        when(logos.upload(eq(7L), any(), eq(null))).thenReturn(dto);
+        assertThat(controller.uploadLogo(ok, null)).isSameAs(dto);
         DocumentTemplateDto tplDto = mock(DocumentTemplateDto.class);
         when(templates.upload(eq(7L), eq(DocumentTemplateKind.INVOICE), eq("doc.pdf"), any())).thenReturn(tplDto);
         assertThat(controller.uploadTemplate(DocumentTemplateKind.INVOICE, ok)).isSameAs(tplDto);
         controller.removeTemplate(DocumentTemplateKind.INVOICE);
         verify(templates).remove(7L, DocumentTemplateKind.INVOICE);
 
-        when(letterheads.upload(eq(7L), eq("doc.pdf"), any())).thenReturn(dto);
-        assertThat(controller.uploadLetterhead(ok)).isSameAs(dto);
-        when(letterheads.remove(7L)).thenReturn(dto);
-        assertThat(controller.removeLetterhead()).isSameAs(dto);
+        when(letterheads.upload(eq(7L), eq("doc.pdf"), any(), eq(null))).thenReturn(dto);
+        assertThat(controller.uploadLetterhead(ok, null)).isSameAs(dto);
+        when(letterheads.remove(7L, null)).thenReturn(dto);
+        assertThat(controller.removeLetterhead(null)).isSameAs(dto);
         DocumentLetterhead lh = new DocumentLetterhead();
         lh.setFileName("lh.pdf");
         lh.setContent(new byte[] {5});
         when(letterheads.get(7L, 3L)).thenReturn(lh);
         assertThat(controller.letterhead(3L).getBody()).containsExactly(5);
 
-        when(fonts.remove(7L)).thenReturn(dto);
-        assertThat(controller.removeFont()).isSameAs(dto);
-        when(logos.remove(7L)).thenReturn(dto);
-        assertThat(controller.removeLogo()).isSameAs(dto);
+        when(fonts.remove(7L, null)).thenReturn(dto);
+        assertThat(controller.removeFont(null)).isSameAs(dto);
+        when(logos.remove(7L, null)).thenReturn(dto);
+        assertThat(controller.removeLogo(null)).isSameAs(dto);
 
-        when(termsFiles.upload(eq(7L), eq("doc.pdf"), any())).thenReturn(dto);
-        assertThat(controller.uploadTermsFile(ok)).isSameAs(dto);
-        when(termsFiles.remove(7L)).thenReturn(dto);
-        assertThat(controller.removeTermsFile()).isSameAs(dto);
+        when(termsFiles.upload(eq(7L), eq("doc.pdf"), any(), eq(null))).thenReturn(dto);
+        assertThat(controller.uploadTermsFile(ok, null)).isSameAs(dto);
+        when(termsFiles.remove(7L, null)).thenReturn(dto);
+        assertThat(controller.removeTermsFile(null)).isSameAs(dto);
         DocumentTermsFile tf = new DocumentTermsFile();
         tf.setFileName("cgv.pdf");
         tf.setContent(new byte[] {6});

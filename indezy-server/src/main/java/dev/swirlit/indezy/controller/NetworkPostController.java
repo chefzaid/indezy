@@ -156,8 +156,9 @@ public class NetworkPostController {
     @Operation(summary = "The members who reacted to a post, the latest first, with each member's reaction")
     @GetMapping("/posts/{id}/likes")
     public ResponseEntity<List<NetworkDtos.Liker>> likers(@PathVariable Long id,
-                                                          @RequestParam(required = false) Integer page,
-                                                          @RequestParam(required = false) Integer size) {
+                                                          @RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+                                                          @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
+                                                          @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         return OptionalPagination.slice(posts.likers(SecurityUtils.getCurrentUserId(), id), page, size);
     }
 
@@ -176,8 +177,9 @@ public class NetworkPostController {
     @Operation(summary = "The comments under a post, each with its replies, the pinned one first")
     @GetMapping("/posts/{id}/comments")
     public ResponseEntity<List<NetworkDtos.Comment>> comments(@PathVariable Long id,
-                                                              @RequestParam(required = false) Integer page,
-                                                              @RequestParam(required = false) Integer size) {
+                                                              @RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+                                                              @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
+                                                              @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         return OptionalPagination.slice(comments.list(SecurityUtils.getCurrentUserId(), id), page, size);
     }
 
@@ -238,7 +240,8 @@ public class NetworkPostController {
 
     @Operation(summary = "Vote in a poll, or change one's vote", description = "While it is open; the choice counts from 0")
     @PutMapping("/posts/{id}/vote")
-    public NetworkDtos.Post vote(@PathVariable Long id, @RequestParam int choice) {
+    public NetworkDtos.Post vote(@PathVariable Long id,
+                                 @RequestParam @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(10) int choice) {
         return pollVotes.vote(SecurityUtils.getCurrentUserId(), id, choice);
     }
 

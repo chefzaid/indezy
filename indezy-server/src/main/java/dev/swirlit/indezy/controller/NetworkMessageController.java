@@ -173,13 +173,14 @@ public class NetworkMessageController {
 
     @Operation(summary = "React to a message, one reaction each, the latest kept")
     @PutMapping("/messages/{id}/reaction")
-    public NetworkMessageDtos.Message react(@PathVariable Long id, @RequestParam(defaultValue = "LIKE") NetworkReaction reaction) {
-        return messages.react(SecurityUtils.getCurrentUserId(), id, reaction);
+    public NetworkMessageDtos.Message react(@PathVariable Long id, @RequestParam(defaultValue = "LIKE") NetworkReaction reaction,
+                                            @RequestParam(required = false) Long version) {
+        return messages.react(SecurityUtils.getCurrentUserId(), id, reaction, version);
     }
 
     @Operation(summary = "Take one's reaction to a message back")
     @DeleteMapping("/messages/{id}/reaction")
-    public NetworkMessageDtos.Message unreact(@PathVariable Long id) {
-        return messages.react(SecurityUtils.getCurrentUserId(), id, null);
+    public NetworkMessageDtos.Message unreact(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return messages.react(SecurityUtils.getCurrentUserId(), id, null, version);
     }
 }

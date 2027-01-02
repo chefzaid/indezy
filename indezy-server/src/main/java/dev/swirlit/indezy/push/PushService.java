@@ -96,7 +96,7 @@ public class PushService {
         subscription.setEndpoint(request.endpoint());
         subscription.setP256dh(request.keys().p256dh());
         subscription.setAuth(request.keys().auth());
-        subscriptions.save(subscription);
+        subscriptions.saveAndFlush(subscription);
     }
 
     @Transactional

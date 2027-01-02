@@ -94,7 +94,7 @@ class AiControllerTest {
         controller.status();
         controller.setKey(mock(AiDtos.OwnKey.class));
         controller.setTaskModels(mock(AiDtos.TaskModels.class));
-        controller.removeKey();
+        controller.removeKey(null);
 
         AiController.BriefRequest brief = new AiController.BriefRequest("Java Paris");
         assertThat(brief.toString()).doesNotContain("Java");

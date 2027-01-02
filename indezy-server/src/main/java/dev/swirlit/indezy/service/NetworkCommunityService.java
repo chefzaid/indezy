@@ -333,7 +333,13 @@ public class NetworkCommunityService {
     /** Lets a member into a private community, who is told, or declines (untold): its moderators. */
     @Transactional
     public List<NetworkDtos.MemberCard> answer(Long userId, String slug, String handle, boolean accepted) {
-        return NetworkCommunityModerationHelper.answer(this, userId, slug, handle, accepted);
+        return answer(userId, slug, handle, accepted, null);
+    }
+
+    /** Lets a member into a private community or declines, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public List<NetworkDtos.MemberCard> answer(Long userId, String slug, String handle, boolean accepted, Long version) {
+        return NetworkCommunityModerationHelper.answer(this, userId, slug, handle, accepted, version);
     }
 
     void requireNotSuspended(Long userId) {

@@ -159,7 +159,7 @@ class SimulatorScenarioServiceTest {
         assertThat(det.traps()).isNotEmpty();
 
         service.setAiService(aiService);
-        when(aiService.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(aiService.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         AiReviewResponse aiResp = new AiReviewResponse("AI summary", List.of("Trap"), List.of("Q1"), List.of("A1"));
         when(aiService.structured(eq(5L), eq(AiFeature.FISCAL_SIMULATION), any(), any(), eq(AiReviewResponse.class),
             anyLong(), any())).thenReturn(aiResp);
@@ -271,7 +271,7 @@ class SimulatorScenarioServiceTest {
 
         // AI review when aiService is configured but unavailable, and result already carries alerts
         service.setAiService(aiService);
-        when(aiService.status(5L)).thenReturn(new AiDtos.Status(false, "disabled", false, null, Map.of(), 0, 10, Map.of()));
+        when(aiService.status(5L)).thenReturn(new AiDtos.Status(false, "disabled", false, null, Map.of(), 0, 10, Map.of(), null));
         AiReviewResponse review = service.aiReview(5L, 1L, 22L);
         assertThat(review.traps()).containsExactly("Approaching VAT cap");
 

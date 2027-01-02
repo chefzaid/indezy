@@ -83,10 +83,10 @@ class UserControllerTest {
         assertThat(controller.updateUserProfile(user)).isSameAs(user);
 
         MultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[] {1});
-        when(userService.uploadAvatar(7L, file)).thenReturn("data:image/png;base64,AQ==");
-        assertThat(controller.uploadAvatar(file).getStatusCode()).isEqualTo(HttpStatus.OK);
-        when(userService.uploadAvatar(7L, file)).thenThrow(new IOException("disk"));
-        assertThat(controller.uploadAvatar(file).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        when(userService.uploadAvatar(7L, file, null)).thenReturn("data:image/png;base64,AQ==");
+        assertThat(controller.uploadAvatar(file, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        when(userService.uploadAvatar(7L, file, null)).thenThrow(new IOException("disk"));
+        assertThat(controller.uploadAvatar(file, null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 
         assertThat(controller.completeOnboarding().getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         verify(userService).completeOnboarding(7L);
@@ -146,7 +146,7 @@ class UserControllerTest {
         code.setCode("123456");
 
         // Before limiter & storage quota are wired: 2FA verify skips limiter and storage returns zero default
-        when(userService.verifyTwoFactor(7L, "123456")).thenReturn(false);
+        when(userService.verifyTwoFactor(7L, "123456", null)).thenReturn(false);
         assertThat(controller.verifyTwoFactor(code)).isFalse();
         when(accessGuard.currentFreelanceId()).thenReturn(Optional.of(10L));
         assertThat(controller.getStorageUsage().usedBytes()).isZero();
@@ -168,21 +168,21 @@ class UserControllerTest {
         verify(apiTokens).revokeAll(7L);
 
         when(userService.getSecuritySettings(7L)).thenReturn(new UserSecuritySettingsDto());
-        when(userService.enableTwoFactor(7L)).thenReturn(new TwoFactorSetupDto());
+        when(userService.enableTwoFactor(7L, null)).thenReturn(new TwoFactorSetupDto());
         assertThat(controller.getSecuritySettings()).isNotNull();
 
         when(limiter.allow("2fa:7")).thenReturn(false);
-        assertThatThrownBy(() -> controller.enableTwoFactor()).isInstanceOf(TooManyRequestsException.class);
+        assertThatThrownBy(() -> controller.enableTwoFactor(null)).isInstanceOf(TooManyRequestsException.class);
         assertThatThrownBy(() -> controller.verifyTwoFactor(code)).isInstanceOf(TooManyRequestsException.class);
 
         when(limiter.allow("2fa:7")).thenReturn(true);
-        assertThat(controller.enableTwoFactor()).isNotNull();
-        when(userService.verifyTwoFactor(7L, "123456")).thenReturn(false, true);
+        assertThat(controller.enableTwoFactor(null)).isNotNull();
+        when(userService.verifyTwoFactor(7L, "123456", null)).thenReturn(false, true);
         assertThat(controller.verifyTwoFactor(code)).isFalse();
         assertThat(controller.verifyTwoFactor(code)).isTrue();
         verify(accountEvents).record(7L, AccountEventType.TWO_FACTOR_ENABLED, null);
 
-        when(userService.disableTwoFactor(7L, "123456")).thenReturn(false, true);
+        when(userService.disableTwoFactor(7L, "123456", null)).thenReturn(false, true);
         assertThat(controller.disableTwoFactor(code)).isFalse();
         assertThat(controller.disableTwoFactor(code)).isTrue();
         verify(accountEvents).record(7L, AccountEventType.TWO_FACTOR_DISABLED, null);

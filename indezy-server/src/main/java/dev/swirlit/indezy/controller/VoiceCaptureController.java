@@ -34,7 +34,8 @@ public class VoiceCaptureController {
 
     @PostMapping("/crm/capture-commit")
     @Operation(summary = "Save user-approved CRM records from a voice capture in one atomic transaction")
-    public ResponseEntity<CommitResponse> commit(@Valid @RequestBody CommitRequest request) {
-        return ResponseEntity.ok(service.commit(accessGuard.requireWorkspace(null), request));
+    public ResponseEntity<CommitResponse> commit(@Valid @RequestBody CommitRequest request,
+                                                 @org.springframework.web.bind.annotation.RequestParam(required = false) Long projectVersion) {
+        return ResponseEntity.ok(service.commit(accessGuard.requireWorkspace(null), request, projectVersion));
     }
 }

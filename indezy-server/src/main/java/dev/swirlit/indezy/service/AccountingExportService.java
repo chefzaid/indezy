@@ -107,6 +107,11 @@ public class AccountingExportService {
     }
 
     private record ExportData(List<Invoice> issued, List<Expense> yearExpenses, boolean vatExempt, String siret) {
+
+        @Override
+        public String toString() {
+            return "ExportData[issued=" + (issued == null ? 0 : issued.size()) + "]";
+        }
     }
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)

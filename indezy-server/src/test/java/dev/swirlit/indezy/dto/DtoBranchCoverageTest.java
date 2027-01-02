@@ -205,7 +205,7 @@ class DtoBranchCoverageTest {
 
     @Test
     void coversBatch22aNullListAndStringCompactConstructors() {
-        var aiStatus = new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, java.util.Map.of(), 0.0, 1.0, null);
+        var aiStatus = new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, java.util.Map.of(), 0.0, 1.0, null, null);
         assertThat(aiStatus.chosen()).isEmpty();
         assertThat(new dev.swirlit.indezy.ai.AiDtos.TaskModels(null).models()).isEmpty();
 

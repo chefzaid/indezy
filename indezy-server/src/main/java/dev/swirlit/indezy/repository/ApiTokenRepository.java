@@ -21,7 +21,7 @@ public interface ApiTokenRepository extends JpaRepository<ApiToken, Long> {
     @Query("UPDATE ApiToken t SET t.lastUsedAt = :now WHERE t.id = :id")
     void touch(@Param("id") Long id, @Param("now") LocalDateTime now);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE ApiToken t SET t.revokedAt = :now WHERE t.userId = :userId AND t.revokedAt IS NULL")
     int revokeAll(@Param("userId") Long userId, @Param("now") LocalDateTime now);
 

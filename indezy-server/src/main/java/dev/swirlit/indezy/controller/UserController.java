@@ -87,9 +87,10 @@ public class UserController {
 
     @Operation(summary = "Upload an avatar", description = "Stored as a data URL (PNG, JPEG, WebP or GIF, 512 KB max)")
     @PostMapping("/avatar")
-    public ResponseEntity<String> uploadAvatar(@RequestParam("file") MultipartFile file) {
+    public ResponseEntity<String> uploadAvatar(@RequestParam("file") MultipartFile file,
+                                               @RequestParam(required = false) Long version) {
         try {
-            return ResponseEntity.ok(userService.uploadAvatar(SecurityUtils.getCurrentUserId(), file));
+            return ResponseEntity.ok(userService.uploadAvatar(SecurityUtils.getCurrentUserId(), file, version));
         } catch (IOException e) {
             log.error("Error uploading avatar", e);
             return ResponseEntity.badRequest().body("Error uploading file");
@@ -201,10 +202,10 @@ public class UserController {
 
     @Operation(summary = "Start two-factor setup", description = "Returns the TOTP secret and QR code URI")
     @PostMapping("/security/2fa/enable")
-    public TwoFactorSetupDto enableTwoFactor() {
+    public TwoFactorSetupDto enableTwoFactor(@RequestParam(required = false) Long version) {
         Long userId = SecurityUtils.getCurrentUserId();
         limitTwoFactorAttempts(userId);
-        return userService.enableTwoFactor(userId);
+        return userService.enableTwoFactor(userId, version);
     }
 
     @Operation(summary = "Verify a TOTP code and activate two-factor authentication",
@@ -213,7 +214,7 @@ public class UserController {
     public boolean verifyTwoFactor(@Valid @RequestBody TwoFactorCodeRequest request) {
         Long userId = SecurityUtils.getCurrentUserId();
         limitTwoFactorAttempts(userId);
-        boolean enabled = userService.verifyTwoFactor(userId, request.getCode());
+        boolean enabled = userService.verifyTwoFactor(userId, request.getCode(), request.getVersion());
         if (enabled) {
             accountEvents.record(userId, AccountEventType.TWO_FACTOR_ENABLED, null);
         }
@@ -225,7 +226,7 @@ public class UserController {
     public boolean disableTwoFactor(@Valid @RequestBody TwoFactorCodeRequest request) {
         Long userId = SecurityUtils.getCurrentUserId();
         limitTwoFactorAttempts(userId);
-        boolean disabled = userService.disableTwoFactor(userId, request.getCode());
+        boolean disabled = userService.disableTwoFactor(userId, request.getCode(), request.getVersion());
         if (disabled) {
             accountEvents.record(userId, AccountEventType.TWO_FACTOR_DISABLED, null);
         }

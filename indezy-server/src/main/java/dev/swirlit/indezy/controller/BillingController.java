@@ -68,22 +68,25 @@ public class BillingController {
 
     @Operation(summary = "Set the logo of the invoices and quotes to come", description = "A PNG or JPEG of 2 MB at most")
     @PostMapping(value = "/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public BillingIdentityDto uploadLogo(@RequestParam("file") MultipartFile file) throws IOException {
+    public BillingIdentityDto uploadLogo(@RequestParam("file") MultipartFile file,
+                                         @RequestParam(required = false) Long version) throws IOException {
         if (file.getSize() > DocumentLogo.UPLOAD_MAX_BYTES) {
             throw new IllegalArgumentException("A logo holds 2 MB at most");
         }
-        return logos.upload(workspace(), file.getBytes());
+        return logos.upload(workspace(), file.getBytes(), version);
     }
 
     @Operation(summary = "Print the invoices and quotes to come in an uploaded font",
         description = "A TrueType font of 5 MB at most whose licence allows embedding, and optionally its bold face")
     @PostMapping(value = "/font", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public BillingIdentityDto uploadFont(@RequestParam("file") MultipartFile file, @RequestParam(value = "bold", required = false) MultipartFile bold)
+    public BillingIdentityDto uploadFont(@RequestParam("file") MultipartFile file,
+                                         @RequestParam(value = "bold", required = false) MultipartFile bold,
+                                         @RequestParam(required = false) Long version)
         throws IOException {
         if (file.getSize() > DocumentFontFile.MAX_BYTES || bold != null && bold.getSize() > DocumentFontFile.MAX_BYTES) {
             throw new IllegalArgumentException("A font file holds 5 MB at most");
         }
-        return fonts.upload(workspace(), file.getBytes(), bold == null || bold.isEmpty() ? null : bold.getBytes());
+        return fonts.upload(workspace(), file.getBytes(), bold == null || bold.isEmpty() ? null : bold.getBytes(), version);
     }
 
     @Operation(summary = "The Word templates of the invoices and the quotes, with the placeholders each uses and the mentions it lacks")
@@ -141,17 +144,18 @@ public class BillingController {
     @Operation(summary = "Draw the invoices and quotes to come over a letterhead",
         description = "A PDF of 5 MB at most, one or two upright A4 pages, not encrypted, without scripts, its fonts embedded")
     @PostMapping(value = "/letterhead", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public BillingIdentityDto uploadLetterhead(@RequestParam("file") MultipartFile file) throws IOException {
+    public BillingIdentityDto uploadLetterhead(@RequestParam("file") MultipartFile file,
+                                               @RequestParam(required = false) Long version) throws IOException {
         if (file.getSize() > DocumentLetterhead.MAX_BYTES) {
             throw new IllegalArgumentException("A letterhead holds 5 MB at most");
         }
-        return letterheads.upload(workspace(), file.getOriginalFilename(), file.getBytes());
+        return letterheads.upload(workspace(), file.getOriginalFilename(), file.getBytes(), version);
     }
 
     @Operation(summary = "Stop drawing the documents to come over a letterhead")
     @DeleteMapping("/letterhead")
-    public BillingIdentityDto removeLetterhead() {
-        return letterheads.remove(workspace());
+    public BillingIdentityDto removeLetterhead(@RequestParam(required = false) Long version) {
+        return letterheads.remove(workspace(), version);
     }
 
     @Operation(summary = "One of the workspace's letterheads, as a PDF")
@@ -163,14 +167,14 @@ public class BillingController {
 
     @Operation(summary = "Go back to a bundled font for the documents to come")
     @DeleteMapping("/font")
-    public BillingIdentityDto removeFont() {
-        return fonts.remove(workspace());
+    public BillingIdentityDto removeFont(@RequestParam(required = false) Long version) {
+        return fonts.remove(workspace(), version);
     }
 
     @Operation(summary = "Take the logo off the invoices and quotes to come")
     @DeleteMapping("/logo")
-    public BillingIdentityDto removeLogo() {
-        return logos.remove(workspace());
+    public BillingIdentityDto removeLogo(@RequestParam(required = false) Long version) {
+        return logos.remove(workspace(), version);
     }
 
     @Operation(summary = "One of the workspace's logos, as an image")
@@ -183,17 +187,18 @@ public class BillingController {
 
     @Operation(summary = "Set the terms and conditions PDF appended to the quotes to come", description = "5 MB and 20 pages at most")
     @PostMapping(value = "/quote-terms-file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public BillingIdentityDto uploadTermsFile(@RequestParam("file") MultipartFile file) throws IOException {
+    public BillingIdentityDto uploadTermsFile(@RequestParam("file") MultipartFile file,
+                                              @RequestParam(required = false) Long version) throws IOException {
         if (file.getSize() > DocumentTermsFile.MAX_BYTES) {
             throw new IllegalArgumentException("Terms and conditions hold 5 MB at most");
         }
-        return termsFiles.upload(workspace(), file.getOriginalFilename(), file.getBytes());
+        return termsFiles.upload(workspace(), file.getOriginalFilename(), file.getBytes(), version);
     }
 
     @Operation(summary = "Stop appending the terms and conditions PDF to the quotes to come")
     @DeleteMapping("/quote-terms-file")
-    public BillingIdentityDto removeTermsFile() {
-        return termsFiles.remove(workspace());
+    public BillingIdentityDto removeTermsFile(@RequestParam(required = false) Long version) {
+        return termsFiles.remove(workspace(), version);
     }
 
     @Operation(summary = "One of the workspace's terms and conditions PDFs")

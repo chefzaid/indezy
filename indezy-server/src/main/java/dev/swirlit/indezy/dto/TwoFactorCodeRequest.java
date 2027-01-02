@@ -16,4 +16,6 @@ public class TwoFactorCodeRequest {
     @NotBlank(message = "Verification code is required")
     @Size(max = 64)
     private String code;
+
+    private Long version;
 }

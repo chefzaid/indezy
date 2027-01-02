@@ -34,7 +34,7 @@ public interface CvShareRepository extends JpaRepository<CvShare, Long> {
     void deleteByVersionId(Long versionId);
 
     /** The links of an opportunity's CV versions, when it is deleted with them. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM CvShare s WHERE s.versionId IN (SELECT v.id FROM CvVersion v WHERE v.projectId = :projectId)")
     int deleteByVersionsOfProject(@Param("projectId") Long projectId);
 

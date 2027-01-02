@@ -2,6 +2,7 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.BillingIdentityDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.media.MalwareScanner;
 import dev.swirlit.indezy.media.NetworkImages;
 import dev.swirlit.indezy.model.BillingIdentity;
 import dev.swirlit.indezy.model.DocumentLogo;
@@ -38,8 +39,14 @@ public class DocumentLogoService {
     private final DocumentLogoRepository logos;
     private Transactions transactions;
     private UserStorageQuotaService storageQuota;
+    private MalwareScanner malwareScanner;
     private InvoiceRepository invoices;
     private QuoteRepository quotes;
+
+    @Autowired(required = false)
+    void setMalwareScanner(MalwareScanner scanner) {
+        this.malwareScanner = scanner;
+    }
 
     @Autowired(required = false)
     void setTransactions(Transactions transactions) {
@@ -60,8 +67,18 @@ public class DocumentLogoService {
     /** Decodes and resizes the logo outside any DB transaction, then persists in a short write transaction. */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public BillingIdentityDto upload(Long freelanceId, byte[] bytes) {
+        return upload(freelanceId, bytes, null);
+    }
+
+    /** Decodes, scans, and resizes the logo outside any DB transaction, then persists with optional optimistic-lock check. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public BillingIdentityDto upload(Long freelanceId, byte[] bytes, Long version) {
         if (bytes.length == 0 || bytes.length > DocumentLogo.UPLOAD_MAX_BYTES) {
             throw new IllegalArgumentException("A logo holds 2 MB at most");
+        }
+        MalwareScanner scanner = this.malwareScanner;
+        if (scanner != null) {
+            scanner.scan(bytes);
         }
         NetworkImages.Image made;
         try {
@@ -74,11 +91,12 @@ public class DocumentLogoService {
             throw new IllegalArgumentException("This image cannot be read: send a PNG or a JPEG", e);
         }
         Transactions tx = this.transactions;
-        return tx != null ? tx.write(() -> persistLogo(freelanceId, made)) : persistLogo(freelanceId, made);
+        return tx != null ? tx.write(() -> persistLogo(freelanceId, made, version)) : persistLogo(freelanceId, made, version);
     }
 
-    private BillingIdentityDto persistLogo(Long freelanceId, NetworkImages.Image made) {
+    private BillingIdentityDto persistLogo(Long freelanceId, NetworkImages.Image made, Long version) {
         Freelance freelance = freelance(freelanceId);
+        OptimisticLocks.check(freelance, version);
         Long oldId = freelance.getBilling() == null ? null : freelance.getBilling().getLogoId();
         boolean deleteOld = oldId != null && isUnreferenced(oldId);
         long replacedBytes = deleteOld ? logos.findById(oldId)
@@ -108,7 +126,14 @@ public class DocumentLogoService {
     /** Takes the logo off the documents to come; those issued with it keep it, and unreferenced logos are reclaimed. */
     @Transactional
     public BillingIdentityDto remove(Long freelanceId) {
+        return remove(freelanceId, null);
+    }
+
+    /** Takes the logo off the documents to come, enforcing an optional optimistic-lock version on the workspace. */
+    @Transactional
+    public BillingIdentityDto remove(Long freelanceId, Long version) {
         Freelance freelance = freelance(freelanceId);
+        OptimisticLocks.check(freelance, version);
         if (freelance.getBilling() != null) {
             Long oldId = freelance.getBilling().getLogoId();
             freelance.getBilling().setLogoId(null);

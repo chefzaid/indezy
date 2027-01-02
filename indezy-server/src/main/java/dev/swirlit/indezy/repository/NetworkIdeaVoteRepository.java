@@ -25,7 +25,7 @@ public interface NetworkIdeaVoteRepository extends JpaRepository<NetworkIdeaVote
     @Query("select v.ideaId, count(v) from NetworkIdeaVote v group by v.ideaId")
     List<Object[]> counts();
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkIdeaVote v where v.ideaId = :ideaId")
     void deleteByIdeaId(@Param("ideaId") Long ideaId);
 

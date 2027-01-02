@@ -328,13 +328,15 @@ public class NetworkController {
 
     @Operation(summary = "Approve a member's request to follow", description = "They follow, and are told")
     @PutMapping("/follow-requests/{handle}")
-    public List<NetworkDtos.MemberCard> approveFollowRequest(@PathVariable @Size(max = 60) String handle) {
-        return followRequests.answer(SecurityUtils.getCurrentUserId(), handle, true);
+    public List<NetworkDtos.MemberCard> approveFollowRequest(@PathVariable @Size(max = 60) String handle,
+                                                             @RequestParam(required = false) Long version) {
+        return followRequests.answer(SecurityUtils.getCurrentUserId(), handle, true, version);
     }
 
     @Operation(summary = "Decline a member's request to follow", description = "They are not told")
     @DeleteMapping("/follow-requests/{handle}")
-    public List<NetworkDtos.MemberCard> declineFollowRequest(@PathVariable @Size(max = 60) String handle) {
-        return followRequests.answer(SecurityUtils.getCurrentUserId(), handle, false);
+    public List<NetworkDtos.MemberCard> declineFollowRequest(@PathVariable @Size(max = 60) String handle,
+                                                             @RequestParam(required = false) Long version) {
+        return followRequests.answer(SecurityUtils.getCurrentUserId(), handle, false, version);
     }
 }

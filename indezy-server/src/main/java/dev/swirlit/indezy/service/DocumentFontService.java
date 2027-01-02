@@ -51,6 +51,11 @@ public class DocumentFontService {
 
     /** Checks and scans the faces outside any transaction (a scan can take a while), then keeps them. */
     public BillingIdentityDto upload(Long freelanceId, byte[] regular, byte[] bold) {
+        return upload(freelanceId, regular, bold, null);
+    }
+
+    /** Checks and scans the faces outside any transaction, enforcing an optional workspace optimistic-lock version. */
+    public BillingIdentityDto upload(Long freelanceId, byte[] regular, byte[] bold, Long version) {
         byte[][] faces = bold == null ? new byte[][] {regular} : new byte[][] {regular, bold};
         for (byte[] face : faces) {
             if (face.length == 0 || face.length > DocumentFontFile.MAX_BYTES) {
@@ -67,11 +72,12 @@ public class DocumentFontService {
                 throw new IllegalArgumentException(MalwareScanner.refusal(signature));
             });
         }
-        return transactions.write(() -> keep(freelanceId, family, regular, bold));
+        return transactions.write(() -> keep(freelanceId, family, regular, bold, version));
     }
 
-    private BillingIdentityDto keep(Long freelanceId, String family, byte[] regular, byte[] bold) {
+    private BillingIdentityDto keep(Long freelanceId, String family, byte[] regular, byte[] bold, Long version) {
         Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
+        OptimisticLocks.check(Freelance.class, freelanceId, version, freelance.getVersion());
         Long oldId = freelance.getBilling() == null ? null : freelance.getBilling().getFontFileId();
         boolean deleteOld = oldId != null && isUnreferenced(oldId);
         long replacedBytes = deleteOld ? fonts.findById(oldId)
@@ -104,7 +110,14 @@ public class DocumentFontService {
     /** Stops using the font for the documents to come, back to the sans-serif one; unreferenced font files are reclaimed. */
     @Transactional
     public BillingIdentityDto remove(Long freelanceId) {
+        return remove(freelanceId, null);
+    }
+
+    /** Stops using the font for the documents to come, enforcing an optional workspace optimistic-lock version. */
+    @Transactional
+    public BillingIdentityDto remove(Long freelanceId, Long version) {
         Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
+        OptimisticLocks.check(Freelance.class, freelanceId, version, freelance.getVersion());
         BillingIdentity billing = freelance.getBilling();
         if (billing != null) {
             Long oldId = billing.getFontFileId();

@@ -39,6 +39,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/auth")
 @RequiredArgsConstructor
 @Slf4j
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Authentication", description = "Authentication and user registration operations")
 public class AuthController {
 
@@ -190,15 +191,15 @@ public class AuthController {
     @GetMapping("/sso")
     @Operation(summary = "Keycloak SSO", description = "Exchange the ingress-validated Keycloak identity for an Indezy session")
     public ResponseEntity<LoginResponse> sso(
-            @RequestHeader(value = "X-Auth-Request-Access-Token", required = false) String accessToken) {
+            @RequestHeader(value = "X-Auth-Request-Access-Token", required = false) @Size(max = 8192) String accessToken) {
         return exchangeSso(accessToken, false);
     }
 
     @PostMapping("/sso/restore")
     @Operation(summary = "Restore on-hold account via Keycloak SSO", description = "State-changing restore requires POST and a custom X-Requested-With header")
     public ResponseEntity<LoginResponse> restoreSso(
-            @RequestHeader(value = "X-Auth-Request-Access-Token", required = false) String accessToken,
-            @RequestHeader(value = "X-Requested-With", required = false) String requestedWith) {
+            @RequestHeader(value = "X-Auth-Request-Access-Token", required = false) @Size(max = 8192) String accessToken,
+            @RequestHeader(value = "X-Requested-With", required = false) @Size(max = 100) String requestedWith) {
         if (requestedWith == null || requestedWith.isBlank()) {
             log.warn("Keycloak SSO restore rejected: missing X-Requested-With header");
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();

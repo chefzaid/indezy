@@ -19,11 +19,11 @@ public interface NetworkMissionTakeRepository extends JpaRepository<NetworkMissi
 
     List<NetworkMissionTake> findByPostIdAndNamedTrueOrderByCreatedAtAsc(Long postId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkMissionTake t where t.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkMissionTake t where t.projectId = :projectId")
     int deleteByProjectId(@Param("projectId") Long projectId);
 

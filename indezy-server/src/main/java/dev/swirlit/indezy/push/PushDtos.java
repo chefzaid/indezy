@@ -20,6 +20,11 @@ public final class PushDtos {
     public record Keys(
         @NotBlank @Size(max = 120) @Pattern(regexp = "[A-Za-z0-9_-]+=*") String p256dh,
         @NotBlank @Size(max = 40) @Pattern(regexp = "[A-Za-z0-9_-]+=*") String auth) {
+
+        @Override
+        public String toString() {
+            return "Keys[]";
+        }
     }
 
     public record Subscription(@NotBlank @Size(max = PushSubscription.ENDPOINT_MAX) String endpoint, @NotNull @Valid Keys keys) {

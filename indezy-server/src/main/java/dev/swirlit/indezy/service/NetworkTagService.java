@@ -70,7 +70,7 @@ public class NetworkTagService {
     @Transactional
     public List<String> follow(Long userId, String tag, boolean followed) {
         network.requireMember(userId);
-        if (followed && limits != null) {
+        if (limits != null) {
             limits.notSuspended(userId);
         }
         String name = normalized(tag);

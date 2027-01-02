@@ -129,7 +129,7 @@ public interface NetworkPostRepository extends JpaRepository<NetworkPost, Long> 
                                         @Param("excluded") Collection<Long> excluded, Pageable page);
 
     /** A community deleted, its posts stay as plain posts. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update NetworkPost p set p.communityId = null where p.communityId = :communityId")
     int clearCommunity(@Param("communityId") Long communityId);
 

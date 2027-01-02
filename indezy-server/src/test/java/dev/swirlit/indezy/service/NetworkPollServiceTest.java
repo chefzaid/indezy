@@ -88,7 +88,7 @@ class NetworkPollServiceTest {
         // New vote saved, existing vote updated
         when(votes.findByPostIdAndUserId(4L, 10L)).thenReturn(Optional.empty());
         service.vote(10L, 4L, 0);
-        verify(votes).save(any(NetworkPollVote.class));
+        verify(votes).saveAndFlush(any(NetworkPollVote.class));
 
         NetworkPollVote existing = new NetworkPollVote();
         existing.setPostId(4L);

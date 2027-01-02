@@ -110,7 +110,7 @@ class ReputationAiServiceTest {
         contact.setLastName("Dupont");
         when(contacts.findByClientId(5L)).thenReturn(List.of(contact));
 
-        when(ai.status(1L)).thenReturn(new AiDtos.Status(false, null, false, null, Map.of(), 0.0, 10.0, Map.of()));
+        when(ai.status(1L)).thenReturn(new AiDtos.Status(false, null, false, null, Map.of(), 0.0, 10.0, Map.of(), null));
 
         NetworkReviewDtos.PolishResponse polished = service.polish(1L, 10L, 5L, new NetworkReviewDtos.PolishRequest(
             "Jean Dupont est un escroc, appelez le 06 12 34 56 78 ou test@acme.fr sur https://acme.fr",
@@ -125,7 +125,7 @@ class ReputationAiServiceTest {
         assertThat(polished.cons()).doesNotContain("ARNAQUE");
 
         // AI path
-        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of()));
+        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of(), null));
         when(ai.structured(eq(1L), eq(AiFeature.REVIEW_POLISH), any(), any(), eq(ReputationAiService.AiPolished.class), anyLong(), any()))
             .thenReturn(new ReputationAiService.AiPolished("Paiements constatés à 65 jours avec manque de visibilité.", "Équipe agréable", "Retards de règlement", "Formaliser les délais"));
         NetworkReviewDtos.PolishResponse aiPolished = service.polish(1L, 10L, 5L, new NetworkReviewDtos.PolishRequest(
@@ -162,7 +162,7 @@ class ReputationAiServiceTest {
         when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR")).thenReturn(Optional.of(highGd));
 
         // AI throws -> falls back deterministically
-        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of()));
+        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of(), null));
         when(ai.structured(eq(1L), eq(AiFeature.COMPANY_REPUTATION_SUMMARY), any(), any(), eq(ReputationAiService.AiBrief.class), anyLong(), any()))
             .thenThrow(new RuntimeException("rate limited"));
 
@@ -221,7 +221,7 @@ class ReputationAiServiceTest {
         client.setCompanyName("FallCo");
         when(clients.findById(7L)).thenReturn(Optional.of(client));
         when(contacts.findByClientId(7L)).thenReturn(List.of());
-        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of()));
+        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of(), null));
         when(ai.structured(eq(1L), eq(AiFeature.REVIEW_POLISH), any(), any(), eq(ReputationAiService.AiPolished.class), anyLong(), any()))
             .thenThrow(new RuntimeException("timeout"));
 
@@ -252,7 +252,7 @@ class ReputationAiServiceTest {
         ExternalCompanySnapshot nullRatingSnap = new ExternalCompanySnapshot();
         nullRatingSnap.setOverallRating(null);
         when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 30L, "GLASSDOOR")).thenReturn(Optional.of(nullRatingSnap));
-        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of()));
+        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of(), null));
         when(ai.structured(eq(1L), eq(AiFeature.COMPANY_REPUTATION_SUMMARY), any(), any(), eq(ReputationAiService.AiBrief.class), anyLong(), any()))
             .thenReturn(new ReputationAiService.AiBrief(List.of(), null, "  ", null));
 
@@ -344,7 +344,7 @@ class ReputationAiServiceTest {
 
         when(reputation.profile(1L, 10L, "name:t2"))
             .thenReturn(new CompanyReputationDtos.CompanyProfile(tags2, null, null, null, List.of(), List.of(), null, null, List.of()));
-        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of()));
+        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of(), null));
         when(ai.structured(eq(1L), eq(AiFeature.COMPANY_REPUTATION_SUMMARY), any(), any(), eq(ReputationAiService.AiBrief.class), anyLong(), any()))
             .thenReturn(null, new ReputationAiService.AiBrief(null, null, null, null),
                 new ReputationAiService.AiBrief(java.util.Arrays.asList(null, "Ok"), null, null, null));
@@ -383,7 +383,7 @@ class ReputationAiServiceTest {
         // 1. summarize() with ai wired but unavailable -> deterministic; snapshots == null -> loadPrivateSnapshot empty
         ReputationAiService noSnapService = new ReputationAiService(network, reputation, clients, contacts);
         noSnapService.setAi(ai);
-        when(ai.status(1L)).thenReturn(new AiDtos.Status(false, null, false, null, Map.of(), 0.0, 10.0, Map.of()));
+        when(ai.status(1L)).thenReturn(new AiDtos.Status(false, null, false, null, Map.of(), 0.0, 10.0, Map.of(), null));
         CompanyReputationDtos.CompanySummary fullGood = new CompanyReputationDtos.CompanySummary(
             "name:cap4", "Cap4Co", null, NetworkReviewKind.CLIENT,
             5, 5, 0, 4.6, 4.5, 4.4, null, 90.0, 5, 25, null, null, null, 0, List.of(), true, 40L);

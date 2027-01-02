@@ -108,7 +108,7 @@ public class ProspectionSequenceJob {
         if (contact == null || !ProspectionSequenceService.isContactable(contact)) {
             r.setStatus(CampaignRecipientStatus.STOPPED_DNC);
             r.setNextSendAt(null);
-            recipients.save(r);
+            recipients.saveAndFlush(r);
             return null;
         }
         Freelance freelance = freelances.findById(r.getFreelanceId()).orElse(null);
@@ -125,7 +125,7 @@ public class ProspectionSequenceJob {
         if (inTouch) {
             r.setStatus(CampaignRecipientStatus.REPLIED);
             r.setNextSendAt(null);
-            recipients.save(r);
+            recipients.saveAndFlush(r);
             return null;
         }
         List<CampaignSequenceStep> ordered = steps.findByCampaignIdOrderByStepOrderAsc(r.getCampaignId());
@@ -135,13 +135,13 @@ public class ProspectionSequenceJob {
         if (stepOpt.isEmpty()) {
             r.setStatus(CampaignRecipientStatus.COMPLETED);
             r.setNextSendAt(null);
-            recipients.save(r);
+            recipients.saveAndFlush(r);
             return null;
         }
         CampaignSequenceStep step = stepOpt.get();
         // Push nextSendAt forward as a short HA lease before releasing the transaction for HTTP delivery.
         r.setNextSendAt(now.plus(LEASE_DURATION));
-        recipients.save(r);
+        recipients.saveAndFlush(r);
 
         String bookingUrl = step.isIncludeBookingLink() ? activeBookingUrl(r.getFreelanceId()) : null;
         String subject = renderTemplate(step.getSubjectTemplate(), contact, bookingUrl);
@@ -173,7 +173,7 @@ public class ProspectionSequenceJob {
             r.setStatus(CampaignRecipientStatus.COMPLETED);
             r.setNextSendAt(null);
         }
-        recipients.save(r);
+        recipients.saveAndFlush(r);
     }
 
     private void deferOrStop(Long recipientId, String message, Instant now) {
@@ -188,7 +188,7 @@ public class ProspectionSequenceJob {
         } else {
             r.setNextSendAt(ProspectionSequenceService.nextBusinessSlot(now, 1));
         }
-        recipients.save(r);
+        recipients.saveAndFlush(r);
     }
 
     private String activeBookingUrl(Long freelanceId) {

@@ -228,7 +228,7 @@ class PushServiceTest {
         existing.setId(5L);
         org.mockito.Mockito.when(subscriptions.findByEndpoint(subReq.endpoint())).thenReturn(java.util.Optional.of(existing));
         service.subscribe(1L, subReq);
-        org.mockito.Mockito.verify(subscriptions).save(existing);
+        org.mockito.Mockito.verify(subscriptions).saveAndFlush(existing);
 
         service.unsubscribe(1L, subReq.endpoint());
         org.mockito.Mockito.verify(subscriptions).deleteByUserIdAndEndpoint(1L, subReq.endpoint());

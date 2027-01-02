@@ -25,7 +25,7 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
     /** All retained deliveries for a workspace's webhooks, newest first, for GDPR data export. */
     List<WebhookDelivery> findByWebhookIdInOrderByIdDesc(Collection<Long> webhookIds);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM WebhookDelivery d WHERE d.webhookId = :webhookId")
     void deleteByWebhookId(@Param("webhookId") Long webhookId);
 

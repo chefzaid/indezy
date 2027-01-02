@@ -167,12 +167,18 @@ public class VoiceCaptureAiService {
     /** Atomically persists the user-confirmed CRM entities in one transaction. */
     @Transactional
     public CommitResponse commit(Long freelanceId, CommitRequest req) {
+        return commit(freelanceId, req, null);
+    }
+
+    /** Atomically persists the user-confirmed CRM entities in one transaction, enforcing an optional version on an updated project. */
+    @Transactional
+    public CommitResponse commit(Long freelanceId, CommitRequest req, Long projectVersion) {
         Freelance freelance = freelances.findById(freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Freelance workspace not found"));
 
         Client resolvedClient = resolveOrCreateClient(freelance, req);
         Contact resolvedContact = resolveOrCreateContact(freelance, resolvedClient, req);
-        Project resolvedProject = resolveOrCreateProject(freelance, resolvedClient, req);
+        Project resolvedProject = resolveOrCreateProject(freelance, resolvedClient, req, projectVersion);
 
         Long interactionId = null;
         if (req.logInteraction() && resolvedContact != null) {
@@ -275,12 +281,13 @@ public class VoiceCaptureAiService {
         return contacts.save(c);
     }
 
-    private Project resolveOrCreateProject(Freelance freelance, Client client, CommitRequest req) {
+    private Project resolveOrCreateProject(Freelance freelance, Client client, CommitRequest req, Long projectVersion) {
         if (req.existingProjectId() != null) {
             Project p = projects.findById(req.existingProjectId())
                 .filter(x -> x.getFreelance() != null && Objects.equals(x.getFreelance().getId(), freelance.getId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
             if (req.includeProject()) {
+                dev.swirlit.indezy.service.OptimisticLocks.check(Project.class, p.getId(), projectVersion, p.getVersion());
                 if (req.dailyRate() != null && req.dailyRate() >= 0) {
                     p.setDailyRate(req.dailyRate());
                 }
@@ -288,7 +295,7 @@ public class VoiceCaptureAiService {
                     p.setStatus(req.status());
                     p.clearOtherOutcomes();
                 }
-                return projects.save(p);
+                return projects.saveAndFlush(p);
             }
             return p;
         }

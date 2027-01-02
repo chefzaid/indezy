@@ -43,25 +43,25 @@ public interface ScheduledContactEmailRepository extends JpaRepository<Scheduled
     @Query("DELETE FROM ScheduledContactEmail e WHERE e.contact.id IN :contactIds")
     int deleteByContactIdIn(@Param("contactIds") java.util.Collection<Long> contactIds);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM ScheduledContactEmail e WHERE e.contact.id = :contactId AND e.campaignId IN :campaignIds")
     int deleteByContactIdAndCampaignIdIn(@Param("contactId") Long contactId,
                                          @Param("campaignIds") java.util.Collection<Long> campaignIds);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM ScheduledContactEmail e WHERE e.freelanceId = :freelanceId AND e.id IN :ids")
     int deleteByFreelanceIdAndIdIn(@Param("freelanceId") Long freelanceId, @Param("ids") java.util.Collection<Long> ids);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM ScheduledContactEmail e WHERE e.freelanceId = :freelanceId AND e.campaignId = :campaignId")
     int deleteByFreelanceIdAndCampaignId(@Param("freelanceId") Long freelanceId, @Param("campaignId") Long campaignId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM ScheduledContactEmail e WHERE e.freelanceId = :freelanceId AND e.campaignId = :campaignId AND e.contact.id = :contactId")
     int deleteByFreelanceIdAndCampaignIdAndContactId(@Param("freelanceId") Long freelanceId, @Param("campaignId") Long campaignId,
                                                      @Param("contactId") Long contactId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM ScheduledContactEmail e WHERE e.freelanceId = :freelanceId")
     int deleteByFreelanceId(@Param("freelanceId") Long freelanceId);
 

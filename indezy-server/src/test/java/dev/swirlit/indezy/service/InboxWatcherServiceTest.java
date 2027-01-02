@@ -236,7 +236,7 @@ class InboxWatcherServiceTest {
         workspace.setFirstName("Alice");
         workspace.setLastName("Dev");
         when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
-        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of(), null));
 
         BookingPage bp = new BookingPage();
         bp.setEnabled(true);
@@ -304,7 +304,7 @@ class InboxWatcherServiceTest {
         Freelance workspace = new Freelance();
         workspace.setId(10L);
         when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
-        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of(), null));
         when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.empty());
 
         Client client = new Client();
@@ -362,7 +362,7 @@ class InboxWatcherServiceTest {
         Freelance workspace = new Freelance();
         workspace.setId(10L);
         when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
-        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of(), null));
         when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.empty());
 
         // 1. Blank AI answer on AVAILABILITY_ASK must not save an empty draft; company matched by domain
@@ -448,14 +448,14 @@ class InboxWatcherServiceTest {
 
         // 1. AI disabled records email as OTHER / NONE without calling reading.read()
         when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(
-            false, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+            false, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of(), null));
         h.service.receive(user, "e-no-ai", "rec@acme.fr", new ResendMailer.Received("   ", "Test", "Hi"));
         verify(h.reading, never()).read(any(), any(), any(), any(), any());
 
         // 2. Forwarded subject ("Fwd: Tr: Mission Java") produces clean "Re: Mission Java" draft subject,
         //    and matches open project from contact's latest interaction while filtering cancelled steps/bookings
         when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(
-            true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+            true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of(), null));
         when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.empty());
         InterviewStep canceledStep = new InterviewStep();
         canceledStep.setDate(LocalDateTime.of(2026, 12, 11, 10, 0));
@@ -515,7 +515,7 @@ class InboxWatcherServiceTest {
         workspace.setId(10L);
         when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
         when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(
-            true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+            true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of(), null));
         when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.empty());
 
         Client client = new Client();
@@ -626,7 +626,7 @@ class InboxWatcherServiceTest {
         disabledBp.setEnabled(false);
         when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.of(disabledBp));
         when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(
-            true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+            true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of(), null));
 
         Client noDomain = new Client();
         noDomain.setId(90L);
@@ -701,7 +701,7 @@ class InboxWatcherServiceTest {
         workspace.setId(10L);
         when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
         when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(
-            true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+            true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of(), null));
         when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.empty());
 
         // Step with null date ignored in profile()

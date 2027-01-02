@@ -49,15 +49,15 @@ public interface NetworkNotificationRepository extends JpaRepository<NetworkNoti
     @Query("update NetworkNotification n set n.read = true where n.recipientId = :recipientId and n.read = false")
     int markRead(@Param("recipientId") Long recipientId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkNotification n where n.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkNotification n where n.ideaId = :ideaId")
     void deleteByIdeaId(@Param("ideaId") Long ideaId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("delete from NetworkNotification n where n.communityId = :communityId")
     void deleteByCommunityId(@Param("communityId") Long communityId);
 

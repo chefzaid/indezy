@@ -188,7 +188,7 @@ class VoiceCaptureAiServiceTest {
         when(projects.findById(30L)).thenReturn(Optional.of(proj));
 
         service.setAi(ai);
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         VoiceCaptureAiService.AiNote note = new VoiceCaptureAiService.AiNote(
             "DirectCorp", "Nantes", true, "Claire", "Dupont", "CTO", "claire@direct.fr", "0600000000",
             true, "Tech Lead", 720, 8, "Nantes", "2026-09-01", ProjectStatus.OFFER,
@@ -295,7 +295,7 @@ class VoiceCaptureAiServiceTest {
         when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
         when(contacts.findById(20L)).thenReturn(Optional.of(ct));
         when(projects.findById(30L)).thenReturn(Optional.of(p));
-        when(projects.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(projects.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(interactions.save(any())).thenAnswer(inv -> {
             ContactInteraction i = inv.getArgument(0);
             i.setId(401L);
@@ -379,10 +379,10 @@ class VoiceCaptureAiServiceTest {
 
         // AI returning null/invalid dates, blank summary, null companyIsFinal; plus AI unavailable path
         service.setAi(ai);
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(false, "disabled", false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(false, "disabled", false, null, Map.of(), 0, 10, Map.of(), null));
         assertThat(service.parse(5L, 1L, new ParseRequest("Appel rapide", null, null)).usedAi()).isFalse();
 
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         VoiceCaptureAiService.AiNote sparse = new VoiceCaptureAiService.AiNote(
             "Acme Group", null, null, "Bob", "Lee", null, null, null,
             false, null, null, null, null, "not-a-date", null, null, null, "  ", "bad-date", null);
@@ -593,7 +593,7 @@ class VoiceCaptureAiServiceTest {
         when(clients.save(any())).thenReturn(localClient);
         when(contacts.findById(20L)).thenReturn(Optional.of(localContact));
         when(projects.findById(30L)).thenReturn(Optional.of(localProj));
-        when(projects.save(any())).thenReturn(localProj);
+        when(projects.saveAndFlush(any())).thenReturn(localProj);
         when(interactions.save(any())).thenAnswer(inv -> {
             ContactInteraction i = inv.getArgument(0);
             i.setId(410L);
@@ -727,7 +727,7 @@ class VoiceCaptureAiServiceTest {
         assertThat(service.parse(null, 1L, new ParseRequest("Premier entretien", null, null)).project().enabled()).isTrue();
 
         // parseIso with null and blank dates from AI
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         VoiceCaptureAiService.AiNote nullBlankDates = new VoiceCaptureAiService.AiNote(
             null, null, false, null, null, null, null, null,
             false, null, null, null, null, null, null, null, null, "ok", "   ", null);

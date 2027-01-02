@@ -350,7 +350,7 @@ public class NetworkMeetupService {
             return created;
         });
         attendee.setStatus(status);
-        attendees.save(attendee);
+        attendees.saveAndFlush(attendee);
     }
 
     /** The event, if the reader may read it: not one whose organizer left or with whom either blocks the other. */

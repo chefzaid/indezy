@@ -320,7 +320,30 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (patch && lower.equals("/projects/bulk")) ||
             ((lower.startsWith("/compliance-documents/") || lower.startsWith("/expenses/receipts/") ||
                 lower.startsWith("/projects/attachments/")) && lower.endsWith("/content")) ||
+            isHeavyNetworkMutation(lower, post, put, delete) ||
             isHeavyApiCompute(lower, post);
+    }
+
+    private static boolean isHeavyNetworkMutation(String lower, boolean post, boolean put, boolean delete) {
+        return (post && (lower.equals("/network/posts") ||
+                (lower.startsWith("/network/communities/") && lower.endsWith("/posts")) ||
+                (lower.startsWith("/network/posts/") && lower.endsWith("/reposts")) ||
+                (lower.startsWith("/network/conversations/") && lower.endsWith("/messages")) ||
+                lower.equals("/network/communities") ||
+                lower.equals("/network/groups") ||
+                (lower.startsWith("/network/groups/") && lower.endsWith("/members")) ||
+                lower.equals("/network/events") ||
+                lower.equals("/network/ideas") ||
+                lower.equals("/network/confidentiality") ||
+                lower.equals("/network/notifications/read") ||
+                lower.equals("/push/subscriptions"))) ||
+            (put && ((lower.startsWith("/network/communities/") && (lower.contains("/pin/") || lower.contains("/requests/"))) ||
+                lower.startsWith("/network/reviews/client/"))) ||
+            (delete && (lower.equals("/network/notifications") ||
+                lower.equals("/network/feed/for-you/dismissals") ||
+                (lower.startsWith("/network/groups/") && lower.contains("/members/")) ||
+                lower.startsWith("/users/api-tokens/") ||
+                lower.startsWith("/users/sessions/")));
     }
 
     private static boolean isHeavyApiGet(String lower) {
@@ -344,6 +367,9 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.equals("/invoices/contributions") ||
             lower.startsWith("/invoices/des/") ||
             lower.equals("/invoices/tax-calendar") ||
+            lower.equals("/invoices/invoiceable-reports") ||
+            lower.equals("/offers") ||
+            lower.startsWith("/projects/kanban/") ||
             lower.startsWith("/expenses/summary/");
     }
 

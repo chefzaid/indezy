@@ -405,6 +405,11 @@ public class ContactEmailService {
 
     /** The contact an objection link names, null for none: whose email it was, and who sent it. */
     public record Objection(String contactName, String senderName) {
+
+        @Override
+        public String toString() {
+            return "Objection[]";
+        }
     }
 
     /** Who an objection link is about, without changing anything; empty for an unknown link. */

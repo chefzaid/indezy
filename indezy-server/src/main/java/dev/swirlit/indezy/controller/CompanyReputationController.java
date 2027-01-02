@@ -43,8 +43,8 @@ public class CompanyReputationController {
     public List<CompanyReputationDtos.CompanySummary> search(
         @RequestParam(required = false) @jakarta.validation.constraints.Size(max = 200) String q,
         @RequestParam(required = false) NetworkReviewKind kind,
-        @RequestParam(required = false) Double minRating,
-        @RequestParam(required = false) Integer maxPaymentDays,
+        @RequestParam(required = false) @jakarta.validation.constraints.DecimalMin("0.0") @jakarta.validation.constraints.DecimalMax("5.0") Double minRating,
+        @RequestParam(required = false) @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(365) Integer maxPaymentDays,
         @RequestParam(defaultValue = "false") boolean withReviewsOnly) {
         return service.search(SecurityUtils.getCurrentUserId(), workspace(), q, kind, minRating, maxPaymentDays, withReviewsOnly);
     }

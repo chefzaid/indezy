@@ -236,6 +236,35 @@ class ApiRateLimitFilterTest {
     }
 
     @Test
+    void classifiesPass21PromotedTiers() {
+        for (String heavyPost : List.of("/network/posts", "/network/communities/java/posts", "/network/posts/9/reposts",
+                "/network/conversations/3/messages", "/network/communities", "/network/groups",
+                "/network/groups/4/members", "/network/events", "/network/ideas", "/network/confidentiality",
+                "/network/notifications/read", "/push/subscriptions")) {
+            assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyPost, "1.2.3.4"), heavyPost))
+                .as("POST %s", heavyPost)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyPut : List.of("/network/communities/java/pin/9", "/network/communities/java/requests/alice",
+                "/network/reviews/client/5")) {
+            assertThat(ApiRateLimitFilter.classify(request("PUT", "/api" + heavyPut, "1.2.3.4"), heavyPut))
+                .as("PUT %s", heavyPut)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyDelete : List.of("/network/notifications", "/network/feed/for-you/dismissals",
+                "/network/groups/4/members/bob", "/users/api-tokens/7", "/users/sessions/8")) {
+            assertThat(ApiRateLimitFilter.classify(request("DELETE", "/api" + heavyDelete, "1.2.3.4"), heavyDelete))
+                .as("DELETE %s", heavyDelete)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyGet : List.of("/offers", "/projects/kanban/4", "/invoices/invoiceable-reports")) {
+            assertThat(ApiRateLimitFilter.classify(request("GET", "/api" + heavyGet, "1.2.3.4"), heavyGet))
+                .as("GET %s", heavyGet)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+    }
+
+    @Test
     void classifiesAllTiersAndKeysAuthenticatedUsersSeparately() throws Exception {
         MutableClock clock = new MutableClock(Instant.parse("2026-06-01T10:00:00Z"));
         ApiRateLimitFilter filter = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(5, 2, 5, 2, 2, 1));

@@ -36,6 +36,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/quotes")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Quotes", description = "Quotes for fixed-price work, from drafts to the invoice")
 public class QuoteController {
 
@@ -50,8 +51,9 @@ public class QuoteController {
 
     @Operation(summary = "The workspace's quotes, newest first")
     @GetMapping
-    public ResponseEntity<List<QuoteDtos.Quote>> list(@RequestParam(required = false) Integer page,
-                                                      @RequestParam(required = false) Integer size) {
+    public ResponseEntity<List<QuoteDtos.Quote>> list(@RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+                                                      @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
+                                                      @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         return OptionalPagination.slice(quotes.list(workspace()), page, size);
     }
 
@@ -105,7 +107,7 @@ public class QuoteController {
     @Operation(summary = "Extend the validity of a sent or expired quote from today")
     @PostMapping("/{id}/extend")
     public QuoteDtos.Quote extend(@PathVariable Long id,
-                                  @RequestParam(required = false) Integer validityDays,
+                                  @RequestParam(required = false) @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(365) Integer validityDays,
                                   @RequestParam(required = false) Long version) {
         return quotes.extend(workspace(), id, validityDays, version);
     }

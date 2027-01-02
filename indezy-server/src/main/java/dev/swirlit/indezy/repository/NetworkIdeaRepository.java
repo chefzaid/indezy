@@ -21,7 +21,7 @@ public interface NetworkIdeaRepository extends JpaRepository<NetworkIdea, Long> 
     /** How many ideas a member proposed since a moment: the daily limit. */
     long countByAuthorIdAndCreatedAtAfter(Long authorId, LocalDateTime since);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update NetworkIdea i set i.mergedIntoId = null where i.mergedIntoId = :targetId")
     void clearMergedInto(@Param("targetId") Long targetId);
 }

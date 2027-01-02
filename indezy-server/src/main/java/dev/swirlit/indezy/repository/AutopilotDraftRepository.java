@@ -27,7 +27,7 @@ public interface AutopilotDraftRepository extends JpaRepository<AutopilotDraft, 
     @Query("DELETE FROM AutopilotDraft d WHERE d.contactId IN :contactIds")
     int deleteByContactIdIn(@Param("contactIds") Collection<Long> contactIds);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM AutopilotDraft d WHERE d.projectId = :projectId")
     int deleteByProjectId(@Param("projectId") Long projectId);
 

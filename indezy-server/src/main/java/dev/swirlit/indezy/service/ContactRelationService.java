@@ -51,15 +51,19 @@ public class ContactRelationService {
         if (otherId.equals(contactId)) {
             throw new FieldRejectedException("otherId", ErrorMessages.CONTACT_RELATION_SELF);
         }
-        ContactRelation relation = find(contactId, otherId).orElseGet(() -> {
+        Optional<ContactRelation> existing = find(contactId, otherId);
+        ContactRelation relation;
+        if (existing.isPresent()) {
+            relation = existing.get();
+            OptimisticLocks.check(relation, request.version());
+        } else {
             if (relations.countInvolving(contactId) >= MAX_RELATIONS) {
                 throw new InvalidStateException(String.format(ErrorMessages.CONTACT_RELATIONS_LIMIT, MAX_RELATIONS));
             }
-            ContactRelation created = new ContactRelation();
-            created.setFirst(contact(Math.min(contactId, otherId)));
-            created.setSecond(contact(Math.max(contactId, otherId)));
-            return created;
-        });
+            relation = new ContactRelation();
+            relation.setFirst(contact(Math.min(contactId, otherId)));
+            relation.setSecond(contact(Math.max(contactId, otherId)));
+        }
         String note = request.note() == null ? "" : request.note().strip();
         relation.setNote(note.isEmpty() ? null : note);
         return toDto(relations.saveAndFlush(relation), contactId);
@@ -107,6 +111,6 @@ public class ContactRelationService {
             other.getClient() == null ? null : other.getClient().getId(),
             other.getClient() == null ? null : other.getClient().getCompanyName(),
             other.getClient() == null ? null : other.getClient().getIsFinal(),
-            relation.getNote());
+            relation.getNote(), relation.getVersion());
     }
 }

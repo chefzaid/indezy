@@ -77,18 +77,33 @@ public class CalendarIcsService {
         }
     }
 
+    /** The workspace's private calendar feed token paired with the workspace's optimistic-lock version. */
+    public record FeedToken(String token, Long version) {
+
+        @Override
+        public String toString() {
+            return "FeedToken[version=" + version + "]";
+        }
+    }
+
     /** Returns the workspace's private calendar feed token, generating (or migrating) one to hash + encrypted storage. */
     @Transactional
     public String feedToken(Long freelanceId) {
+        return feedTokenWithVersion(freelanceId).token();
+    }
+
+    /** Returns the workspace's private calendar feed token alongside the workspace's optimistic-lock version. */
+    @Transactional
+    public FeedToken feedTokenWithVersion(Long freelanceId) {
         Freelance freelance = freelances.findById(freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
         if (freelance.getCalendarFeedTokenEnc() != null && !freelance.getCalendarFeedTokenEnc().isBlank()) {
-            return freelance.getCalendarFeedTokenEnc();
+            return new FeedToken(freelance.getCalendarFeedTokenEnc(), freelance.getVersion());
         }
         String raw = freelance.getCalendarFeedToken() != null && !freelance.getCalendarFeedToken().isBlank() ?
             freelance.getCalendarFeedToken() : Tokens.random();
-        storeFeedToken(freelance, raw);
-        return raw;
+        Freelance saved = storeFeedToken(freelance, raw);
+        return new FeedToken(raw, saved.getVersion());
     }
 
     /** Replaces the workspace's private calendar feed token so the previous subscription URL stops working. */
@@ -100,19 +115,26 @@ public class CalendarIcsService {
     /** Replaces the workspace's private calendar feed token, enforcing an optional optimistic-lock version. */
     @Transactional
     public String renewFeedToken(Long freelanceId, Long version) {
+        return renewFeedTokenWithVersion(freelanceId, version).token();
+    }
+
+    /** Replaces the workspace's private calendar feed token and returns the new token with the updated workspace version. */
+    @Transactional
+    public FeedToken renewFeedTokenWithVersion(Long freelanceId, Long version) {
         Freelance freelance = freelances.findById(freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
         OptimisticLocks.check(Freelance.class, freelanceId, version, freelance.getVersion());
         String raw = Tokens.random();
-        storeFeedToken(freelance, raw);
-        return raw;
+        Freelance saved = storeFeedToken(freelance, raw);
+        return new FeedToken(raw, saved.getVersion());
     }
 
-    private void storeFeedToken(Freelance freelance, String raw) {
+    private Freelance storeFeedToken(Freelance freelance, String raw) {
         freelance.setCalendarFeedToken(null);
         freelance.setCalendarFeedTokenHash(Tokens.sha256Hex(raw));
         freelance.setCalendarFeedTokenEnc(raw);
-        freelances.saveAndFlush(freelance);
+        Freelance saved = freelances.saveAndFlush(freelance);
+        return saved != null ? saved : freelance;
     }
 
     private record StepSnapshot(Long id, LocalDateTime date, String title, String role, String companyName,

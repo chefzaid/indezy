@@ -55,7 +55,7 @@ public interface NetworkMessageRepository extends JpaRepository<NetworkMessage, 
     List<NetworkMessage> findByConversationIdOrderByIdAsc(Long conversationId, Pageable pageable);
 
     /** Clears broken taken-project links on opportunity cards when the imported opportunity is deleted. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("update NetworkMessage m set m.card.takenProjectId = null where m.card.takenProjectId = :projectId")
     int clearCardTakenProject(@Param("projectId") Long projectId);
 

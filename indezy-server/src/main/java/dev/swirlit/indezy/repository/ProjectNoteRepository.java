@@ -20,7 +20,7 @@ public interface ProjectNoteRepository extends JpaRepository<ProjectNote, Long> 
     List<ProjectNote> findByFreelanceId(@Param("freelanceId") Long freelanceId);
 
     /** Removes a project's journal before the project itself is deleted. */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM ProjectNote n WHERE n.project.id = :projectId")
     void deleteByProjectId(@Param("projectId") Long projectId);
 }

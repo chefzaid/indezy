@@ -133,14 +133,16 @@ public class NetworkCommunityController {
 
     @Operation(summary = "Let a member into a private community, who is told: its moderators")
     @PutMapping("/{slug}/requests/{handle}")
-    public List<NetworkDtos.MemberCard> accept(@PathVariable @Size(max = 80) String slug, @PathVariable @Size(max = 60) String handle) {
-        return communities.answer(SecurityUtils.getCurrentUserId(), slug, handle, true);
+    public List<NetworkDtos.MemberCard> accept(@PathVariable @Size(max = 80) String slug, @PathVariable @Size(max = 60) String handle,
+                                               @RequestParam(required = false) Long version) {
+        return communities.answer(SecurityUtils.getCurrentUserId(), slug, handle, true, version);
     }
 
     @Operation(summary = "Decline a request to join a private community, untold: its moderators")
     @DeleteMapping("/{slug}/requests/{handle}")
-    public List<NetworkDtos.MemberCard> decline(@PathVariable @Size(max = 80) String slug, @PathVariable @Size(max = 60) String handle) {
-        return communities.answer(SecurityUtils.getCurrentUserId(), slug, handle, false);
+    public List<NetworkDtos.MemberCard> decline(@PathVariable @Size(max = 80) String slug, @PathVariable @Size(max = 60) String handle,
+                                                @RequestParam(required = false) Long version) {
+        return communities.answer(SecurityUtils.getCurrentUserId(), slug, handle, false, version);
     }
 
     @Operation(summary = "A community's members, its moderators first")

@@ -68,6 +68,13 @@ public class NetworkFollowRequestService {
     @RetriedOnRace
     @Transactional
     public List<NetworkDtos.MemberCard> answer(Long userId, String handle, boolean approve) {
+        return answer(userId, handle, approve, null);
+    }
+
+    /** Approves or declines a member's follow request, enforcing an optional optimistic-lock version. */
+    @RetriedOnRace
+    @Transactional
+    public List<NetworkDtos.MemberCard> answer(Long userId, String handle, boolean approve, Long version) {
         network.requireMember(userId);
         if (networkLimits != null) {
             networkLimits.notSuspended(userId);
@@ -75,10 +82,12 @@ public class NetworkFollowRequestService {
         NetworkMember requester = network.activeMember(handle);
         NetworkFollowRequest request = requests.findByRequesterIdAndMemberId(requester.getUserId(), userId)
             .orElseThrow(() -> new ResourceNotFoundException("No request from this member"));
+        OptimisticLocks.check(NetworkFollowRequest.class, request.getId(), version, request.getVersion());
         if (approve) {
             approve(request);
         }
         requests.delete(request);
+        requests.flush();
         return requests(userId);
     }
 

@@ -24,4 +24,6 @@ public class PasswordChangeRequestDto {
     @NotBlank(message = "Password confirmation is required")
     @Size(max = 128)
     private String confirmPassword;
+
+    private Long version;
 }

@@ -161,6 +161,11 @@ public class TestimonialService {
 
     /** What the freelancer is emailed when an author submits a testimonial. */
     public record ReceivedNotice(Long testimonialId, Long freelanceId, String authorName, String authorTitle, String text) {
+
+        @Override
+        public String toString() {
+            return "ReceivedNotice[testimonialId=" + testimonialId + "]";
+        }
     }
 
     /** Renews an unanswered testimonial request: rotates the token and extends expiration by 30 days. */

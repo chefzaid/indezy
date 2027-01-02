@@ -20,7 +20,7 @@ public interface NetworkHeldRepository extends JpaRepository<NetworkHeld, Long> 
     /** For the account's data export. */
     List<NetworkHeld> findByAuthorIdOrderByCreatedAtAsc(Long authorId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE NetworkHeld h SET h.communityId = null WHERE h.communityId = :communityId")
     void clearCommunity(@Param("communityId") Long communityId);
 }

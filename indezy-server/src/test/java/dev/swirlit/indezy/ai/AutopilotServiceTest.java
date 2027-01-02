@@ -66,7 +66,7 @@ class AutopilotServiceTest {
         Freelance freelance = new Freelance();
         freelance.setId(9L);
         when(freelances.findByEmail("lea@example.com")).thenReturn(Optional.of(freelance));
-        when(ai.status(3L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(3L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         return user;
     }
 
@@ -110,7 +110,7 @@ class AutopilotServiceTest {
 
         assertThat(autopilot.run(member(false))).isZero();
         User again = member(true);
-        when(ai.status(3L)).thenReturn(new AiDtos.Status(false, "NO_KEY", false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(3L)).thenReturn(new AiDtos.Status(false, "NO_KEY", false, null, Map.of(), 0, 10, Map.of(), null));
         assertThat(autopilot.run(again)).isZero();
     }
 
@@ -167,7 +167,7 @@ class AutopilotServiceTest {
         Freelance workspace = new Freelance();
         workspace.setId(10L);
         when(freelances.findByEmail("paul@example.com")).thenReturn(Optional.of(workspace));
-        when(ai.status(4L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(4L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         when(users.findByAutopilotTrue()).thenReturn(List.of(broken, fine));
         when(users.claimAutopilotRun(anyLong(), any())).thenReturn(1);
         when(search.foundBetween(eq(9L), any(), any(), any(), anyInt())).thenThrow(new IllegalStateException("search down"));

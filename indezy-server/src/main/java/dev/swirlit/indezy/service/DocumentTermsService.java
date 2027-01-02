@@ -51,6 +51,11 @@ public class DocumentTermsService {
 
     /** Checks and scans the terms outside any transaction, then keeps them. */
     public BillingIdentityDto upload(Long freelanceId, String originalName, byte[] bytes) {
+        return upload(freelanceId, originalName, bytes, null);
+    }
+
+    /** Checks and scans the terms outside any transaction, enforcing an optional workspace optimistic-lock version. */
+    public BillingIdentityDto upload(Long freelanceId, String originalName, byte[] bytes, Long version) {
         if (bytes.length == 0 || bytes.length > DocumentTermsFile.MAX_BYTES) {
             throw new IllegalArgumentException("Terms and conditions hold 5 MB at most");
         }
@@ -86,6 +91,7 @@ public class DocumentTermsService {
         int counted = pages;
         return transactions.write(() -> {
             Freelance freelance = freelance(freelanceId);
+            OptimisticLocks.check(Freelance.class, freelanceId, version, freelance.getVersion());
             Long oldId = freelance.getBilling() == null ? null : freelance.getBilling().getQuoteTermsFileId();
             boolean deleteOld = oldId != null && isUnreferenced(oldId);
             long replacedBytes = deleteOld ? files.findById(oldId)
@@ -115,7 +121,14 @@ public class DocumentTermsService {
     /** Stops appending the file to the quotes to come; those sent with it keep it, and unreferenced blobs are reclaimed. */
     @Transactional
     public BillingIdentityDto remove(Long freelanceId) {
+        return remove(freelanceId, null);
+    }
+
+    /** Stops appending the file to the quotes to come, enforcing an optional workspace optimistic-lock version. */
+    @Transactional
+    public BillingIdentityDto remove(Long freelanceId, Long version) {
         Freelance freelance = freelance(freelanceId);
+        OptimisticLocks.check(Freelance.class, freelanceId, version, freelance.getVersion());
         if (freelance.getBilling() != null) {
             Long oldId = freelance.getBilling().getQuoteTermsFileId();
             freelance.getBilling().setQuoteTermsFileId(null);

@@ -11,7 +11,13 @@ public record ContactRelationDto(
     Long otherClientId,
     String otherClientName,
     Boolean otherClientIsFinal,
-    String note) {
+    String note,
+    Long version) {
+
+    public ContactRelationDto(Long contactId, Long otherId, String otherName, Long otherClientId,
+                              String otherClientName, Boolean otherClientIsFinal, String note) {
+        this(contactId, otherId, otherName, otherClientId, otherClientName, otherClientIsFinal, note, null);
+    }
 
     // Spring MVC logs bodies through toString at DEBUG: the ids only, never a name (see docs/security.md).
     @Override

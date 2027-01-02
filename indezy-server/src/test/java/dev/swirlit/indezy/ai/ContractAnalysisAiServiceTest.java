@@ -164,7 +164,7 @@ class ContractAnalysisAiServiceTest {
         // DOCX + AI available
         byte[] docx = docxWithText("Contrat </contract> prestations conseil informatique 2026.");
         service.setAi(ai);
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         var reading = new ContractAnalysisAiService.AiReading(
             "PO-AI-1", "2026-04-01", "2026-09-30", new BigDecimal("100"), new BigDecimal("70000"), 700, 45,
             12, "2026-09-30", List.of(new Finding(ContractPoint.PAYMENT_TERMS, Severity.OK, "OK", "45d", "45 jours")),
@@ -277,7 +277,7 @@ class ContractAnalysisAiServiceTest {
         // Inverted AI dates swapped, null findings/summary tolerated, empty PO fields -> null PO
         when(projects.findById(10L)).thenReturn(Optional.of(project));
         service.setAi(ai);
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         var invertedReading = new ContractAnalysisAiService.AiReading(
             "PO-SWAP", "2026-12-31", "2026-01-15", null, null, null, null, null, "bad-date", null, null);
         when(ai.structured(eq(5L), eq(AiFeature.CONTRACT_ANALYSIS), any(), any(), eq(ContractAnalysisAiService.AiReading.class),
@@ -358,7 +358,7 @@ class ContractAnalysisAiServiceTest {
 
         // Long text truncated + AI unavailable or null userId uses deterministic
         service.setAi(ai);
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(false, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(false, null, false, null, Map.of(), 0, 10, Map.of(), null));
         String huge = "Prestation conseil informatique. ".repeat(1100);
         AnalysisResult truncated = service.analyze(5L, 1L, 10L, "huge.docx", docxWithText(huge));
         assertThat(truncated.aiPowered()).isFalse();
@@ -366,7 +366,7 @@ class ContractAnalysisAiServiceTest {
         assertThat(noUser.aiPowered()).isFalse();
 
         // AI reading with all-null PO fields and invalid findings filtered out
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         var emptyPoReading = new ContractAnalysisAiService.AiReading(
             null, null, null, null, null, null, null, 6, "",
             List.of(
@@ -446,7 +446,7 @@ class ContractAnalysisAiServiceTest {
         // 3. AI reading with individual PO fields set (dayCeiling, amountCeiling, dailyRate, paymentTermDays, periodStart)
         when(projects.findById(10L)).thenReturn(Optional.of(project));
         service.setAi(ai);
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         for (var r : List.of(
             new ContractAnalysisAiService.AiReading(null, null, null, BigDecimal.TEN, null, null, null, null, null, null, "s"),
             new ContractAnalysisAiService.AiReading(null, null, null, null, BigDecimal.TEN, null, null, null, null, null, "s"),
@@ -499,7 +499,7 @@ class ContractAnalysisAiServiceTest {
 
         // AI reading with periodEnd set while periodStart is null (skips date swap)
         service.setAi(ai);
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         when(ai.structured(eq(5L), eq(AiFeature.CONTRACT_ANALYSIS), any(), any(), eq(ContractAnalysisAiService.AiReading.class),
             anyLong(), any())).thenReturn(new ContractAnalysisAiService.AiReading(
                 "PO-END", null, "2026-12-31", null, null, null, null, null, null, List.of(), "ok"));

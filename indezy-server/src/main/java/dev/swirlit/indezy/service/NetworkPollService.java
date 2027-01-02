@@ -49,7 +49,7 @@ public class NetworkPollService {
         vote.setPostId(postId);
         vote.setUserId(userId);
         vote.setChoice(choice);
-        votes.save(vote);
+        votes.saveAndFlush(vote);
         return posts.reread(post, userId);
     }
 

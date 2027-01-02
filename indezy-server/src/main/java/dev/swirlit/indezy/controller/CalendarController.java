@@ -14,8 +14,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
-
 /** Authenticated workspace calendar exports and private subscribable feed token management. */
 @RestController
 @RequestMapping("/calendar")
@@ -41,16 +39,16 @@ public class CalendarController {
 
     @Operation(summary = "Get (or initialize) the private .ics feed token")
     @GetMapping("/feed-token")
-    public Map<String, String> feedToken() {
+    public CalendarIcsService.FeedToken feedToken() {
         Long freelanceId = accessGuard.requireWorkspace(null);
-        return Map.of("token", calendar.feedToken(freelanceId));
+        return calendar.feedTokenWithVersion(freelanceId);
     }
 
     @Operation(summary = "Rotate the private .ics feed token; the previous URL stops working")
     @PostMapping("/feed-token/renew")
-    public Map<String, String> renewFeedToken(
+    public CalendarIcsService.FeedToken renewFeedToken(
             @org.springframework.web.bind.annotation.RequestParam(required = false) Long version) {
         Long freelanceId = accessGuard.requireWorkspace(null);
-        return Map.of("token", calendar.renewFeedToken(freelanceId, version));
+        return calendar.renewFeedTokenWithVersion(freelanceId, version);
     }
 }

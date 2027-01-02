@@ -91,7 +91,7 @@ class InboundEmailIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(sent.getValue().replyTo()).isEqualTo("reply+" + token + "@replies.example");
 
         // Alice's AI sorts the answer: it asks not to be written to again.
-        when(ai.status(any())).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(any())).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         when(sorting.sort(any(), any(), any(), any())).thenAnswer(outsideTransaction(new dev.swirlit.indezy.ai.ReplySortingAiService.Sort(
             dev.swirlit.indezy.model.enums.ReplyKind.DO_NOT_CONTACT, null)));
         when(mailer.received("in-1")).thenReturn(new ResendMailer.Received("Léa Martin <lea@acme.example>", "Re: Mission Java",
@@ -133,7 +133,7 @@ class InboundEmailIntegrationTest extends TwoAccountsIntegrationTest {
         long exchangeId = ((Number) call(alice, HttpMethod.POST, "/contacts/" + contact + "/emails", Map.of("subject", "Disponible en janvier",
             "body", "Bonjour Marc,", "language", "FR"), Map.class).getBody().get("id")).longValue();
         String token = jdbcTemplate.queryForObject("SELECT reply_token FROM contact_interactions WHERE id = ?", String.class, exchangeId);
-        when(ai.status(any())).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(any())).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         when(sorting.sort(any(), any(), any(), any())).thenAnswer(outsideTransaction(sort));
         when(mailer.received(emailId)).thenReturn(new ResendMailer.Received(email, "RE: Disponible en janvier", "Bonjour."));
         String body = "{\"type\":\"email.received\",\"data\":{\"email_id\":\"" + emailId + "\",\"from\":\"" + email +
@@ -177,7 +177,7 @@ class InboundEmailIntegrationTest extends TwoAccountsIntegrationTest {
     @SuppressWarnings("unchecked")
     private String forward(String emailId, String sender, String subject, dev.swirlit.indezy.ai.InboxReadingAiService.Read read) throws Exception {
         String address = (String) call(alice, HttpMethod.POST, "/ai/inbox-watcher/address", null, Map.class).getBody().get("address");
-        when(ai.status(any())).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(any())).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         when(inboxReading.read(any(), any(), any(), any(), any())).thenAnswer(outsideTransaction(read));
         when(mailer.received(emailId)).thenReturn(new ResendMailer.Received(sender, subject, "Bonjour Alice,"));
         String body = "{\"type\":\"email.received\",\"data\":{\"email_id\":\"" + emailId + "\",\"from\":\"" + sender +
@@ -352,7 +352,7 @@ class InboundEmailIntegrationTest extends TwoAccountsIntegrationTest {
         long exchangeId = ((Number) call(alice, HttpMethod.POST, "/contacts/" + contact + "/emails", Map.of("subject", "Disponible en janvier",
             "body", "Bonjour Eva,", "language", "FR"), Map.class).getBody().get("id")).longValue();
         String token = jdbcTemplate.queryForObject("SELECT reply_token FROM contact_interactions WHERE id = ?", String.class, exchangeId);
-        when(ai.status(any())).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(any())).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         // The AI fails as a transactional service does: the transaction it runs in is marked to roll back.
         when(sorting.sort(any(), any(), any(), any())).thenAnswer(invocation -> {
             projectRepository.findById(null);

@@ -56,7 +56,7 @@ class AnswerFollowThroughServiceTest {
         User user = new User();
         user.setId(3L);
         when(users.findByEmail("alice@example.com")).thenReturn(Optional.of(user));
-        when(ai.status(3L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(3L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
     }
 
     /** Sorts the answer with the AI, then acts on it, as the inbound email does on either side of recording it. */
@@ -90,11 +90,11 @@ class AnswerFollowThroughServiceTest {
 
     @Test
     void anAnswerStaysUnsortedWithoutAiOrWhenSortingFails() {
-        when(ai.status(3L)).thenReturn(new AiDtos.Status(false, null, false, null, Map.of(), 0, 0, Map.of()));
+        when(ai.status(3L)).thenReturn(new AiDtos.Status(false, null, false, null, Map.of(), 0, 0, Map.of(), null));
         followThrough("Re: x", "y");
         verifyNoInteractions(sorting);
 
-        when(ai.status(3L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(3L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         when(sorting.sort(any(), any(), any(), any())).thenThrow(new IllegalStateException("down"));
         followThrough("Re: x", "y");
         assertThat(answer.getReplyKind()).isNull();

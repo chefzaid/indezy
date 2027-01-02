@@ -181,11 +181,19 @@ public class NetworkMessageService {
     @RetriedOnRace
     @Transactional
     public NetworkMessageDtos.Message react(Long userId, Long messageId, NetworkReaction reaction) {
+        return react(userId, messageId, reaction, null);
+    }
+
+    /** Reacts to a message or removes a reaction, enforcing an optional optimistic-lock version on the message. */
+    @RetriedOnRace
+    @Transactional
+    public NetworkMessageDtos.Message react(Long userId, Long messageId, NetworkReaction reaction, Long version) {
         network.requireMember(userId);
         if (networkLimits != null) {
             networkLimits.notSuspended(userId);
         }
         NetworkMessage message = readable(userId, messageId);
+        OptimisticLocks.check(NetworkMessage.class, messageId, version, message.getVersion());
         if (message.isDeleted()) {
             throw new InvalidStateException("A deleted message takes no reaction");
         }

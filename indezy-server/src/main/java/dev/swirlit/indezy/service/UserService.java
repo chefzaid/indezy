@@ -133,9 +133,16 @@ public class UserService {
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public String uploadAvatar(Long userId, MultipartFile file) throws IOException {
+        return uploadAvatar(userId, file, null);
+    }
+
+    /** Uploads the user's avatar as a data URL, enforcing an optional optimistic-lock version on the account row. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public String uploadAvatar(Long userId, MultipartFile file, Long version) throws IOException {
         log.debug("Uploading avatar for user ID: {}", userId);
-        userRepository.findById(userId)
+        User existing = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
+        OptimisticLocks.check(User.class, userId, version, existing.getVersion());
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Avatar file is empty");
         }
@@ -159,6 +166,7 @@ public class UserService {
         transactions.run(() -> {
             User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
+            OptimisticLocks.check(User.class, userId, version, user.getVersion());
             user.setAvatarImage(avatarUrl);
             userRepository.saveAndFlush(user);
         });
@@ -179,6 +187,7 @@ public class UserService {
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
+        OptimisticLocks.check(User.class, userId, request.getVersion(), user.getVersion());
 
         // Verify current password
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
@@ -189,6 +198,7 @@ public class UserService {
         transactions.run(() -> {
             User current = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
+            OptimisticLocks.check(User.class, userId, request.getVersion(), current.getVersion());
             current.setPasswordHash(passwordHash);
             current.setLastPasswordChange(LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)));
             userRepository.saveAndFlush(current);
@@ -274,9 +284,15 @@ public class UserService {
      * code is verified) and returns it with the provisioning URI for an authenticator app.
      */
     public TwoFactorSetupDto enableTwoFactor(Long userId) {
+        return enableTwoFactor(userId, null);
+    }
+
+    /** Starts two-factor setup, enforcing an optional optimistic-lock version on the account row. */
+    public TwoFactorSetupDto enableTwoFactor(Long userId, Long version) {
         log.debug("Starting 2FA setup for user ID: {}", userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
+        OptimisticLocks.check(User.class, userId, version, user.getVersion());
         if (Boolean.TRUE.equals(user.getTwoFactorEnabled())) {
             throw new InvalidStateException("Two-factor authentication is already enabled");
         }
@@ -295,9 +311,15 @@ public class UserService {
 
     /** Confirms setup by validating a code against the stored secret and activating 2FA on success. */
     public boolean verifyTwoFactor(Long userId, String code) {
+        return verifyTwoFactor(userId, code, null);
+    }
+
+    /** Confirms setup by validating a code, enforcing an optional optimistic-lock version on the account row. */
+    public boolean verifyTwoFactor(Long userId, String code, Long version) {
         log.debug("Verifying 2FA code for user ID: {}", userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
+        OptimisticLocks.check(User.class, userId, version, user.getVersion());
 
         var matched = totpService.matchingStep(user.getTwoFactorSecret(), code == null ? null : code.trim(), user.getLastTotpStep());
         if (matched.isEmpty()) {
@@ -313,9 +335,15 @@ public class UserService {
      * Disable two-factor authentication after validating a current, non-replayed code or a one-time recovery code.
      */
     public boolean disableTwoFactor(Long userId, String code) {
+        return disableTwoFactor(userId, code, null);
+    }
+
+    /** Disables two-factor authentication, enforcing an optional optimistic-lock version on the account row. */
+    public boolean disableTwoFactor(Long userId, String code, Long version) {
         log.debug("Disabling 2FA for user ID: {}", userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
+        OptimisticLocks.check(User.class, userId, version, user.getVersion());
 
         String trimmed = code == null ? null : code.trim();
         var matched = totpService.matchingStep(user.getTwoFactorSecret(), trimmed, user.getLastTotpStep());

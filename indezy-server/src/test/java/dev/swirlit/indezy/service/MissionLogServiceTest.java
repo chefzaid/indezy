@@ -146,7 +146,7 @@ class MissionLogServiceTest {
 
         // AI available
         service.setAi(ai);
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         when(ai.structured(eq(5L), eq(AiFeature.MISSION_LOG_SYNTHESIS), any(), any(), eq(MissionLogService.AiSynthesis.class),
             anyLong(), any())).thenReturn(new MissionLogService.AiSynthesis(List.of("  Cut p99 40%  ", "  "), "Strong renewal"));
         SynthesisResponse aiRes = service.synthesize(5L, 1L, 10L);
@@ -217,11 +217,11 @@ class MissionLogServiceTest {
         assertThat(noUser.bullets()).hasSize(5);
         assertThat(noUser.renewalPitch()).doesNotContain("(");
 
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(false, "off", false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(false, "off", false, null, Map.of(), 0, 10, Map.of(), null));
         assertThat(service.synthesize(5L, 1L, 10L).usedAi()).isFalse();
 
         // AI available but returns null/blank bullets -> falls back to deterministic; then returns valid bullet with null pitch
-        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of(), null));
         when(ai.structured(eq(5L), eq(AiFeature.MISSION_LOG_SYNTHESIS), any(), any(), eq(MissionLogService.AiSynthesis.class),
             anyLong(), any())).thenReturn(new MissionLogService.AiSynthesis(null, null));
         assertThat(service.synthesize(5L, 1L, 10L).usedAi()).isFalse();

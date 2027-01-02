@@ -18,7 +18,7 @@ import java.time.LocalDate;
 public record ContactInteractionDto(
     Long id,
     Long contactId,
-    String contactName,
+    @Size(max = 200) String contactName,
     @NotNull LocalDate occurredOn,
     @NotNull InteractionChannel channel,
     @NotNull InteractionDirection direction,
