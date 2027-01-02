@@ -744,7 +744,7 @@ test.describe('Pass 15 extended end-to-end flows', () => {
     await page.waitForLoadState('networkidle');
     await page.locator('[data-community-tab-requests]').click();
     await page.locator('[data-community-decline="claire_d"]').click();
-    await page.locator('mat-dialog-container button[color="warn"]').click();
+    await page.locator('mat-dialog-container mat-dialog-actions button').last().click();
     await expect.poll(() => declinedHandle).toBe('claire_d');
   });
 

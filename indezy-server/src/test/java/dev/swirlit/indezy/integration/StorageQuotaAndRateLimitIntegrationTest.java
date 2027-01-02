@@ -31,7 +31,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
     "indezy.security.permit-all=false",
     "indezy.storage.quota-bytes=2048",
-    "indezy.rate-limit.api-per-minute=8"
+    "indezy.rate-limit.api-per-minute=8",
+    "indezy.rate-limit.heavy-per-minute=8"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")

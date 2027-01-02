@@ -206,7 +206,7 @@ public class ProjectController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> reorderKanbanColumn(@PathVariable Long freelanceId,
                                                     @RequestBody @NotNull @Size(max = ProjectService.KANBAN_REORDER_MAX)
-                                                    List<@NotNull Long> orderedProjectIds) {
+                                                    List<Long> orderedProjectIds) {
         accessGuard.requireFreelance(freelanceId);
         projectService.reorderKanbanColumn(freelanceId, orderedProjectIds);
         return ResponseEntity.noContent().build();

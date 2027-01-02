@@ -811,7 +811,7 @@ test.describe('Pass 12 extended end-to-end flows', () => {
     await page.route('**/api/network/notifications/settings', route => route.fulfill({ json: { off: [], emailed: [] } }));
     await page.route('**/api/network/restrictions', route => route.fulfill({ json: { muted: [], blocked: [] } }));
     await page.route('**/api/network/invitations', route => route.fulfill({ json: [] }));
-    await page.route('**/api/network/membership/verification', async route => {
+    await page.route('**/api/network/membership/verification*', async route => {
       verifiedCalled = true;
       await route.fulfill({
         json: {

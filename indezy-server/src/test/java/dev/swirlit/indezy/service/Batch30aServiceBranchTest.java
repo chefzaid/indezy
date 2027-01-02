@@ -202,7 +202,7 @@ class Batch30aServiceBranchTest {
         // InboundEmailService.recordDeliveryProblem: bounce message > 255 chars truncated
         ContactRepository contactRepo = mock(ContactRepository.class);
         Contact c = new Contact();
-        when(contactRepo.findByEmailIgnoreCase("bob@example.com")).thenReturn(List.of(c));
+        when(contactRepo.findByLowerEmailIn(List.of("bob@example.com"))).thenReturn(List.of(c));
         Transactions tx = mock(Transactions.class);
         when(tx.write(any())).thenAnswer(inv -> ((Supplier<?>) inv.getArgument(0)).get());
         InboundEmailService inbound = new InboundEmailService(null, null, null, null, null, FIXED_CLOCK, tx);
@@ -212,7 +212,7 @@ class Batch30aServiceBranchTest {
             "{\"to\":[\"bob@example.com\"],\"bounce\":{\"message\":\"" + longMsg + "\"}}");
         ReflectionTestUtils.invokeMethod(inbound, "recordDeliveryProblem", "email.bounced", data);
         assertThat(c.getEmailBounceReason()).hasSize(255);
-        verify(contactRepo).save(c);
+        verify(contactRepo).saveAndFlush(c);
 
         // SavedSearchEmailService.claim: active user with emailVerified == false returns null
         SavedOfferSearchRepository searchRepo = mock(SavedOfferSearchRepository.class);

@@ -285,7 +285,7 @@ test.describe('Pass 9 extended end-to-end flows', () => {
         await route.continue();
       }
     });
-    await page.route('**/api/network/posts/101/preview/refresh', async route => {
+    await page.route('**/api/network/posts/101/preview/refresh*', async route => {
       previewRefreshed = true;
       ownPost['preview'] = { url: 'https://spring.io/blog', site: 'spring.io', title: 'Refreshed Spring Boot 4 Notes', description: 'Fresh summary' };
       await route.fulfill({ json: ownPost });

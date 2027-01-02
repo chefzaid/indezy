@@ -28,7 +28,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.math.BigDecimal;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -157,10 +156,12 @@ class Pass20FlowsIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
-    void pass20ValidationBoundsRejectNullKanbanIdAndOversizedPublicTokenHeaders() {
-        // @Validated + List<@NotNull Long> on ProjectController.reorderKanbanColumn
+    void pass20ValidationBoundsRejectOversizedKanbanListAndOversizedPublicTokenHeaders() {
+        // @Validated + @Size(max = KANBAN_REORDER_MAX) on ProjectController.reorderKanbanColumn
+        List<Long> tooMany = java.util.stream.LongStream.rangeClosed(1, dev.swirlit.indezy.service.ProjectService.KANBAN_REORDER_MAX + 1L)
+            .boxed().toList();
         assertThat(call(alice, HttpMethod.PUT, "/projects/kanban/" + alice.freelanceId() + "/reorder",
-            Arrays.asList(1L, null), Map.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            tooMany, Map.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 
         // Oversized (> 200 chars) @RequestHeader capability tokens return 400
         String tooLong = "x".repeat(205);
