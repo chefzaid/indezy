@@ -13,7 +13,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Subject, forkJoin, switchMap, takeUntil } from 'rxjs';
+import { Subject, switchMap, takeUntil } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { HttpErrorResponse } from '@angular/common/http';
@@ -50,10 +50,14 @@ import { ProjectInlineEntitiesHelper } from './project-inline-entities.helper';
 import { ProjectFormOfferPrefillHelper } from './project-form-offer-prefill.helper';
 import {
   attachOptionalRecruiterContact,
-  parsePositiveIntParam,
-  partitionReferenceEntities,
   resolveProjectSaveOperation
 } from './project-form-submission.helper';
+import {
+  applyInitialProjectQueryParams,
+  bindProjectFormReactivity,
+  handleProjectSaveError,
+  loadProjectReferenceEntities
+} from './project-form-lifecycle.helper';
 
 /** The value of a client or source the offer names and the workspace does not have yet: created when the form is saved. */
 export const NEW_RECORD = -1;
@@ -205,30 +209,11 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         description: initialPosting
       });
     }
-    this.projectForm.get('status')?.valueChanges
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(status => this.followStatus(status));
-    this.projectForm.get('pricingKind')?.valueChanges
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(kind => this.followPricingKind(kind));
-    this.projectForm.get('workMode')?.valueChanges
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(mode => this.followWorkMode(mode));
-    this.projectForm.get('middlemanId')?.valueChanges
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(middlemanId => {
-        if (!middlemanId) {
-          this.projectForm.get('nonSolicitationMonths')?.setValue('', { emitEvent: false });
-        }
-      });
-
-    const requestedStatus = this.route.snapshot.queryParamMap.get('status');
-    if (requestedStatus && this.statusOptions.includes(requestedStatus as ProjectStatus)) {
-      this.projectForm.patchValue({ status: requestedStatus });
-    }
-
-    const queryClientId = this.route.snapshot.queryParamMap.get('clientId');
-    const queryMiddlemanId = this.route.snapshot.queryParamMap.get('middlemanId');
+    bindProjectFormReactivity(this.projectForm, this.destroy$, {
+      onStatus: status => this.followStatus(status),
+      onPricingKind: kind => this.followPricingKind(kind),
+      onWorkMode: mode => this.followWorkMode(mode)
+    });
 
     this.route.params.pipe(takeUntil(this.destroy$)).subscribe(params => {
       this.loadProjectSub?.unsubscribe();
@@ -243,16 +228,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       }
     });
 
-    if (!this.isEditMode) {
-      const clientId = parsePositiveIntParam(queryClientId);
-      if (clientId) {
-        this.projectForm.patchValue({ clientId });
-      }
-      const middlemanId = parsePositiveIntParam(queryMiddlemanId);
-      if (middlemanId) {
-        this.projectForm.patchValue({ middlemanId });
-      }
-    }
+    applyInitialProjectQueryParams(this.route.snapshot.queryParamMap, this.projectForm, this.statusOptions, this.isEditMode);
   }
 
   /** Why it was refused is kept only while the opportunity is refused: abandoned or withdrawn. */
@@ -286,33 +262,26 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   private loadReferenceData(): void {
-    const freelanceId = this.currentUser?.id;
-    if (!freelanceId) { return; }
-
-    forkJoin({
-      clients: this.clientService.getByFreelanceId(freelanceId),
-      sources: this.sourceService.getByFreelanceId(freelanceId),
-      seasons: this.seasonService.getByFreelanceId(freelanceId)
-    })
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: ({ clients, sources, seasons }) => {
-          const partitioned = partitionReferenceEntities(clients, sources);
-          this.clients = partitioned.clients;
-          this.intermediaries = partitioned.intermediaries;
-          this.sources = partitioned.sources;
-          this.seasons = seasons;
-          // A new opportunity joins the running season unless another one (or "No season") was picked.
-          const seasonControl = this.projectForm.get('seasonId');
-          if (!this.isEditMode && !seasonControl?.dirty && !seasonControl?.value) {
-            seasonControl?.setValue(seasons.find(season => season.active)?.id ?? null);
-          }
-        },
-        error: (error) => {
-          console.error('Error loading clients and sources:', error);
-          this.notificationService.error('errors.loadingClients');
+    loadProjectReferenceEntities(
+      this.currentUser?.id,
+      {
+        clientService: this.clientService,
+        sourceService: this.sourceService,
+        seasonService: this.seasonService,
+        notificationService: this.notificationService
+      },
+      this.destroy$,
+      ({ clients, intermediaries, sources, seasons }) => {
+        this.clients = clients;
+        this.intermediaries = intermediaries;
+        this.sources = sources;
+        this.seasons = seasons;
+        const seasonControl = this.projectForm.get('seasonId');
+        if (!this.isEditMode && !seasonControl?.dirty && !seasonControl?.value) {
+          seasonControl?.setValue(seasons.find(season => season.active)?.id ?? null);
         }
-      });
+      }
+    );
   }
 
   private loadProjectSub?: import('rxjs').Subscription;
@@ -384,19 +353,10 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
           this.backNavigation.leaveForm(savedId ? ['/projects', savedId] : ['/projects'], savedId ? `/projects/${savedId}` : '/projects');
         },
         error: (error: HttpErrorResponse) => {
-          console.error('Error saving project:', error);
-          const inPipeline = fromOfferOrPosting && error?.status === 409;
-          if (this.isEditMode && error?.status === 409) {
-            this.notificationService.errorWithAction('errors.projectChangedMeanwhile', 'common.reload', 8000)
-              .pipe(takeUntil(this.destroy$))
-              .subscribe(() => {
-                this.projectForm.markAsPristine();
-                this.loadProject();
-              });
-          } else {
-            this.notificationService.error(inPipeline ? 'projects.offerLink.alreadyInPipeline'
-              : this.isEditMode ? 'errors.updatingProject' : 'errors.creatingProject');
-          }
+          handleProjectSaveError(error, { isEditMode: this.isEditMode, fromOfferOrPosting }, this.notificationService, this.destroy$, () => {
+            this.projectForm.markAsPristine();
+            this.loadProject();
+          });
           this.isSubmitting = false;
         }
       });

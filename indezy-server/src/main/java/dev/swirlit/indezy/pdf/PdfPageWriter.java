@@ -34,12 +34,6 @@ final class PdfPageWriter implements Closeable {
     /** Written at the foot of every page once the document is done, beside its page number; null for none. */
     private Zones zones = new Zones(null, null, null, null, null);
     private byte[] zoneLogoBytes;
-    /** The logo drawn in the zones while they are stamped. */
-    private PDImageXObject zoneImage;
-    /** The height of the logo in a zone, in points. */
-    private static final float ZONE_LOGO_HEIGHT = 12;
-    /** The size of the footer's and the header's zones. */
-    private static final float ZONE_SIZE = 7.5f;
 
     /** The room kept free at the top and the bottom of every page, in points (a letterhead's header and footer). */
     private final float keptTop;
@@ -320,87 +314,8 @@ final class PdfPageWriter implements Closeable {
 
     /** The zones under the bottom margin of every page and above the top one of the following pages. */
     private void stampFooters() throws IOException {
-        int pages = document.getNumberOfPages();
-        if (zones.empty() && pages < 2 && !footerRule) {
-            return;
-        }
-        float size = ZONE_SIZE;
-        float baseline = keptBottom - MARGIN / 2;
-        float top = pageSize.getHeight() - keptTop + MARGIN / 2;
-        float third = (pageSize.getWidth() - 2 * MARGIN) / 3 - 6;
-        zoneImage = null;
-        if (zoneLogoBytes != null) {
-            try {
-                zoneImage = PDImageXObject.createFromByteArray(document, zoneLogoBytes, "logo");
-            } catch (IOException | IllegalArgumentException unreadable) {
-                zoneImage = null;
-            }
-        }
-        for (int index = 0; index < pages; index++) {
-            try (PDPageContentStream stamp = new PDPageContentStream(document, document.getPage(index),
-                PDPageContentStream.AppendMode.APPEND, true, true)) {
-                stamp.setNonStrokingColor(0.35f, 0.35f, 0.35f);
-                if (footerRule) {
-                    stamp.setStrokingColor(0.35f, 0.35f, 0.35f);
-                    stamp.setLineWidth(0.4f);
-                    stamp.moveTo(MARGIN, baseline + size + 4);
-                    stamp.lineTo(pageSize.getWidth() - MARGIN, baseline + size + 4);
-                    stamp.stroke();
-                }
-                boolean thirds = zones.footerCenter() != null || zones.footerRight() != null;
-                String right = zones.footerRight() != null ? zones.footerRight() : pages > 1 ? "{{page}}/{{pages}}" : null;
-                float leftWidth = thirds ? third : pageSize.getWidth() - 2 * MARGIN - 40;
-                stampRow(stamp, baseline, Zones.paged(zones.footerLeft(), index + 1, pages), leftWidth,
-                    Zones.paged(zones.footerCenter(), index + 1, pages), Zones.paged(right, index + 1, pages), third);
-                if (index > 0) {
-                    stampRow(stamp, top, Zones.paged(zones.headerLeft(), index + 1, pages), pageSize.getWidth() / 2 - MARGIN - 6, null,
-                        Zones.paged(zones.headerRight(), index + 1, pages), pageSize.getWidth() / 2 - MARGIN - 6);
-                }
-            }
-        }
-    }
-
-    /** A row of zones: on the left, centred and on the right, each cut to its width. */
-    private void stampRow(PDPageContentStream stamp, float baseline, String left, float leftWidth, String center, String right,
-                          float width) throws IOException {
-        if (left != null) {
-            stampZone(stamp, baseline, left, leftWidth, -1);
-        }
-        if (center != null) {
-            stampZone(stamp, baseline, center, width, 0);
-        }
-        if (right != null) {
-            stampZone(stamp, baseline, right, width, 1);
-        }
-    }
-
-    /** One zone: the logo when it holds {@code {{logo}}} and there is one, then its text, at the left (-1), centre (0) or right (1). */
-    private void stampZone(PDPageContentStream stamp, float baseline, String zone, float width, int side) throws IOException {
-        float size = ZONE_SIZE;
-        boolean logo = zone.contains("{{logo}}") && zoneImage != null;
-        float logoWidth = logo ? zoneImage.getWidth() * ZONE_LOGO_HEIGHT / zoneImage.getHeight() : 0;
-        float gap = logo ? 4 : 0;
-        String text = ellipsize(zone.replace("{{logo}}", "").strip(), false, size, Math.max(0, width - logoWidth - gap));
-        float total = logoWidth + gap + (text.isEmpty() ? 0 : textWidth(text, false, size));
-        float x = side < 0 ? MARGIN : side == 0 ? (pageSize.getWidth() - total) / 2 : pageSize.getWidth() - MARGIN - total;
-        if (logo) {
-            stamp.drawImage(zoneImage, x, baseline - 2, logoWidth, ZONE_LOGO_HEIGHT);
-        }
-        if (!text.isEmpty()) {
-            writeAt(stamp, x + logoWidth + gap, baseline, text, size);
-        }
-    }
-
-    private void writeAt(PDPageContentStream stamp, float x, float baseline, String text, float size) throws IOException {
-        String drawable = sanitize(text, false);
-        if (drawable.isEmpty()) {
-            return;
-        }
-        stamp.beginText();
-        stamp.setFont(regular, size);
-        stamp.newLineAtOffset(x, baseline);
-        stamp.showText(drawable);
-        stamp.endText();
+        new PdfZoneStamper(this, new PdfZoneStamper.Config(document, pageSize, regular, keptTop, keptBottom,
+            zones, zoneLogoBytes, footerRule)).stampAll();
     }
 
     /** Goes on to a new page, whatever room is left. */
@@ -452,7 +367,7 @@ final class PdfPageWriter implements Closeable {
     }
 
     /** Drops control characters and replaces the ones the font has no glyph for, which PDFBox refuses to draw. */
-    private String sanitize(String text, boolean useBold) {
+    String sanitize(String text, boolean useBold) {
         if (text == null) {
             return "";
         }

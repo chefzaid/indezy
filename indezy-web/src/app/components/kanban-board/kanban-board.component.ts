@@ -40,9 +40,18 @@ import {
 } from '../../models/project.models';
 import { EnterOpensDirective } from '../../shared/directives/enter-opens.directive';
 import { CommuteService } from '../../services/commute/commute.service';
-import { commuteDistance, commuteRange } from '../../shared/utils/trip-time';
 import { countKey } from '../../shared/utils/count-key';
 import { resolvedLocale } from '../../shared/locale/app-locale';
+import {
+  KanbanCardMeta,
+  KanbanCommuteInfo,
+  buildCommutesMap,
+  buildKanbanCardMetaMap,
+  buildRatingStars,
+  computeDaysSinceActivity,
+  sortKanbanColumnCards,
+  statusFromContainerId
+} from './kanban-board-meta.helper';
 
 @Component({
   selector: 'app-kanban-board',
@@ -90,18 +99,12 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   private formatterLocale = '';
   private currencyFormatter?: Intl.NumberFormat;
   /** Precomputed card display metadata rebuilt when the board updates, avoiding repeated date/currency formatting during change detection. */
-  cardMeta = new Map<number, {
-    formattedRate: string | null;
-    formattedBudget: string | null;
-    ratingStars: string[];
-    daysSinceActivity: number | null;
-    stale: boolean;
-  }>();
+  cardMeta = new Map<number, KanbanCardMeta>();
   /**
    * Each opportunity's one-way drive off-peak then at rush hour ("≈ 18 min – 26 min") and its distance, when known,
    * whatever its work mode, and whether it exceeds the profile's longest.
    */
-  commutes = new Map<number, { time: string; distance: string | null; beyond: boolean }>();
+  commutes = new Map<number, KanbanCommuteInfo>();
   /** The opportunities a non-solicitation clause covers, with the clause. */
   clauses = new Map<number, NonSolicitation>();
 
@@ -167,18 +170,8 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   loadCommutes(): void {
     this.commutesSub?.unsubscribe();
     this.commutesSub = this.commuteService.getProjectsSortedByCommute(this.currentUserId!, 'DRIVING').pipe(takeUntil(this.destroy$)).subscribe({
-      next: results => {
-        this.commutes = new Map(results
-          .filter(result => result.project.id !== undefined)
-          .flatMap(result => {
-            const time = commuteRange(result.commute);
-            return time === null ? [] : [[result.project.id!, { time, distance: commuteDistance(result.commute),
-              beyond: result.commute?.beyondMaximum === true }] as const];
-          }));
-      },
-      error: () => {
-        this.commutes = new Map();
-      }
+      next: results => { this.commutes = buildCommutesMap(results); },
+      error: () => { this.commutes = new Map(); }
     });
   }
 
@@ -346,8 +339,7 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private getStatusFromContainerId(id: string): string | null {
-    const prefix = 'kanban-col-';
-    return id.startsWith(prefix) ? id.substring(prefix.length) : null;
+    return statusFromContainerId(id);
   }
 
   getColumns(): string[] {
@@ -399,44 +391,17 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   getRatingStars(rating?: number): string[] {
-    if (!rating) {return [];}
-    return new Array(rating).fill('star');
+    return buildRatingStars(rating);
   }
 
   /** Recomputes per-card formatted amounts, rating stars, and aging info once per board load. */
   rebuildCardMeta(): void {
-    const meta = new Map<number, {
-      formattedRate: string | null;
-      formattedBudget: string | null;
-      ratingStars: string[];
-      daysSinceActivity: number | null;
-      stale: boolean;
-    }>();
-    if (this.kanbanBoard) {
-      const threshold = this.kanbanBoard.inactivityDays;
-      for (const cards of Object.values(this.kanbanBoard.columns)) {
-        for (const card of cards) {
-          const days = this.getDaysSinceActivity(card);
-          meta.set(card.projectId, {
-            formattedRate: card.dailyRate ? this.formatCurrency(card.dailyRate) : null,
-            formattedBudget: card.fixedBudget ? this.formatCurrency(card.fixedBudget) : null,
-            ratingStars: this.getRatingStars(card.personalRating),
-            daysSinceActivity: days,
-            stale: days !== null && threshold !== undefined && days >= threshold
-          });
-        }
-      }
-    }
-    this.cardMeta = meta;
+    this.cardMeta = buildKanbanCardMetaMap(this.kanbanBoard, amount => this.formatCurrency(amount));
   }
 
   /** Whole days elapsed since the card's last activity, or null when unknown. */
   getDaysSinceActivity(card: KanbanProjectCardDto): number | null {
-    if (!card.updatedAt) {return null;}
-    const updated = new Date(card.updatedAt).getTime();
-    if (Number.isNaN(updated)) {return null;}
-    const diffMs = Date.now() - updated;
-    return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+    return computeDaysSinceActivity(card);
   }
 
   /** True when the card has had no activity past the stale threshold. */
@@ -487,12 +452,6 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
 
   /** Re-pin favorites to the top of a column after a toggle while preserving manual boardPosition ordering. */
   private sortColumn(status: string): void {
-    this.getCardsForColumn(status).sort((a, b) => {
-      const favDiff = Number(b.isFavorite ?? false) - Number(a.isFavorite ?? false);
-      if (favDiff !== 0) {
-        return favDiff;
-      }
-      return (a.boardPosition ?? Number.MAX_SAFE_INTEGER) - (b.boardPosition ?? Number.MAX_SAFE_INTEGER);
-    });
+    sortKanbanColumnCards(this.getCardsForColumn(status));
   }
 }

@@ -31,6 +31,11 @@ import { filterAvailabilityRecipients } from './availability-email.util';
 import * as availPersonal from './availability-personalisation.helper';
 import * as availRecipients from './availability-recipients.helper';
 import * as availDelivery from './availability-delivery.helper';
+import {
+  bootstrapAvailabilityData,
+  confirmAndCancelCampaignWaiting,
+  loadMissingClosestCvs
+} from './availability-bootstrap.helper';
 import { AvailabilityWaitingQueueComponent } from './availability-waiting-queue.component';
 import { ProspectionSequencePanelComponent } from './prospection-sequence-panel.component';
 
@@ -135,68 +140,25 @@ export class AvailabilityEmailsComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.optionalService(BookingService)?.page().pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe(page => {
-      this.bookingPage = page;
-    });
-    this.contacts.emailStatus?.()?.pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe(status => {
-      this.emailStatus = status;
-      this.changes.markForCheck();
-    });
     if (this.open) {
       this.write();
     }
-    // The members passing on missions that fit the profile best: to answer on the network rather than by email.
-    this.network.missions(0, { bestMatch: true, hideTaken: true }, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: page => {
-        this.memberMissions = (page.posts ?? []).slice(0, MEMBER_MISSIONS);
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.memberMissions = [];
-        this.changes.markForCheck();
-      }
-    });
-    this.contacts.availabilityRecipients().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: recipients => {
-        this.recipients = recipients;
-        this.loadClosestCvs();
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.recipients = [];
-        this.changes.markForCheck();
-      }
-    });
-    this.profiles.list(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: profiles => {
-        this.cvProfiles = profiles.filter(profile => !profile.archived);
-        this.loadClosestCvs();
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.cvProfiles = [];
-        this.changes.markForCheck();
-      }
-    });
-    this.emailTemplateService?.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: templates => {
-        this.emailTemplates = availPersonal.findSortedEmailTemplates(templates);
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.emailTemplates = [];
-        this.changes.markForCheck();
-      }
-    });
-    this.userService?.getUserProfile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: profile => {
-        this.userProfile = profile;
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.userProfile = null;
-        this.changes.markForCheck();
-      }
+    bootstrapAvailabilityData({
+      bookingService: this.optionalService(BookingService),
+      contacts: this.contacts,
+      network: this.network,
+      profiles: this.profiles,
+      emailTemplateService: this.emailTemplateService,
+      userService: this.userService,
+      destroyRef: this.destroyRef
+    }, MEMBER_MISSIONS, {
+      onBookingPage: page => { this.bookingPage = page; },
+      onEmailStatus: status => { this.emailStatus = status; this.changes.markForCheck(); },
+      onMemberMissions: posts => { this.memberMissions = posts; this.changes.markForCheck(); },
+      onRecipients: recipients => { this.recipients = recipients; this.loadClosestCvs(); this.changes.markForCheck(); },
+      onCvProfiles: profiles => { this.cvProfiles = profiles; this.loadClosestCvs(); this.changes.markForCheck(); },
+      onEmailTemplates: templates => { this.emailTemplates = templates; this.changes.markForCheck(); },
+      onUserProfile: profile => { this.userProfile = profile; this.changes.markForCheck(); }
     });
     this.loadWaiting();
     this.loadCampaigns();
@@ -220,18 +182,8 @@ export class AvailabilityEmailsComponent implements OnInit {
 
   /** Each listed contact's closest CV profile, 100 at a time, once both the contacts and the profiles are in. */
   private loadClosestCvs(): void {
-    if (!this.cvProfiles.length) {
-      return;
-    }
-    for (const batch of availPersonal.partitionMissingClosestCvIds(this.recipients, this.closestCv, TARGETS_AT_ONCE)) {
-      this.contacts.targetCvProfiles(batch).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: targets => {
-          (Array.isArray(targets) ? targets : []).forEach(target => this.closestCv.set(target.contactId, target.id));
-          this.changes.markForCheck();
-        },
-        error: () => undefined
-      });
-    }
+    loadMissingClosestCvs(this.contacts, this.destroyRef, this.cvProfiles, this.recipients, this.closestCv, TARGETS_AT_ONCE,
+      () => this.changes.markForCheck());
   }
 
   targetCv(recipient: AvailabilityRecipient): number | null {
@@ -294,33 +246,16 @@ export class AvailabilityEmailsComponent implements OnInit {
   private readonly cancellingCampaigns = new Set<number>();
 
   cancelCampaignWaiting(campaign: ProspectionCampaign): void {
-    if (this.cancellingCampaigns.has(campaign.id)) {
-      return;
-    }
-    this.confirm.confirm({
-      messageKey: 'availabilityEmails.cancelCampaignConfirm',
-      confirmKey: 'availabilityEmails.cancelCampaignWaiting',
-      danger: true
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed || this.cancellingCampaigns.has(campaign.id)) {
-        return;
-      }
-      this.cancellingCampaigns.add(campaign.id);
-      this.contacts.cancelCampaignScheduledEmails(campaign.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.cancellingCampaigns.delete(campaign.id);
-          this.notifications.success('availabilityEmails.cancelledAll');
+    confirmAndCancelCampaignWaiting(
+      this.confirm, this.contacts, this.notifications, this.destroyRef, this.cancellingCampaigns, campaign,
+      {
+        onCancelled: () => {
           this.loadWaiting();
           this.loadCampaigns();
-          this.changes.markForCheck();
         },
-        error: () => {
-          this.cancellingCampaigns.delete(campaign.id);
-          this.notifications.error('availabilityEmails.cancelFailed');
-          this.changes.markForCheck();
-        }
-      });
-    });
+        onDone: () => this.changes.markForCheck()
+      }
+    );
   }
 
   toggle(id: number): void {

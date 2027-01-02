@@ -33,14 +33,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Optional;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +67,6 @@ public class ContactEmailService {
     /** Opens stop being counted this long after sending. */
     static final Duration TRACKED_FOR = Duration.ofDays(30);
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final ResendMailer mailer;
     private final ContactEmailComposer composer;
@@ -256,7 +253,7 @@ public class ContactEmailService {
         }
         log.info("Sent email {} of workspace {} through Indezy, tracked: {}", prepared.interactionId(), freelanceId, message.track());
         if (prepared.copy() != null) {
-            sendCopy(prepared.copy());
+            ContactEmailTrackingHelper.sendCopy(mailer, prepared.copy());
         }
         return prepared.dto();
     }
@@ -321,14 +318,14 @@ public class ContactEmailService {
             .filter(project -> project.getFreelance() != null && freelanceId.equals(project.getFreelance().getId()))
             .orElse(null));
         interaction.setEmailSentAt(now);
-        interaction.setEmailToken(message.track() ? token() : null);
+        interaction.setEmailToken(message.track() ? ContactEmailTrackingHelper.token() : null);
         interaction.setEmailOpens(0);
         interaction.setCampaignId(message.campaignId());
-        interaction.setObjectionToken(message.campaignId() == null ? null : token());
+        interaction.setObjectionToken(message.campaignId() == null ? null : ContactEmailTrackingHelper.token());
         // Answers come back through Indezy when a reply address is set up: the exchange is marked answered, the answer forwarded.
         boolean replies = mailProperties != null && mailProperties.replies() &&
             mailProperties.replyDomain() != null && !mailProperties.replyDomain().isBlank();
-        interaction.setReplyToken(replies ? replyToken() : null);
+        interaction.setReplyToken(replies ? ContactEmailTrackingHelper.replyToken() : null);
         interactions.save(interaction);
 
         String sender = Stream.of(freelance.getFirstName(), freelance.getLastName()).filter(Objects::nonNull).map(String::strip)
@@ -393,15 +390,7 @@ public class ContactEmailService {
     /** Counts an open of the email whose tracking image holds {@code token}, unless too early or too late to mean one. */
     @Transactional
     public void opened(String token) {
-        if (token == null || token.isBlank()) {
-            return;
-        }
-        Instant now = clock.instant();
-        interactions.findByEmailToken(token).filter(interaction -> interaction.getEmailSentAt() != null)
-            .filter(interaction -> !now.isBefore(interaction.getEmailSentAt().plus(SCAN_DELAY)))
-            .filter(interaction -> now.isBefore(interaction.getEmailSentAt().plus(TRACKED_FOR)))
-            // Counted in the database itself: a mail client fetching the image twice at once counts twice, neither failing.
-            .ifPresent(interaction -> interactions.emailOpened(interaction.getId(), now));
+        ContactEmailTrackingHelper.opened(interactions, clock, token);
     }
 
     /** The contact an objection link names, null for none: whose email it was, and who sent it. */
@@ -410,12 +399,8 @@ public class ContactEmailService {
 
     /** Who an objection link is about, without changing anything; empty for an unknown link. */
     @Transactional(readOnly = true)
-    public java.util.Optional<Objection> objection(String token) {
-        if (token == null || token.isBlank()) {
-            return Optional.empty();
-        }
-        return interactions.findByObjectionToken(token).map(interaction -> new Objection(interaction.getContact().getFullName(),
-            senderOf(interaction.getContact())));
+    public Optional<Objection> objection(String token) {
+        return ContactEmailTrackingHelper.objection(interactions, token);
     }
 
     /**
@@ -425,58 +410,6 @@ public class ContactEmailService {
      */
     @Transactional
     public boolean object(String token) {
-        if (token == null || token.isBlank()) {
-            return false;
-        }
-        java.util.Optional<ContactInteraction> found = interactions.findByObjectionToken(token);
-        if (found.isEmpty()) {
-            return false;
-        }
-        Contact contact = found.get().getContact();
-        if (!Boolean.TRUE.equals(contact.getDoNotContact())) {
-            contact.setDoNotContact(true);
-            ContactInteraction objection = new ContactInteraction();
-            objection.setContact(contact);
-            objection.setOccurredOn(LocalDate.now(clock.withZone(PARIS)));
-            objection.setChannel(InteractionChannel.EMAIL);
-            objection.setDirection(InteractionDirection.INCOMING);
-            objection.setSummary("Asked not to be contacted again (link in a prospecting email)");
-            interactions.save(objection);
-        }
-        ProspectionSequenceService sequences = this.prospectionSequences;
-        if (sequences != null && contact.getId() != null) {
-            sequences.stopForContact(contact.getId(), dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
-        }
-        return true;
-    }
-
-    private String senderOf(Contact contact) {
-        Freelance freelance = contact.getFreelance();
-        String name = freelance == null ? "" : Stream.of(freelance.getFirstName(), freelance.getLastName()).filter(Objects::nonNull)
-            .map(String::strip).filter(part -> !part.isEmpty()).collect(Collectors.joining(" "));
-        return name.isEmpty() ? "Indezy" : name;
-    }
-
-    private void sendCopy(Email copy) {
-        try {
-            mailer.send(copy);
-        } catch (MailException e) {
-            log.warn("The copy of an email sent through Indezy did not go: {}", e.getMessage());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    /** 160 random bits in lower-case hex: a reply address's local part stays under 64 characters and survives lower-casing. */
-    private static String replyToken() {
-        byte[] bytes = new byte[20];
-        RANDOM.nextBytes(bytes);
-        return java.util.HexFormat.of().formatHex(bytes);
-    }
-
-    private static String token() {
-        byte[] bytes = new byte[32];
-        RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return ContactEmailTrackingHelper.object(interactions, clock, prospectionSequences, token);
     }
 }

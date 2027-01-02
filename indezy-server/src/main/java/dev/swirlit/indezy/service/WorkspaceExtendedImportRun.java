@@ -2,24 +2,18 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.ActivityReportDto;
 import dev.swirlit.indezy.dto.ActivityReportUpdateRequest;
-import dev.swirlit.indezy.dto.BillingIdentityDto;
 import dev.swirlit.indezy.dto.ContactInteractionDto;
 import dev.swirlit.indezy.dto.ContactRelationDto;
 import dev.swirlit.indezy.dto.ContactRelationRequest;
 import dev.swirlit.indezy.dto.EmailTemplateDto;
-import dev.swirlit.indezy.dto.ExpenseDtos;
-import dev.swirlit.indezy.dto.InvoiceDtos;
 import dev.swirlit.indezy.dto.PipelineTemplateDto;
 import dev.swirlit.indezy.dto.PipelineTemplateStepsRequest;
 import dev.swirlit.indezy.dto.PurchaseOrderDtos;
-import dev.swirlit.indezy.dto.QuoteDtos;
 import dev.swirlit.indezy.dto.SavedOfferSearchDto;
 import dev.swirlit.indezy.dto.SavedOfferSearchRequest;
 import dev.swirlit.indezy.dto.WorkspaceImportFile;
 import dev.swirlit.indezy.dto.WorkspaceImportReport;
 import dev.swirlit.indezy.dto.WorkspaceImportReport.Kind;
-import dev.swirlit.indezy.model.enums.InvoiceKind;
-import dev.swirlit.indezy.util.BillingText;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 
@@ -63,10 +57,7 @@ final class WorkspaceExtendedImportRun {
             return List.of();
         }
         List<WorkspaceImportReport.Section> sections = new ArrayList<>();
-        sections.add(billing(file));
-        sections.add(invoices(file.invoices()));
-        sections.add(quotes(file.quotes()));
-        sections.add(expenses(file.expenses()));
+        new WorkspaceBillingImportSections(freelanceId, extended, validator, apply, clientIds, projectIds).run(sections, file);
         sections.add(activityReports(file.activityReports()));
         sections.add(purchaseOrders(file.purchaseOrders()));
         sections.add(contactInteractions(file.contactInteractions()));
@@ -77,157 +68,6 @@ final class WorkspaceExtendedImportRun {
         sections.add(offerSearches(file.offerSearches()));
         new WorkspaceWaveImportSections(freelanceId, extended, validator, apply, contactIds, projectIds).run(sections, file);
         return sections;
-    }
-
-    private WorkspaceImportReport.Section billing(WorkspaceImportFile file) {
-        ImportSectionBuilder section = new ImportSectionBuilder(Kind.BILLING);
-        if (!file.hasBillingData()) {
-            return section.build();
-        }
-        BillingIdentityDto incoming = file.billing();
-        String label = blank(incoming.legalName()) != null ? incoming.legalName() : "Billing identity";
-        BillingIdentityDto existing = extended.getBilling().get(freelanceId);
-        if (blank(existing.legalName()) != null || blank(existing.siret()) != null) {
-            section.duplicate(label);
-            return section.build();
-        }
-        if (blank(incoming.iban()) != null && !BillingText.isIban(incoming.iban())) {
-            section.invalid(label, "Invalid IBAN");
-            return section.build();
-        }
-        String err = violations(incoming);
-        if (!err.isEmpty()) {
-            section.invalid(label, err);
-            return section.build();
-        }
-        if (apply) {
-            extended.getBilling().importIdentity(freelanceId, incoming);
-        }
-        section.add(label);
-        return section.build();
-    }
-
-    private WorkspaceImportReport.Section invoices(List<InvoiceDtos.Invoice> items) {
-        ImportSectionBuilder section = new ImportSectionBuilder(Kind.INVOICES);
-        Set<String> existing = new HashSet<>();
-        for (InvoiceDtos.Invoice current : extended.getInvoices().list(freelanceId)) {
-            if (blank(current.number()) != null) {
-                existing.add("num:" + current.number().strip());
-            }
-            existing.add(invoiceStructKey(String.valueOf(current.clientId()), current.periodStart(), current.periodEnd(), current.lines()));
-        }
-        for (InvoiceDtos.Invoice inv : items) {
-            String label = blank(inv.number()) != null ? inv.number() : Objects.toString(inv.clientName(), "Invoice");
-            if (inv.kind() == InvoiceKind.CREDIT_NOTE) {
-                section.invalid(label, "Credit notes are linked to issued invoices and cannot be imported standalone");
-                continue;
-            }
-            Long mappedClient = inv.clientId() == null ? null : clientIds.get(inv.clientId());
-            if (mappedClient == null) {
-                section.invalid(label, "Its client is not in the file");
-                continue;
-            }
-            String structKey = invoiceStructKey(keyId(inv.clientId(), mappedClient), inv.periodStart(), inv.periodEnd(), inv.lines());
-            boolean dup = (blank(inv.number()) != null && existing.contains("num:" + inv.number().strip())) || existing.contains(structKey);
-            if (dup) {
-                section.duplicate(label);
-                continue;
-            }
-            Long mappedProject = inv.projectId() == null ? null : projectIds.get(inv.projectId());
-            InvoiceDtos.Draft draft = new InvoiceDtos.Draft(mappedClient, mappedProject, inv.periodStart(), inv.periodEnd(),
-                inv.language(), inv.notes(), inv.lines(), inv.currency(), inv.exchangeRate(), null, null, inv.vatTreatment());
-            String err = violations(draft);
-            if (!err.isEmpty()) {
-                section.invalid(label, err);
-                continue;
-            }
-            if (apply) {
-                extended.getInvoices().create(freelanceId, draft);
-            }
-            if (blank(inv.number()) != null) {
-                existing.add("num:" + inv.number().strip());
-            }
-            existing.add(structKey);
-            section.add(label);
-        }
-        return section.build();
-    }
-
-    private WorkspaceImportReport.Section quotes(List<QuoteDtos.Quote> items) {
-        ImportSectionBuilder section = new ImportSectionBuilder(Kind.QUOTES);
-        Set<String> existing = new HashSet<>();
-        for (QuoteDtos.Quote current : extended.getQuotes().list(freelanceId)) {
-            if (blank(current.number()) != null) {
-                existing.add("num:" + current.number().strip());
-            }
-            existing.add(quoteStructKey(String.valueOf(current.clientId()), current.validityDays(), current.lines()));
-        }
-        for (QuoteDtos.Quote quote : items) {
-            String label = blank(quote.number()) != null ? quote.number() : Objects.toString(quote.clientName(), "Quote");
-            Long mappedClient = quote.clientId() == null ? null : clientIds.get(quote.clientId());
-            if (mappedClient == null) {
-                section.invalid(label, "Its client is not in the file");
-                continue;
-            }
-            String structKey = quoteStructKey(keyId(quote.clientId(), mappedClient), quote.validityDays(), quote.lines());
-            boolean dup = (blank(quote.number()) != null && existing.contains("num:" + quote.number().strip())) || existing.contains(structKey);
-            if (dup) {
-                section.duplicate(label);
-                continue;
-            }
-            Long mappedProject = quote.projectId() == null ? null : projectIds.get(quote.projectId());
-            QuoteDtos.Draft draft = new QuoteDtos.Draft(mappedClient, mappedProject, quote.language(),
-                quote.validityDays() > 0 ? quote.validityDays() : null, quote.depositPercent(), quote.notes(),
-                quote.lines(), null, quote.currency());
-            String err = violations(draft);
-            if (!err.isEmpty()) {
-                section.invalid(label, err);
-                continue;
-            }
-            if (apply) {
-                extended.getQuotes().create(freelanceId, draft);
-            }
-            if (blank(quote.number()) != null) {
-                existing.add("num:" + quote.number().strip());
-            }
-            existing.add(structKey);
-            section.add(label);
-        }
-        return section.build();
-    }
-
-    private WorkspaceImportReport.Section expenses(List<ExpenseDtos.Expense> items) {
-        ImportSectionBuilder section = new ImportSectionBuilder(Kind.EXPENSES);
-        Set<String> existing = extended.getExpenses().list(freelanceId, null).stream()
-            .map(WorkspaceExtendedImportRun::expenseKey).collect(Collectors.toCollection(HashSet::new));
-        for (ExpenseDtos.Expense expense : items) {
-            String label = blank(expense.label()) != null ? expense.label() :
-                (expense.category() + " " + Objects.toString(expense.spentOn(), ""));
-            String key = expenseKey(expense);
-            if (existing.contains(key)) {
-                section.duplicate(label);
-                continue;
-            }
-            Long mappedProject = expense.projectId() == null ? null : projectIds.get(expense.projectId());
-            if (Objects.equals(mappedProject, WorkspaceImportRun.PENDING)) {
-                mappedProject = null;
-            }
-            boolean safeRebillable = Boolean.TRUE.equals(expense.rebillable()) && mappedProject != null;
-            ExpenseDtos.Draft draft = new ExpenseDtos.Draft(expense.spentOn(), expense.label(), expense.category(),
-                expense.amount(), expense.vat(), expense.vatRate(), mappedProject, expense.notes(), null,
-                safeRebillable, expense.distanceKm(), null);
-            String err = violations(draft);
-            if (!err.isEmpty()) {
-                section.invalid(label, err);
-                continue;
-            }
-            if (apply) {
-                extended.getExpenses().importExported(freelanceId, expense, mappedProject);
-            }
-            existing.add(key);
-            section.add(label);
-        }
-        return section.build();
     }
 
     private WorkspaceImportReport.Section activityReports(List<ActivityReportDto> items) {
@@ -459,25 +299,6 @@ final class WorkspaceExtendedImportRun {
         return mappedId == WorkspaceImportRun.PENDING ? "new:" + fileId : String.valueOf(mappedId);
     }
 
-    private static String invoiceStructKey(String clientKey, java.time.LocalDate periodStart, java.time.LocalDate periodEnd,
-                                           List<InvoiceDtos.Line> lines) {
-        String lineSig = lines.stream()
-            .map(l -> ImportWorkspaceIndex.name(l.description()) + ":" + l.quantity() + ":" + l.unitPrice())
-            .collect(Collectors.joining(";"));
-        return clientKey + "|" + periodStart + "|" + periodEnd + "|" + lineSig;
-    }
-
-    private static String quoteStructKey(String clientKey, int validityDays, List<InvoiceDtos.Line> lines) {
-        String lineSig = lines.stream()
-            .map(l -> ImportWorkspaceIndex.name(l.description()) + ":" + l.quantity() + ":" + l.unitPrice())
-            .collect(Collectors.joining(";"));
-        return clientKey + "|" + validityDays + "|" + lineSig;
-    }
-
-    private static String expenseKey(ExpenseDtos.Expense expense) {
-        return expense.spentOn() + "|" + expense.category() + "|" + expense.amount() + "|" + ImportWorkspaceIndex.name(expense.label());
-    }
-
     private static String interactionKey(String contactKey, ContactInteractionDto item) {
         return contactKey + "|" + item.occurredOn() + "|" + item.channel() + "|" + item.direction() + "|" +
             ImportWorkspaceIndex.name(item.summary());
@@ -490,9 +311,5 @@ final class WorkspaceExtendedImportRun {
     private <T> String violations(T item) {
         Set<ConstraintViolation<T>> found = validator.validate(item);
         return found.stream().map(v -> v.getMessage()).sorted().collect(Collectors.joining(", "));
-    }
-
-    private static String blank(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 }

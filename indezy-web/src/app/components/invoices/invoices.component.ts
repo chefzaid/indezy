@@ -16,7 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subject, Subscription, debounceTime, finalize, forkJoin, of } from 'rxjs';
+import { Observable, Subject, Subscription, debounceTime, forkJoin, of } from 'rxjs';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
 import { BillingIdentity, CURRENCY_SYMBOLS, Expense, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
@@ -31,21 +31,19 @@ import { ConfirmDialogService } from '../../shared/services/confirm-dialog.servi
 import { changedMeanwhile, invoiceErrorKey } from './invoice-errors';
 import {
   buildInvoiceDraftDialogData,
-  buildIssueDialogData,
-  buildMarkPaidDialogData,
-  mergePaidInvoices,
   mergeUpdatedInvoice,
-  openInvoiceBankDialog,
-  openInvoiceDateDialog,
   openInvoiceDraftDialog,
   openInvoiceEmailDialog,
-  openInvoiceReminderDialog,
   openInvoiceReportDialog,
-  resolveIssueRequest,
-  resolvePaidRequest,
-  resolveUnpaidRequest,
   summarizeInvoiceExpenses
 } from './invoice-actions.helper';
+import {
+  runIssueInvoice,
+  runMarkPaidInvoice,
+  runMarkUnpaidInvoice,
+  runMatchStatement,
+  runRemindInvoice
+} from './invoice-payment-and-reminder.helper';
 import {
   buildInvoiceDraftSaveRequest,
   confirmAndDeleteInvoice,
@@ -65,7 +63,6 @@ import { ClientSharesComponent } from './client-shares/client-shares.component';
 import { RevenueCeilingsComponent } from './revenue-ceilings/revenue-ceilings.component';
 import { ContributionsComponent } from './contributions/contributions.component';
 import { TaxCalendarComponent } from './tax-calendar/tax-calendar.component';
-import { InvoicePaymentDialogResult } from './date-dialog/invoice-date-dialog.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { countKey } from '../../shared/utils/count-key';
@@ -296,52 +293,28 @@ export class InvoicesComponent implements OnInit {
   }
 
   issue(invoice: Invoice): void {
-    if (this.busyInvoiceIds.has(invoice.id)) {
-      return;
-    }
-    openInvoiceDateDialog<string>(this.dialog, buildIssueDialogData(new Date().toLocaleDateString('sv')))
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(date => {
-        if (!date || this.busyInvoiceIds.has(invoice.id)) {
-          return;
-        }
-        this.busyInvoiceIds.add(invoice.id);
-        this.cdr.markForCheck();
-        const clearBusy = (): void => {
-          this.busyInvoiceIds.delete(invoice.id);
-          this.cdr.markForCheck();
-        };
-        this.apply(resolveIssueRequest(this.invoiceService, invoice, date), 'invoices.issued', clearBusy, clearBusy);
-      });
+    runIssueInvoice(this.dialog, this.invoiceService, this.destroyRef, this.busyInvoiceIds, invoice,
+      () => this.cdr.markForCheck(), (req, key, saved, failed) => this.apply(req, key, saved, failed));
   }
 
   /** Matches a bank statement with the invoices awaiting payment, then shows those marked paid from it. */
   matchStatement(): void {
-    openInvoiceBankDialog(this.dialog, this.invoices).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(paid => {
-      if (paid?.length) {
-        this.invoices = mergePaidInvoices(this.invoices, paid);
-        this.taxRefreshKey++;
-        this.notifications.success(countKey('invoices.bank.done', paid.length), 4000, { count: paid.length });
-        this.cdr.markForCheck();
-      }
+    runMatchStatement(this.dialog, this.notifications, this.destroyRef, () => this.invoices, merged => {
+      this.invoices = merged;
+      this.taxRefreshKey++;
+      this.cdr.markForCheck();
     });
   }
 
   /** Opens the payment reminder of an overdue invoice, for one of its client's contacts. */
   remind(invoice: Invoice): void {
-    openInvoiceReminderDialog(this.dialog, invoice, this.translate, this.invoiceService)
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
-        if (result === 'conflict') {
-          this.notifications.error('errors.recordChangedMeanwhile');
-          this.reload();
-          return;
-        }
-        if (result && typeof result === 'object') {
-          const reminded = result as Invoice;
-          this.invoices = this.invoices.map(kept => kept.id === reminded.id ? reminded : kept);
-          this.cdr.markForCheck();
-        }
-      });
+    runRemindInvoice(this.dialog, this.translate, this.invoiceService, this.notifications, this.destroyRef, invoice, {
+      onConflict: () => this.reload(),
+      onUpdated: reminded => {
+        this.invoices = this.invoices.map(kept => kept.id === reminded.id ? reminded : kept);
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   /** Opens a prefilled email dialog to send an issued invoice, deposit invoice, or credit note to one of its client's contacts. */
@@ -355,14 +328,8 @@ export class InvoicesComponent implements OnInit {
   }
 
   markPaid(invoice: Invoice): void {
-    openInvoiceDateDialog<string | InvoicePaymentDialogResult>(
-      this.dialog,
-      buildMarkPaidDialogData(invoice, new Date().toLocaleDateString('sv'), this.symbol(invoice))
-    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
-      if (result) {
-        this.apply(resolvePaidRequest(this.invoiceService, invoice, result), 'invoices.paidDone');
-      }
-    });
+    runMarkPaidInvoice(this.dialog, this.invoiceService, this.destroyRef, invoice, this.symbol(invoice),
+      (req, key) => this.apply(req, key));
   }
 
   creatingCreditNote = false;
@@ -393,15 +360,8 @@ export class InvoicesComponent implements OnInit {
   readonly busyInvoiceIds = new Set<number>();
 
   markUnpaid(invoice: Invoice): void {
-    if (this.busyInvoiceIds.has(invoice.id)) {
-      return;
-    }
-    this.busyInvoiceIds.add(invoice.id);
-    this.cdr.markForCheck();
-    this.apply(resolveUnpaidRequest(this.invoiceService, invoice).pipe(finalize(() => {
-      this.busyInvoiceIds.delete(invoice.id);
-      this.cdr.markForCheck();
-    })), 'invoices.unpaidDone');
+    runMarkUnpaidInvoice(this.invoiceService, this.busyInvoiceIds, invoice,
+      () => this.cdr.markForCheck(), (req, key) => this.apply(req, key));
   }
 
   remove(invoice: Invoice): void {

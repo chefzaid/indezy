@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, inject, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
-import { interval } from 'rxjs';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -20,14 +19,12 @@ import { NetworkNoticesService } from '../../../services/network/network-notices
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { OfferService } from '../../../services/offer/offer.service';
 import {
-  buildBoardOffersQuery,
   buildFeedUrlParams,
   formatBoardOfferRate,
   hasActiveMissionFilters,
   parseFeedUrlState
 } from './network-feed-mission-filter.helper';
 import {
-  collectUnmatchedMissionIds,
   confirmAndDeleteFeedPost,
   confirmAndResetForYouDismissals,
   dismissFeedPostWithUndo,
@@ -36,6 +33,12 @@ import {
   readAndClearSharedDraft,
   resolveFeedPageRequest
 } from './network-feed-stream.helper';
+import {
+  buildComposerDraftPayload,
+  fetchFeedBoardOffers,
+  fetchUnmatchedMissionScores,
+  subscribeFeedSideData
+} from './network-feed-composer-ui.helper';
 import { runKeepFeedDraft, runPublishFeedPost } from './network-feed-publishing.helper';
 import { CapabilitiesService } from '../../../services/admin/capabilities.service';
 import { NetworkService } from '../../../services/network/network.service';
@@ -136,11 +139,13 @@ export class NetworkFeedComponent implements OnInit {
     this.prefill();
     this.restoreFromUrl();
     this.load(0);
-    this.network.followedTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: tags => this.tags = tags, error: () => this.tags = [] });
-    this.network.suggestions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: suggestions => this.suggestions = suggestions, error: () => this.suggestions = [] });
-    this.network.trendingTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: trending => this.trending = trending, error: () => this.trending = [] });
-    interval(NEWER_EVERY_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.checkNewer());
-    this.network.membership().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: membership => this.me = membership.card, error: () => this.me = null });
+    subscribeFeedSideData(this.network, this.destroyRef, NEWER_EVERY_MS, {
+      onTags: tags => { this.tags = tags; },
+      onSuggestions: suggestions => { this.suggestions = suggestions; },
+      onTrending: trending => { this.trending = trending; },
+      onMe: me => { this.me = me; },
+      onTickNewer: () => this.checkNewer()
+    });
   }
 
   private restoreFromUrl(): void {
@@ -273,16 +278,9 @@ export class NetworkFeedComponent implements OnInit {
 
   /** Reads how the missions just shown fit the profile. */
   private loadMatches(shown: NetworkPost[]): void {
-    const ids = collectUnmatchedMissionIds(shown, this.matches);
-    if (!ids.length) {
-      return;
-    }
-    this.network.missionMatches(ids).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: found => {
-        this.matches = { ...this.matches, ...found };
-        this.changes.markForCheck();
-      },
-      error: () => undefined
+    fetchUnmatchedMissionScores(this.network, this.destroyRef, shown, this.matches, merged => {
+      this.matches = merged;
+      this.changes.markForCheck();
     });
   }
 
@@ -310,19 +308,16 @@ export class NetworkFeedComponent implements OnInit {
   /** The offer feed's best matches for the reader's profile (forwarding skill, city, remote and rate filters). */
   private loadBoardOffers(): void {
     this.boardOffersSub?.unsubscribe();
-    if (this.capabilities.snapshot().features.OFFER_FEED !== true) {
-      this.boardOffers = null;
-      return;
-    }
-    const { query, allParams } = buildBoardOffersQuery(this.missionFilters.getRawValue(), BOARD_OFFERS);
-    this.boardAll = allParams;
-    this.boardOffersSub = this.offers.searchQuietly(query).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: found => {
-        this.boardOffers = found.content;
-        this.changes.markForCheck();
-      },
-      error: () => this.boardOffers = null
-    });
+    this.boardOffersSub = fetchFeedBoardOffers(
+      this.capabilities, this.offers, this.destroyRef, this.missionFilters.getRawValue(), BOARD_OFFERS,
+      {
+        onAllParams: params => { this.boardAll = params; },
+        onOffers: list => {
+          this.boardOffers = list;
+          this.changes.markForCheck();
+        }
+      }
+    );
   }
 
   /** The rate range of an offer, in euros a day. */
@@ -427,13 +422,7 @@ export class NetworkFeedComponent implements OnInit {
       this.confidentiality,
       this.network,
       this.notifications,
-      {
-        text,
-        kind: this.kindFields?.kind.value ?? 'POST',
-        facts: this.kindFields?.facts() ?? null,
-        poll: this.kindFields?.poll() ?? null,
-        files: this.filePicker?.refs() ?? []
-      },
+      buildComposerDraftPayload(text, this.kindFields, this.filePicker),
       {
         onAnonymized: anonymized => this.draft.setValue(anonymized),
         onPosted: post => {
@@ -463,13 +452,7 @@ export class NetworkFeedComponent implements OnInit {
     runKeepFeedDraft(
       this.network,
       this.notifications,
-      {
-        text,
-        kind: this.kindFields?.kind.value ?? 'POST',
-        facts: this.kindFields?.facts() ?? null,
-        poll: this.kindFields?.poll() ?? null,
-        files: this.filePicker?.refs() ?? []
-      },
+      buildComposerDraftPayload(text, this.kindFields, this.filePicker),
       this.scheduleAt.value,
       {
         onSaved: () => {
