@@ -1,0 +1,155 @@
+@if (forwarded().length > 0) {
+  <mat-card class="rep-banner" data-forwarded-receipts-banner>
+    <mat-card-content>
+      <div class="rep-banner-head">
+        <mat-icon aria-hidden="true">mark_email_unread</mat-icon>
+        <strong>{{ 'expenses.forwarded.bannerTitle' | translate:{ count: forwarded().length } }}</strong>
+      </div>
+      <ul class="rep-list">
+        @for (d of forwarded(); track d.id) {
+          <li class="rep-item">
+            <div>
+              <strong>{{ d.label || d.subject || ('expenses.categories.' + d.category | translate) }}</strong>
+              <span class="rep-meta">{{ d.spentOn }} · {{ d.amountTtc ? (d.amountTtc | number:'1.2-2') + ' €' : '—' }}</span>
+            </div>
+            <div class="rep-actions">
+              @if (!d.amountTtc) {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="rep-inline-amt">
+                  <mat-label>{{ 'expenses.amount' | translate }}</mat-label>
+                  <input matInput type="number" min="0.01" step="0.01"
+                    [ngModel]="forwardedAmounts()[d.id] ?? null"
+                    (ngModelChange)="setForwardedAmount(d.id, $event)" data-forwarded-amount>
+                  <span matTextSuffix>€</span>
+                </mat-form-field>
+              }
+              <button mat-stroked-button color="primary" type="button" [disabled]="busy() || !effectiveForwardedAmount(d)"
+                (click)="confirmForwarded(d)" data-confirm-forwarded>
+                <mat-icon>check</mat-icon>{{ 'expenses.forwarded.confirm' | translate }}
+              </button>
+              <button mat-button type="button" [disabled]="busy()" (click)="dismissForwarded(d)">
+                {{ 'expenses.forwarded.dismiss' | translate }}
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    </mat-card-content>
+  </mat-card>
+}
+
+<mat-card class="rep-card" data-recurring-expenses-panel>
+  <mat-card-header class="rep-header">
+    <mat-card-title>
+      <mat-icon aria-hidden="true">autorenew</mat-icon>
+      {{ 'expenses.recurring.title' | translate }}
+    </mat-card-title>
+    <button mat-button type="button" (click)="expanded.set(!expanded())" [attr.aria-expanded]="expanded()" data-toggle-recurring>
+      <mat-icon>{{ expanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
+      {{ (expanded() ? 'common.close' : 'expenses.recurring.manage') | translate }}
+    </button>
+  </mat-card-header>
+
+  @if (expanded()) {
+    <mat-card-content class="rep-body">
+      @if (forwarding(); as fwd) {
+        <div class="rep-forward-box">
+          <div class="rep-forward-text">
+            <strong>{{ 'expenses.forwarded.addressTitle' | translate }}</strong>
+            <code>{{ fwd.address }}</code>
+          </div>
+          <div class="rep-actions">
+            <button mat-stroked-button type="button" (click)="copyAddress(fwd.address)">
+              <mat-icon>content_copy</mat-icon>{{ 'common.copy' | translate }}
+            </button>
+            <button mat-button type="button" [disabled]="busy()" (click)="rotateAddress()">
+              <mat-icon>refresh</mat-icon>{{ 'expenses.forwarded.rotate' | translate }}
+            </button>
+          </div>
+        </div>
+      }
+
+      <div class="rep-form">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'expenses.recurring.label' | translate }}</mat-label>
+          <input matInput autocomplete="off" maxlength="200" [ngModel]="label()" (ngModelChange)="label.set($event)" data-rec-label>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'expenses.amount' | translate }}</mat-label>
+          <input matInput type="number" min="0.01" step="0.01" [ngModel]="amountTtc()" (ngModelChange)="amountTtc.set($event)" data-rec-amount>
+          <span matTextSuffix>€</span>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'expenses.category' | translate }}</mat-label>
+          <mat-select [ngModel]="category()" (ngModelChange)="onCategoryChange($event)">
+            @for (cat of commonCategories; track cat) {
+              <mat-option [value]="cat">{{ 'expenses.categories.' + cat | translate }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'expenses.vatRate' | translate }}</mat-label>
+          <mat-select [ngModel]="vatRate()" (ngModelChange)="vatRate.set($event)" data-rec-vat>
+            @for (rate of vatRates; track rate) {
+              <mat-option [value]="rate">{{ rate }} %</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'expenses.recurring.frequency' | translate }}</mat-label>
+          <mat-select [ngModel]="frequency()" (ngModelChange)="frequency.set($event)">
+            <mat-option value="MONTHLY">{{ 'expenses.recurring.frequencies.MONTHLY' | translate }}</mat-option>
+            <mat-option value="QUARTERLY">{{ 'expenses.recurring.frequencies.QUARTERLY' | translate }}</mat-option>
+            <mat-option value="ANNUAL">{{ 'expenses.recurring.frequencies.ANNUAL' | translate }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'expenses.recurring.dayOfMonth' | translate }}</mat-label>
+          <input matInput type="number" min="1" max="28" [ngModel]="dayOfMonth()" (ngModelChange)="dayOfMonth.set($event)" data-rec-day>
+        </mat-form-field>
+        <div class="rep-form-actions">
+          <button mat-raised-button color="primary" type="button" [disabled]="!label().trim() || !amountTtc()"
+            (click)="editingId() !== null ? saveEdit() : addRecurring()" data-rec-add>
+            <mat-icon>{{ editingId() !== null ? 'save' : 'add' }}</mat-icon>
+            {{ (editingId() !== null ? 'common.save' : 'expenses.recurring.add') | translate }}
+          </button>
+          @if (editingId() !== null) {
+            <button mat-button type="button" (click)="cancelEdit()" data-rec-cancel-edit>
+              {{ 'common.cancel' | translate }}
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (recurring().length === 0) {
+        <p class="rep-empty">{{ 'expenses.recurring.empty' | translate }}</p>
+      } @else {
+        <ul class="rep-list">
+          @for (r of recurring(); track r.id) {
+            <li class="rep-item">
+              <div>
+                <strong>{{ r.label }}</strong>
+                <span class="rep-meta">
+                  {{ r.amountTtc | number:'1.2-2' }} € · {{ r.vatRate }} % · {{ 'expenses.recurring.frequencies.' + r.frequency | translate }} · {{ 'expenses.recurring.dayBadge' | translate:{ day: r.dayOfMonth } }}
+                  @if (r.lastGeneratedMonth) { · {{ 'expenses.recurring.lastConfirmed' | translate:{ month: r.lastGeneratedMonth } }} }
+                </span>
+              </div>
+              <div class="rep-actions">
+                @if (r.dueThisMonth) {
+                  <button mat-stroked-button color="primary" type="button" [disabled]="busy()" (click)="confirmRecurring(r)" data-rec-confirm>
+                    <mat-icon>check</mat-icon>{{ 'expenses.recurring.confirmMonth' | translate }}
+                  </button>
+                }
+                <button mat-icon-button type="button" (click)="startEdit(r)" [attr.aria-label]="'common.edit' | translate" data-rec-edit>
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button mat-icon-button type="button" [disabled]="busy()" (click)="deleteRecurring(r)" [attr.aria-label]="'common.delete' | translate">
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </mat-card-content>
+  }
+</mat-card>

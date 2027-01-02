@@ -5,7 +5,6 @@ import dev.swirlit.indezy.dto.OfferMatchDto.AvailabilityFit;
 import dev.swirlit.indezy.dto.OfferMatchDto.PlaceFit;
 import dev.swirlit.indezy.dto.OfferMatchDto.RateFit;
 import dev.swirlit.indezy.model.JobOffer;
-import dev.swirlit.indezy.model.OfferMention;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.WorkMode;
@@ -15,20 +14,16 @@ import dev.swirlit.indezy.util.TextFolding;
 import jakarta.persistence.criteria.CommonAbstractCriteria;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
-import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
-import jakarta.persistence.criteria.Subquery;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
 
 /**
  * How well an offer fits the workspace's profile, out of 100: up to {@value #SKILL_POINTS} points for the profile's
@@ -59,11 +54,11 @@ public final class OfferMatch {
     /** Remote days a week that make a far hybrid mission workable. */
     static final int MOSTLY_REMOTE_DAYS = 3;
 
-    private static final Map<RateFit, Integer> RATE = Map.of(RateFit.MEETS, RATE_POINTS, RateFit.CLOSE, 15, RateFit.UNKNOWN, 10,
+    static final Map<RateFit, Integer> RATE = Map.of(RateFit.MEETS, RATE_POINTS, RateFit.CLOSE, 15, RateFit.UNKNOWN, 10,
         RateFit.BELOW, 0);
-    private static final Map<PlaceFit, Integer> PLACE = Map.of(PlaceFit.REMOTE, PLACE_POINTS, PlaceFit.NEAR, PLACE_POINTS,
+    static final Map<PlaceFit, Integer> PLACE = Map.of(PlaceFit.REMOTE, PLACE_POINTS, PlaceFit.NEAR, PLACE_POINTS,
         PlaceFit.REACHABLE, 10, PlaceFit.MOSTLY_REMOTE, 5, PlaceFit.UNKNOWN, 5, PlaceFit.FAR, 0);
-    private static final Map<AvailabilityFit, Integer> AVAILABILITY = Map.of(AvailabilityFit.READY, AVAILABILITY_POINTS,
+    static final Map<AvailabilityFit, Integer> AVAILABILITY = Map.of(AvailabilityFit.READY, AVAILABILITY_POINTS,
         AvailabilityFit.SOON, 5, AvailabilityFit.UNKNOWN, 5, AvailabilityFit.TOO_EARLY, 0);
 
     /**
@@ -337,7 +332,7 @@ public final class OfferMatch {
         return fitOf(start.isBefore(profile.today()) ? profile.today() : start, profile.availableFrom());
     }
 
-    private static AvailabilityFit fitOf(LocalDate start, LocalDate availableFrom) {
+    static AvailabilityFit fitOf(LocalDate start, LocalDate availableFrom) {
         if (!start.isBefore(availableFrom)) {
             return AvailabilityFit.READY;
         }
@@ -346,114 +341,11 @@ public final class OfferMatch {
 
     /** The offer's points as SQL, the same as {@link #score}'s before they are turned into a score. */
     static Expression<Integer> points(Profile profile, Root<JobOffer> root, CommonAbstractCriteria query, CriteriaBuilder cb) {
-        Expression<Integer> mentioned = cb.literal(0);
-        for (String skill : profile.skills()) {
-            mentioned = cb.sum(mentioned, cb.<Integer>selectCase().when(mentions(SkillNames.variants(skill), profile, root, query, cb), 1)
-                .otherwise(0));
-        }
-        int full = profile.skillsForFull();
-        // least() names the skills once: each mention is a subquery the database would otherwise run twice.
-        Weights weights = profile.weights();
-        Expression<Integer> points = cb.prod(cb.function("least", Integer.class, mentioned, cb.literal(full)), SKILL_POINTS / full * weights.skills());
-        if (profile.targetRate() != null && weights.rate() > 0) {
-            points = cb.sum(points, cb.prod(ratePoints(profile.targetRate(), root, cb), weights.rate()));
-        }
-        if (profile.origin() != null && weights.place() > 0) {
-            points = cb.sum(points, cb.prod(placePoints(profile, root, cb), weights.place()));
-        }
-        if (profile.availableFrom() != null && weights.start() > 0) {
-            points = cb.sum(points, cb.prod(availabilityPoints(profile, root, cb), weights.start()));
-        }
-        return points;
+        return OfferMatchCriteria.points(profile, root, query, cb);
     }
 
     /** Whether the offer's score reaches {@value #GOOD_MATCH} once rounded: 100 × points / available ≥ 59.5. */
     static Predicate good(Profile profile, Root<JobOffer> root, CommonAbstractCriteria query, CriteriaBuilder cb) {
-        return cb.ge(cb.prod(points(profile, root, query, cb), 200), (2 * GOOD_MATCH - 1) * profile.available());
-    }
-
-    /**
-     * Whether the offer names one of a skill's spellings. When every spelling's mentions are recorded, a recorded offer
-     * is looked up in {@code offer_mentions}, and one not recorded yet is read as below, on its own text.
-     */
-    private static Predicate mentions(List<String> variants, Profile profile, Root<JobOffer> root, CommonAbstractCriteria query,
-                                      CriteriaBuilder cb) {
-        if (!profile.recordedTerms().containsAll(variants)) {
-            return mentions(variants, root, query, cb, false);
-        }
-        Subquery<String> recorded = query.subquery(String.class);
-        Root<OfferMention> mention = recorded.from(OfferMention.class);
-        recorded.select(mention.get("id").get("term")).where(cb.equal(mention.get("id").get("offerId"), root.get("id")),
-            mention.get("id").get("term").in(variants));
-        return cb.or(cb.and(cb.isNotNull(root.get("mentionsIndexedAt")), cb.exists(recorded)),
-            cb.and(cb.isNull(root.get("mentionsIndexedAt")), mentions(variants, root, query, cb, true)));
-    }
-
-    /**
-     * Whether the offer names one of a skill's spellings: the short ones in its skill list, the others in its text;
-     * {@code direct} reads the offer's own text rather than the trigram index, for the few offers not recorded yet.
-     */
-    private static Predicate mentions(List<String> variants, Root<JobOffer> root, CommonAbstractCriteria query, CriteriaBuilder cb,
-                                      boolean direct) {
-        List<String> shortOnes = variants.stream().filter(variant -> variant.length() < MIN_TEXT_SKILL_LENGTH).toList();
-        List<String> words = variants.stream().filter(variant -> variant.length() >= MIN_TEXT_SKILL_LENGTH)
-            .map(JobOfferSpecifications::escapeLike).toList();
-        List<Predicate> found = new ArrayList<>();
-        if (!shortOnes.isEmpty()) {
-            Subquery<Long> listed = query.subquery(Long.class);
-            Root<JobOffer> offer = listed.from(JobOffer.class);
-            Join<JobOffer, String> skills = offer.join("skills");
-            listed.select(offer.get("id")).where(cb.equal(offer, root), cb.lower(skills).in(shortOnes));
-            found.add(cb.exists(listed));
-        }
-        if (!words.isEmpty()) {
-            // One text match for every spelling: each is a subquery on the trigram index.
-            Function<Expression<String>, Predicate> wholeWord = searchText -> {
-                Expression<String> text = cb.concat(cb.concat(" ", searchText), " ");
-                return cb.or(words.stream().map(word -> cb.and(cb.like(searchText, "%" + word + "%", '\\'),
-                    cb.or(cb.like(text, "% " + word + " %", '\\'), cb.like(text, "% " + word + ". %", '\\'))))
-                    .toArray(Predicate[]::new));
-            };
-            // A subquery reads the copies of one mission (see JobOfferSpecifications#earlierCopy): their few texts are
-            // read directly. The feed's offers come from the trigram index, which only their texts are read on.
-            found.add(direct || query instanceof Subquery<?> ? wholeWord.apply(root.get("searchText")) :
-                root.get("id").in(JobOfferSpecifications.textMatching(query, cb, wholeWord)));
-        }
-        return cb.or(found.toArray(Predicate[]::new));
-    }
-
-    private static Expression<Integer> ratePoints(int target, Root<JobOffer> root, CriteriaBuilder cb) {
-        Expression<Integer> rate = cb.coalesce(root.<Integer>get("rateMax"), root.<Integer>get("rateMin"));
-        return cb.<Integer>selectCase()
-            .when(cb.isNull(rate), RATE.get(RateFit.UNKNOWN))
-            .when(cb.ge(rate, target), RATE.get(RateFit.MEETS))
-            .when(cb.ge(cb.prod(rate, 10), target * 9), RATE.get(RateFit.CLOSE))
-            .otherwise(RATE.get(RateFit.BELOW));
-    }
-
-    private static Expression<Integer> placePoints(Profile profile, Root<JobOffer> root, CriteriaBuilder cb) {
-        Expression<Double> squared = JobOfferSpecifications.squaredDistance(profile.origin(), root, cb);
-        Predicate mostlyRemote = cb.and(cb.equal(root.get("workMode"), WorkMode.HYBRID),
-            cb.ge(root.<Integer>get("remoteDaysPerWeek"), MOSTLY_REMOTE_DAYS));
-        return cb.<Integer>selectCase()
-            .when(cb.equal(root.get("workMode"), WorkMode.REMOTE), PLACE.get(PlaceFit.REMOTE))
-            .when(cb.or(cb.isNull(root.get("latitude")), cb.isNull(root.get("longitude"))), PLACE.get(PlaceFit.UNKNOWN))
-            .when(cb.le(squared, profile.nearKm() * profile.nearKm()), PLACE.get(PlaceFit.NEAR))
-            .when(cb.le(squared, profile.reachableKm() * profile.reachableKm()), PLACE.get(PlaceFit.REACHABLE))
-            .when(mostlyRemote, PLACE.get(PlaceFit.MOSTLY_REMOTE))
-            .otherwise(PLACE.get(PlaceFit.FAR));
-    }
-
-    private static Expression<Integer> availabilityPoints(Profile profile, Root<JobOffer> root, CriteriaBuilder cb) {
-        Expression<LocalDate> start = root.get("startDate");
-        // As soon as possible, or on a day already past: today.
-        int today = AVAILABILITY.get(fitOf(profile.today(), profile.availableFrom()));
-        return cb.<Integer>selectCase()
-            .when(cb.isTrue(root.get("startAsap")), today)
-            .when(cb.isNull(start), AVAILABILITY.get(AvailabilityFit.UNKNOWN))
-            .when(cb.lessThanOrEqualTo(start, profile.today()), today)
-            .when(cb.greaterThanOrEqualTo(start, profile.availableFrom()), AVAILABILITY.get(AvailabilityFit.READY))
-            .when(cb.greaterThanOrEqualTo(start, profile.availableFrom().minusDays(SOON_DAYS)), AVAILABILITY.get(AvailabilityFit.SOON))
-            .otherwise(AVAILABILITY.get(AvailabilityFit.TOO_EARLY));
+        return OfferMatchCriteria.good(profile, root, query, cb);
     }
 }

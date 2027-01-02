@@ -34,115 +34,115 @@ final class NetworkPostEngagementService {
     }
 
     NetworkDtos.Post bookmark(Long userId, Long postId, boolean saved) {
-        if (service.limitsService() != null) {
-            service.limitsService().notSuspended(userId);
+        if (service.limits != null) {
+            service.limits.notSuspended(userId);
         }
         NetworkPost post = service.readable(userId, postId);
-        Optional<NetworkBookmark> existing = service.bookmarksRepo().findByUserIdAndPostId(userId, postId);
+        Optional<NetworkBookmark> existing = service.bookmarks.findByUserIdAndPostId(userId, postId);
         if (saved && existing.isEmpty()) {
             NetworkBookmark bookmark = new NetworkBookmark();
             bookmark.setUserId(userId);
             bookmark.setPostId(postId);
-            service.bookmarksRepo().save(bookmark);
+            service.bookmarks.save(bookmark);
         } else if (!saved) {
-            existing.ifPresent(service.bookmarksRepo()::delete);
+            existing.ifPresent(service.bookmarks::delete);
         }
         return service.reread(post, userId);
     }
 
     NetworkDtos.SavedPosts saved(Long userId, String tag, int page) {
-        service.networkService().requireMember(userId);
+        service.network.requireMember(userId);
         Collection<Long> hiddenFilter = hiddenAuthors(userId);
         Collection<Long> closedFilter = closedFilter(userId);
-        List<String> tags = service.bookmarksRepo().findReadableSavedTags(userId, hiddenFilter, closedFilter);
+        List<String> tags = service.bookmarks.findReadableSavedTags(userId, hiddenFilter, closedFilter);
         String wanted = tag == null || tag.isBlank() ? null : tag.strip().toLowerCase(Locale.ROOT).replaceFirst("^#", "");
         PageRequest asked = PageRequest.of(Math.max(0, page), NetworkPostService.PAGE_SIZE);
         Page<NetworkPost> found = wanted == null ?
-            service.bookmarksRepo().findReadableSavedPosts(userId, hiddenFilter, closedFilter, asked) :
-            service.bookmarksRepo().findReadableSavedPostsByTag(userId, wanted, hiddenFilter, closedFilter, asked);
+            service.bookmarks.findReadableSavedPosts(userId, hiddenFilter, closedFilter, asked) :
+            service.bookmarks.findReadableSavedPostsByTag(userId, wanted, hiddenFilter, closedFilter, asked);
         return new NetworkDtos.SavedPosts(service.page(found, userId), tags);
     }
 
     NetworkDtos.SavedDocuments savedDocuments(Long userId, int page) {
-        service.networkService().requireMember(userId);
+        service.network.requireMember(userId);
         Collection<Long> hiddenFilter = hiddenAuthors(userId);
         Collection<Long> closedFilter = closedFilter(userId);
         PageRequest asked = PageRequest.of(Math.max(0, page), NetworkPostService.PAGE_SIZE);
-        Page<NetworkFile> found = service.bookmarksRepo().findReadableSavedDocuments(userId, hiddenFilter, closedFilter, asked);
+        Page<NetworkFile> found = service.bookmarks.findReadableSavedDocuments(userId, hiddenFilter, closedFilter, asked);
         List<NetworkDtos.SavedDocument> docs = found.getContent().stream()
-            .map(file -> new NetworkDtos.SavedDocument(file.getPostId(), service.filesService().view(file)))
+            .map(file -> new NetworkDtos.SavedDocument(file.getPostId(), service.files.view(file)))
             .toList();
         return new NetworkDtos.SavedDocuments(docs, found.getNumber(), found.hasNext());
     }
 
     NetworkDtos.Post dismissPreview(Long userId, Long postId, Long version) {
-        if (service.limitsService() != null) {
-            service.limitsService().notSuspended(userId);
+        if (service.limits != null) {
+            service.limits.notSuspended(userId);
         }
         NetworkPost post = service.ownPost(userId, postId);
         OptimisticLocks.check(NetworkPost.class, postId, version, post.getVersion());
-        service.previewsService().dismiss(post);
-        service.postsRepo().saveAndFlush(post);
+        service.previews.dismiss(post);
+        service.posts.saveAndFlush(post);
         return service.reread(post, userId);
     }
 
     NetworkDtos.Post refreshPreview(Long userId, Long postId, Long version) {
-        Optional<String> link = service.transactions().read(() -> {
-            if (service.limitsService() != null) {
-                service.limitsService().notSuspended(userId);
+        Optional<String> link = service.tx.read(() -> {
+            if (service.limits != null) {
+                service.limits.notSuspended(userId);
             }
             NetworkPost post = service.ownPost(userId, postId);
             OptimisticLocks.check(NetworkPost.class, postId, version, post.getVersion());
             return NetworkLinkPreviews.firstLink(post.getText());
         });
-        Optional<NetworkLinkPreview> card = link.flatMap(url -> service.previewsService().fetchCard(url, postId));
-        return service.transactions().write(() -> {
-            if (service.limitsService() != null) {
-                service.limitsService().notSuspended(userId);
+        Optional<NetworkLinkPreview> card = link.flatMap(url -> service.previews.fetchCard(url, postId));
+        return service.tx.write(() -> {
+            if (service.limits != null) {
+                service.limits.notSuspended(userId);
             }
             NetworkPost post = service.ownPost(userId, postId);
             OptimisticLocks.check(NetworkPost.class, postId, version, post.getVersion());
-            service.previewsService().applyRefreshed(post, card);
-            service.postsRepo().saveAndFlush(post);
+            service.previews.applyRefreshed(post, card);
+            service.posts.saveAndFlush(post);
             return service.reread(post, userId);
         });
     }
 
     List<NetworkDtos.PostVersion> versions(Long userId, Long postId) {
         service.readable(userId, postId);
-        return service.versionsRepo().findByPostIdOrderByCreatedAtDescIdDesc(postId).stream()
+        return service.versions.findByPostIdOrderByCreatedAtDescIdDesc(postId).stream()
             .map(version -> new NetworkDtos.PostVersion(version.getText(), version.getCreatedAt())).toList();
     }
 
     NetworkDtos.Post like(Long userId, Long postId, NetworkReaction reaction) {
-        if (service.limitsService() != null) {
-            service.limitsService().notSuspended(userId);
+        if (service.limits != null) {
+            service.limits.notSuspended(userId);
         }
         NetworkPost post = service.readable(userId, postId);
-        Optional<NetworkLike> existing = service.likesRepo().findByPostIdAndUserId(postId, userId);
+        Optional<NetworkLike> existing = service.likes.findByPostIdAndUserId(postId, userId);
         if (reaction != null && existing.isEmpty()) {
             NetworkLike like = new NetworkLike();
             like.setPostId(postId);
             like.setUserId(userId);
             like.setReaction(reaction);
-            service.likesRepo().save(like);
-            service.noticesService().notify(post.getAuthorId(), userId, NetworkNotificationType.LIKE, postId);
+            service.likes.save(like);
+            service.notices.notify(post.getAuthorId(), userId, NetworkNotificationType.LIKE, postId);
         } else if (reaction != null) {
             existing.get().setReaction(reaction);
         } else {
-            existing.ifPresent(service.likesRepo()::delete);
+            existing.ifPresent(service.likes::delete);
         }
         return service.reread(post, userId);
     }
 
     List<NetworkDtos.Liker> likers(Long userId, Long postId) {
         service.readable(userId, postId);
-        Set<Long> blocked = Set.copyOf(service.restrictionsRepo().blockedEitherWay(userId));
-        List<Object[]> rows = service.likesRepo().likerRows(postId).stream()
+        Set<Long> blocked = Set.copyOf(service.restrictions.blockedEitherWay(userId));
+        List<Object[]> rows = service.likes.likerRows(postId).stream()
             .filter(row -> !blocked.contains(((NetworkMember) row[1]).getUserId()))
             .toList();
         List<NetworkMember> listed = rows.stream().map(row -> (NetworkMember) row[1]).toList();
-        Map<Long, NetworkDtos.MemberCard> cards = service.networkService().liveCards(listed);
+        Map<Long, NetworkDtos.MemberCard> cards = service.network.liveCards(listed);
         List<NetworkDtos.Liker> result = new ArrayList<>();
         for (Object[] row : rows) {
             NetworkLike like = (NetworkLike) row[0];
@@ -156,8 +156,8 @@ final class NetworkPostEngagementService {
     }
 
     private Collection<Long> hiddenAuthors(Long userId) {
-        Set<Long> hidden = new HashSet<>(service.restrictionsRepo().blockedEitherWay(userId));
-        hidden.addAll(service.followsService().locked(userId));
+        Set<Long> hidden = new HashSet<>(service.restrictions.blockedEitherWay(userId));
+        hidden.addAll(service.follows.locked(userId));
         return hidden.isEmpty() ? Set.of(-1L) : hidden;
     }
 

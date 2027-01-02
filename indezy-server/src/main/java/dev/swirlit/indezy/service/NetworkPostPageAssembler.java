@@ -46,27 +46,27 @@ final class NetworkPostPageAssembler {
         Map<Long, Optional<NetworkDtos.MemberCard>> cards = owner.authorCards(
             found.getContent().stream().map(NetworkPost::getAuthorId).toList());
         List<Long> ids = found.getContent().stream().map(NetworkPost::getId).toList();
-        Map<Long, List<NetworkLike>> liked = owner.likesRepo().findByPostIdIn(ids).stream()
+        Map<Long, List<NetworkLike>> liked = owner.likes.findByPostIdIn(ids).stream()
             .collect(Collectors.groupingBy(NetworkLike::getPostId));
-        Map<Long, List<NetworkComment>> commented = owner.commentsRepo().findByPostIdIn(ids).stream()
+        Map<Long, List<NetworkComment>> commented = owner.comments.findByPostIdIn(ids).stream()
             .collect(Collectors.groupingBy(NetworkComment::getPostId));
-        Set<Long> blocked = Set.copyOf(owner.restrictionsRepo().blockedEitherWay(readerId));
-        Set<Long> saved = owner.bookmarksRepo().findByUserIdAndPostIdIn(readerId, ids).stream()
+        Set<Long> blocked = Set.copyOf(owner.restrictions.blockedEitherWay(readerId));
+        Set<Long> saved = owner.bookmarks.findByUserIdAndPostIdIn(readerId, ids).stream()
             .map(NetworkBookmark::getPostId).collect(Collectors.toSet());
         Set<Long> unseen = new HashSet<>(blocked);
-        unseen.addAll(owner.followsService().locked(readerId));
+        unseen.addAll(owner.follows.locked(readerId));
         Set<Long> closed = owner.closedCommunities(readerId);
         Map<Long, NetworkDtos.Original> originals = originals(found.getContent(), unseen, closed);
         Map<Long, Integer> reposts = repostCounts(ids);
-        Map<Long, NetworkDtos.Poll> pollViews = owner.pollsHelper().views(found.getContent(), readerId);
-        Map<Long, NetworkDtos.Taken> taken = owner.missionTakesHelper().views(found.getContent(), readerId);
-        Map<Long, List<NetworkFileDtos.File>> carried = owner.filesService().forPosts(ids);
+        Map<Long, NetworkDtos.Poll> pollViews = owner.polls.views(found.getContent(), readerId);
+        Map<Long, NetworkDtos.Taken> taken = owner.missionTakes.views(found.getContent(), readerId);
+        Map<Long, List<NetworkFileDtos.File>> carried = owner.files.forPosts(ids);
         Set<Long> communityIds = found.getContent().stream()
             .map(NetworkPost::getCommunityId).filter(Objects::nonNull).filter(id -> !closed.contains(id))
             .collect(Collectors.toSet());
         Map<Long, NetworkDtos.CommunityRef> places = new HashMap<>();
         if (!communityIds.isEmpty()) {
-            owner.communitiesRepo().findAllById(communityIds).forEach(community ->
+            owner.communities.findAllById(communityIds).forEach(community ->
                 places.put(community.getId(), new NetworkDtos.CommunityRef(community.getSlug(), community.getName())));
         }
         List<NetworkDtos.Post> shown = found.getContent().stream()
@@ -83,24 +83,24 @@ final class NetworkPostPageAssembler {
 
     /** A single post as the reader now reads it. */
     NetworkDtos.Post reread(NetworkPost post, Long readerId) {
-        Set<Long> blocked = Set.copyOf(owner.restrictionsRepo().blockedEitherWay(readerId));
+        Set<Long> blocked = Set.copyOf(owner.restrictions.blockedEitherWay(readerId));
         Set<Long> unseen = new HashSet<>(blocked);
-        unseen.addAll(owner.followsService().locked(readerId));
+        unseen.addAll(owner.follows.locked(readerId));
         Set<Long> closed = owner.closedCommunities(readerId);
         return toDto(post, owner.authorCard(post.getAuthorId()).orElseThrow(), readerId,
-            owner.likesRepo().findByPostIdIn(List.of(post.getId())),
-            new Seen(NetworkPostService.seenComments(post, readerId, blocked, owner.commentsRepo().findByPostIdIn(List.of(post.getId()))),
-                owner.bookmarksRepo().findByUserIdAndPostId(readerId, post.getId()).isPresent(),
+            owner.likes.findByPostIdIn(List.of(post.getId())),
+            new Seen(NetworkPostService.seenComments(post, readerId, blocked, owner.comments.findByPostIdIn(List.of(post.getId()))),
+                owner.bookmarks.findByUserIdAndPostId(readerId, post.getId()).isPresent(),
                 originals(List.of(post), unseen, closed).get(post.getId()),
                 repostCounts(List.of(post.getId())).getOrDefault(post.getId(), 0),
-                owner.pollsHelper().views(List.of(post), readerId).get(post.getId()),
-                owner.missionTakesHelper().views(List.of(post), readerId).get(post.getId()),
-                owner.filesService().forPosts(List.of(post.getId())).getOrDefault(post.getId(), List.of()),
+                owner.polls.views(List.of(post), readerId).get(post.getId()),
+                owner.missionTakes.views(List.of(post), readerId).get(post.getId()),
+                owner.files.forPosts(List.of(post.getId())).getOrDefault(post.getId(), List.of()),
                 communityRef(post.getCommunityId())));
     }
 
     NetworkDtos.CommunityRef communityRef(Long communityId) {
-        return communityId == null ? null : owner.communitiesRepo().findById(communityId)
+        return communityId == null ? null : owner.communities.findById(communityId)
             .map(community -> new NetworkDtos.CommunityRef(community.getSlug(), community.getName())).orElse(null);
     }
 
@@ -129,14 +129,14 @@ final class NetworkPostPageAssembler {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        Map<Long, NetworkPost> found = owner.postsRepo().findAllById(ids).stream()
+        Map<Long, NetworkPost> found = owner.posts.findAllById(ids).stream()
             .collect(Collectors.toMap(NetworkPost::getId, post -> post));
         List<Long> readableOriginalIds = found.values().stream()
             .filter(post -> !hiddenAuthors.contains(post.getAuthorId()) &&
                 (post.getCommunityId() == null || !closedCommunities.contains(post.getCommunityId())))
             .map(NetworkPost::getId).toList();
         Map<Long, List<NetworkFileDtos.File>> originalFiles = readableOriginalIds.isEmpty() ? Map.of() :
-            owner.filesService().forPosts(readableOriginalIds);
+            owner.files.forPosts(readableOriginalIds);
         Map<Long, Optional<NetworkDtos.MemberCard>> authors = owner.authorCards(found.values().stream()
             .filter(post -> post.getCommunityId() == null || !closedCommunities.contains(post.getCommunityId()))
             .map(NetworkPost::getAuthorId)
@@ -162,7 +162,7 @@ final class NetworkPostPageAssembler {
 
     /** How many reposts each of these posts has. */
     private Map<Long, Integer> repostCounts(Collection<Long> ids) {
-        return owner.postsRepo().findByRepostOfIdIn(ids).stream()
+        return owner.posts.findByRepostOfIdIn(ids).stream()
             .collect(Collectors.groupingBy(NetworkPost::getRepostOfId, Collectors.summingInt(post -> 1)));
     }
 }

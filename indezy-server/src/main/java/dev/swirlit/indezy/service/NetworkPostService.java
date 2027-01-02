@@ -58,159 +58,44 @@ public class NetworkPostService {
     /** A #tag: a letter or digit, then up to 39 letters, digits, dashes or underscores, not inside a word. */
     static final Pattern TAG = Pattern.compile("(?<![\\p{L}\\p{N}_#])#([\\p{L}\\p{N}][\\p{L}\\p{N}_-]{0,39})");
 
-    private final NetworkService network;
-    private final NetworkFollowService follows;
-    private final NetworkPostRepository posts;
-    private final NetworkMemberRepository members;
-    private final NetworkFollowRepository followRepository;
-    private final NetworkRestrictionRepository restrictions;
-    private final NetworkLikeRepository likes;
-    private final NetworkCommentLikeRepository commentLikes;
-    private final NetworkCommentRepository comments;
-    private final NetworkPostVersionRepository versions;
-    private final NetworkBookmarkRepository bookmarks;
-    private final NetworkPostImpressionRepository impressions;
-    private final NetworkPostDismissalRepository dismissals;
-    private Transactions tx = Transactions.inline();
+    final NetworkService network;
+    final NetworkFollowService follows;
+    final NetworkPostRepository posts;
+    final NetworkMemberRepository members;
+    final NetworkFollowRepository followRepository;
+    final NetworkRestrictionRepository restrictions;
+    final NetworkLikeRepository likes;
+    final NetworkCommentLikeRepository commentLikes;
+    final NetworkCommentRepository comments;
+    final NetworkPostVersionRepository versions;
+    final NetworkBookmarkRepository bookmarks;
+    final NetworkPostImpressionRepository impressions;
+    final NetworkPostDismissalRepository dismissals;
+    Transactions tx = Transactions.inline();
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setTransactions(Transactions transactions) {
         this.tx = transactions != null ? transactions : Transactions.inline();
     }
-    private final NetworkCommunityRepository communities;
-    private final NetworkCommunityMemberRepository communityMembers;
-    private final AdminService admin;
-    private final NetworkMissionAlerts missionAlerts;
-    private final NetworkTagFollowRepository tagFollows;
-    private final Clock clock;
-    private final NetworkLimits limits;
-    private final NetworkSpamFilter spam;
-    private final NetworkPolls polls;
-    private final NetworkMissionTakes missionTakes;
-    private final NetworkMissionTakeRepository takeRepository;
-    private final NetworkPollVoteRepository pollVotes;
-    private final NetworkNotificationService notices;
-    private final NetworkNotificationRepository notificationRepository;
-    private final NetworkLinkPreviews previews;
-    private final NetworkFileService files;
-    private final NetworkPostPageAssembler assembler = new NetworkPostPageAssembler(this);
-    private final NetworkPostEngagementService engagement = new NetworkPostEngagementService(this);
-
-    NetworkService networkService() {
-        return network;
-    }
-
-    NetworkLimits limitsService() {
-        return limits;
-    }
-
-    NetworkLinkPreviews previewsService() {
-        return previews;
-    }
-
-    NetworkNotificationService noticesService() {
-        return notices;
-    }
-
-    NetworkPostVersionRepository versionsRepo() {
-        return versions;
-    }
-
-    Transactions transactions() {
-        return tx;
-    }
-
-    NetworkFollowService followsService() {
-        return follows;
-    }
-
-    NetworkPostRepository postsRepo() {
-        return posts;
-    }
-
-    NetworkRestrictionRepository restrictionsRepo() {
-        return restrictions;
-    }
-
-    NetworkLikeRepository likesRepo() {
-        return likes;
-    }
-
-    NetworkCommentRepository commentsRepo() {
-        return comments;
-    }
-
-    NetworkBookmarkRepository bookmarksRepo() {
-        return bookmarks;
-    }
-
-    NetworkCommunityRepository communitiesRepo() {
-        return communities;
-    }
-
-    NetworkPolls pollsHelper() {
-        return polls;
-    }
-
-    NetworkMissionTakes missionTakesHelper() {
-        return missionTakes;
-    }
-
-    NetworkFileService filesService() {
-        return files;
-    }
-
-    NetworkMemberRepository membersRepo() {
-        return members;
-    }
-
-    NetworkCommentLikeRepository commentLikesRepo() {
-        return commentLikes;
-    }
-
-    NetworkFollowRepository followRepo() {
-        return followRepository;
-    }
-
-    NetworkTagFollowRepository tagFollowsRepo() {
-        return tagFollows;
-    }
-
-    NetworkCommunityMemberRepository communityMembersRepo() {
-        return communityMembers;
-    }
-
-    AdminService adminService() {
-        return admin;
-    }
-
-    NetworkPollVoteRepository pollVotesRepo() {
-        return pollVotes;
-    }
-
-    NetworkMissionTakeRepository takeRepo() {
-        return takeRepository;
-    }
-
-    NetworkNotificationRepository notificationRepo() {
-        return notificationRepository;
-    }
-
-    NetworkPostImpressionRepository impressionsRepo() {
-        return impressions;
-    }
-
-    NetworkPostDismissalRepository dismissalsRepo() {
-        return dismissals;
-    }
-
-    NetworkMissionAlerts missionAlertsService() {
-        return missionAlerts;
-    }
-
-    NetworkPostPageAssembler assemblerHelper() {
-        return assembler;
-    }
+    final NetworkCommunityRepository communities;
+    final NetworkCommunityMemberRepository communityMembers;
+    final AdminService admin;
+    final NetworkMissionAlerts missionAlerts;
+    final NetworkTagFollowRepository tagFollows;
+    final Clock clock;
+    final NetworkLimits limits;
+    final NetworkSpamFilter spam;
+    final NetworkPolls polls;
+    final NetworkMissionTakes missionTakes;
+    final NetworkMissionTakeRepository takeRepository;
+    final NetworkPollVoteRepository pollVotes;
+    final NetworkNotificationService notices;
+    final NetworkNotificationRepository notificationRepository;
+    final NetworkLinkPreviews previews;
+    final NetworkFileService files;
+    final NetworkPostPageAssembler assembler = new NetworkPostPageAssembler(this);
+    final NetworkPostEngagementService engagement = new NetworkPostEngagementService(this);
+    private final NetworkPostReadHelper read = new NetworkPostReadHelper(this);
 
     /** Posts the text, unless the spam score holds it for review: then nothing is published yet. */
     @Transactional
@@ -287,43 +172,43 @@ public class NetworkPostService {
     /** A member's posts, for the members their page shows to; none of a private card to a member not following it. */
     @Transactional(readOnly = true)
     public NetworkDtos.Posts memberPosts(Long viewerId, String handle, int page) {
-        return NetworkPostQueryHelper.memberPosts(this, viewerId, handle, page);
+        return read.memberPosts(viewerId, handle, page);
     }
 
     /** Every post of the account, the newest first, for its data export (without the author card: it is the account's). */
     @Transactional(readOnly = true)
     public List<NetworkDtos.Post> export(Long userId) {
-        return NetworkPostQueryHelper.export(this, userId);
+        return read.export(userId);
     }
 
     /** What the account did on the network beyond its posts, for its data export. */
     @Transactional(readOnly = true)
     public NetworkDtos.Activity activity(Long userId) {
-        return NetworkPostQueryHelper.activity(this, userId);
+        return read.activity(userId);
     }
 
     NetworkDtos.Posts page(Page<NetworkPost> found, Long readerId) {
-        return assembler.page(found, readerId);
+        return read.page(found, readerId);
     }
 
     /** How many of the comments the reader sees: not hidden (but to the post's author), nor written by a member blocked either way. */
     static int seenComments(NetworkPost post, Long readerId, Set<Long> blocked, List<NetworkComment> postComments) {
-        return (int) postComments.stream().filter(comment -> visible(post, comment, readerId, blocked)).count();
+        return NetworkPostReadHelper.seenComments(post, readerId, blocked, postComments);
     }
 
     /** Whether the reader sees the comment: not hidden, unless they wrote the post, and not by a member blocked either way. */
     static boolean visible(NetworkPost post, NetworkComment comment, Long readerId, Set<Long> blocked) {
-        return !blocked.contains(comment.getAuthorId()) && (!comment.isHidden() || post.getAuthorId().equals(readerId));
+        return NetworkPostReadHelper.visible(post, comment, readerId, blocked);
     }
 
     /** The author's card while they are in the network; their posts are hidden while they are away. */
     Optional<NetworkDtos.MemberCard> authorCard(Long authorId) {
-        return NetworkPostQueryHelper.authorCard(this, authorId);
+        return read.authorCard(authorId);
     }
 
     /** As {@link #authorCard} for many authors, read together: none for an author no longer an active member. */
     Map<Long, Optional<NetworkDtos.MemberCard>> authorCards(Collection<Long> authorIds) {
-        return NetworkPostQueryHelper.authorCards(this, authorIds);
+        return read.authorCards(authorIds);
     }
 
     /**
@@ -349,12 +234,12 @@ public class NetworkPostService {
 
     /** A single post as the reader now reads it. */
     NetworkDtos.Post reread(NetworkPost post, Long readerId) {
-        return assembler.reread(post, readerId);
+        return read.reread(post, readerId);
     }
 
     /** The private communities the reader is not in (an administrator is in every one): their posts are not theirs to read. */
     Set<Long> closedCommunities(Long readerId) {
-        return NetworkPostQueryHelper.closedCommunities(this, readerId);
+        return read.closedCommunities(readerId);
     }
 
     /** Saves a post the reader can read to their private list, or takes it off. */
@@ -370,13 +255,13 @@ public class NetworkPostService {
      */
     @Transactional(readOnly = true)
     public NetworkDtos.SavedPosts saved(Long userId, String tag, int page) {
-        return engagement.saved(userId, tag, page);
+        return read.saved(userId, tag, page);
     }
 
     /** Server-side paginated documents across all of the reader's readable saved posts, each carrying its postId. */
     @Transactional(readOnly = true)
     public NetworkDtos.SavedDocuments savedDocuments(Long userId, int page) {
-        return engagement.savedDocuments(userId, page);
+        return read.savedDocuments(userId, page);
     }
 
     /**
@@ -425,7 +310,7 @@ public class NetworkPostService {
     /** The earlier texts of a post the reader can read, the latest first. */
     @Transactional(readOnly = true)
     public List<NetworkDtos.PostVersion> versions(Long userId, Long postId) {
-        return engagement.versions(userId, postId);
+        return read.versions(userId, postId);
     }
 
     /** Likes a post the reader can read, or no longer; returns it as the reader now reads it. */
@@ -438,18 +323,18 @@ public class NetworkPostService {
     /** The members who reacted to a post the reader can read (with each member's reaction), excluding blocked members. */
     @Transactional(readOnly = true)
     public List<NetworkDtos.Liker> likers(Long userId, Long postId) {
-        return engagement.likers(userId, postId);
+        return read.likers(userId, postId);
     }
 
     /** One post as its reader sees it, for its own page; not found when they cannot read it. */
     @Transactional(readOnly = true)
     public NetworkDtos.Post one(Long userId, Long postId) {
-        return reread(readable(userId, postId), userId);
+        return read.one(userId, postId);
     }
 
     /** A post the reader can read: its author in the network, neither blocking the other, nor private to them; not found otherwise. */
     NetworkPost readable(Long userId, Long postId) {
-        return NetworkPostQueryHelper.readable(this, userId, postId);
+        return read.readable(userId, postId);
     }
 
     /** The #tags the text names, lower-case, each once and at most {@value #MAX_TAGS}. */

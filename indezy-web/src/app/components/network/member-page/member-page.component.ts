@@ -9,13 +9,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule } from '@ngx-translate/core';
-import { EMPTY, Observable, Subject, catchError, distinctUntilChanged, map, skip, switchMap, takeUntil } from 'rxjs';
+import { EMPTY, Subject, catchError, distinctUntilChanged, map, skip, switchMap, takeUntil } from 'rxjs';
 
 import { AuthorActivity, MemberAbout, MemberCard, MemberPage, MutualFollows, NetworkPost } from '../../../models';
 import { ShownTestimonial } from '../../../models/testimonial.models';
 import { NetworkService } from '../../../services/network/network.service';
 import { NetworkMessagesService } from '../../../services/network/network-messages.service';
-import { ReportDialogComponent } from '../report-dialog/report-dialog.component';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MemberCardComponent } from '../member-card/member-card.component';
@@ -29,6 +28,7 @@ import { NetworkSideComponent } from '../side/network-side.component';
 import { NetworkViewersComponent } from '../viewers/network-viewers.component';
 import { CardStrengthComponent } from '../card-strength/card-strength.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
+import { MemberPageActionsHelper } from './member-page-actions.helper';
 
 /** Which list of the page is open: the member's followers or follows, or, on the reader's own page, their saved posts or drafts. */
 export type MemberList = 'followers' | 'following' | 'saved' | 'drafts' | 'recommendations' | 'viewers';
@@ -51,14 +51,15 @@ export class MemberPageComponent implements OnInit {
   /** Names the browser tab after what the page shows. */
   private readonly pageTitle = inject(TranslatedTitleStrategy);
   private readonly route = inject(ActivatedRoute);
-  private readonly network = inject(NetworkService);
-  private readonly dialog = inject(MatDialog);
-  private readonly notifications = inject(NotificationService);
-  private readonly confirm = inject(ConfirmDialogService);
-  private readonly changes = inject(ChangeDetectorRef);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly messages = inject(NetworkMessagesService);
-  private readonly router = inject(Router);
+  readonly network = inject(NetworkService);
+  readonly dialog = inject(MatDialog);
+  readonly notifications = inject(NotificationService);
+  readonly confirm = inject(ConfirmDialogService);
+  readonly changes = inject(ChangeDetectorRef);
+  readonly destroyRef = inject(DestroyRef);
+  readonly messages = inject(NetworkMessagesService);
+  readonly router = inject(Router);
+  private readonly actions = new MemberPageActionsHelper(this);
 
   page: MemberPage | null = null;
   /** Why the page cannot be shown: the viewer is not a member yet, or no member holds the handle. */
@@ -71,42 +72,7 @@ export class MemberPageComponent implements OnInit {
 
   /** **Open to work** in one click from one's own page, or back to the availability the won missions tell. */
   toggleOpenToWork(): void {
-    if (this.togglingOpenToWork || !this.page) {
-      return;
-    }
-    this.togglingOpenToWork = true;
-    const on = !openToWork(this.page.card);
-    const version = this.network.resolveMemberVersion?.();
-    const req$ = version !== undefined ? this.network.setOpenToWork(on, version) : this.network.setOpenToWork(on);
-    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: membership => {
-        this.togglingOpenToWork = false;
-        if (membership.card && this.page) {
-          this.page = { ...this.page, card: membership.card };
-        }
-        this.notifications.success(on ? 'network.openToWork.onDone' : 'network.openToWork.offDone');
-        this.changes.markForCheck();
-      },
-      error: (error: unknown) => {
-        this.togglingOpenToWork = false;
-        if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.notifications.error('errors.recordChangedMeanwhile');
-          const handle = this.page?.card.handle;
-          if (handle) {
-            this.network.page(handle).pipe(takeUntil(this.pageChange$), takeUntilDestroyed(this.destroyRef)).subscribe({
-              next: fresh => {
-                this.page = fresh;
-                this.changes.markForCheck();
-              },
-              error: () => undefined
-            });
-          }
-        } else {
-          this.notifications.error('network.page.followError');
-        }
-        this.changes.markForCheck();
-      }
-    });
+    this.actions.toggleOpenToWork();
   }
 
   /** The member's About section and the missions they list. */
@@ -128,7 +94,7 @@ export class MemberPageComponent implements OnInit {
   postsPage = 0;
   morePosts = false;
   loadingMorePosts = false;
-  private readonly pageChange$ = new Subject<void>();
+  readonly pageChange$ = new Subject<void>();
   private membersListSub?: import('rxjs').Subscription;
   private postsSub?: import('rxjs').Subscription;
 
@@ -214,26 +180,7 @@ export class MemberPageComponent implements OnInit {
   }
 
   toggleFollow(): void {
-    if (this.isFollowing || !this.page) {
-      return;
-    }
-    const page = this.page;
-    const request: Observable<MemberPage> = page.followed || page.requested ? this.network.unfollow(page.card.handle) :
-      this.network.follow(page.card.handle);
-    this.isFollowing = true;
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: updated => {
-        this.page = updated;
-        this.isFollowing = false;
-        if (this.list === 'followers') {
-          this.show('followers');
-        }
-      },
-      error: (error: HttpErrorResponse) => {
-        this.isFollowing = false;
-        this.notifications.error(error.status === 429 ? 'network.page.tooManyFollows' : 'network.page.followError');
-      }
-    });
+    this.actions.toggleFollow();
   }
 
   /** The cover band, in the member's color. */
@@ -328,59 +275,12 @@ export class MemberPageComponent implements OnInit {
 
   /** Mutes the member, or no longer. */
   toggleMute(): void {
-    if (this.muting || !this.page) {
-      return;
-    }
-    const page = this.page;
-    this.muting = true;
-    this.network.mute(page.card.handle, !page.muted).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: updated => {
-        this.muting = false;
-        this.page = updated;
-        this.notifications.success(updated.muted ? 'network.page.mutedDone' : 'network.page.unmutedDone');
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.muting = false;
-        this.notifications.error('network.page.followError');
-        this.changes.markForCheck();
-      }
-    });
+    this.actions.toggleMute();
   }
 
   /** Blocks the member once confirmed, or unblocks them. */
   toggleBlock(): void {
-    if (this.blocking || !this.page) {
-      return;
-    }
-    const page = this.page;
-    const block = (): void => {
-      this.blocking = true;
-      this.network.block(page.card.handle, !page.blocked).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: updated => {
-          this.blocking = false;
-          this.page = updated;
-          this.list = null;
-          this.notifications.success(updated.blocked ? 'network.page.blockedDone' : 'network.page.unblockedDone');
-          this.changes.markForCheck();
-        },
-        error: () => {
-          this.blocking = false;
-          this.notifications.error('network.page.followError');
-          this.changes.markForCheck();
-        }
-      });
-    };
-    if (page.blocked) {
-      block();
-      return;
-    }
-    this.confirm.confirm({ messageKey: 'network.page.blockConfirm', messageParams: { name: page.card.firstName }, confirmKey: 'network.page.block',
-      danger: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (confirmed) {
-        block();
-      }
-    });
+    this.actions.toggleBlock();
   }
 
   loadPosts(page: number): void {
@@ -413,74 +313,22 @@ export class MemberPageComponent implements OnInit {
   }
 
   removePost(post: NetworkPost): void {
-    this.confirm.confirm({ messageKey: 'network.feed.deleteConfirm', confirmKey: 'common.delete', danger: true })
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (confirmed) {
-        this.network.deletePost(post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: () => {
-            this.posts = this.posts.filter(item => item.id !== post.id);
-            if (this.pinnedPost?.id === post.id) {
-              this.pinnedPost = null;
-            }
-          },
-          error: () => this.notifications.error('common.deleteError')
-        });
-      }
-    });
+    this.actions.removePost(post);
   }
 
   readonly removingFollowers = new Set<string>();
 
   removeFollower(member: MemberCard): void {
-    if (this.removingFollowers.has(member.handle)) {
-      return;
-    }
-    this.confirm.confirm({
-      messageKey: 'network.page.removeFollowerConfirm',
-      messageParams: { name: member.firstName },
-      confirmKey: 'common.delete',
-      danger: true
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed || this.removingFollowers.has(member.handle)) {
-        return;
-      }
-      this.removingFollowers.add(member.handle);
-      this.network.removeFollower(member.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.removingFollowers.delete(member.handle);
-          this.members = this.members.filter(item => item.handle !== member.handle);
-          this.page = { ...this.page!, followers: this.page!.followers - 1 };
-          this.notifications.success('network.page.followerRemoved');
-        },
-        error: () => {
-          this.removingFollowers.delete(member.handle);
-          this.notifications.error('network.page.followError');
-        }
-      });
-    });
+    this.actions.removeFollower(member);
   }
 
   /** Opens the conversation with the member, once either follows the other (a follow accepted, not a request waiting). */
   message(): void {
-    if (this.isOpening || !this.page) {
-      return;
-    }
-    this.isOpening = true;
-    this.messages.open(this.page.card.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: conversation => {
-        this.isOpening = false;
-        void this.router.navigate(['/network/messages', conversation.id]);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.isOpening = false;
-        this.notifications.error(error.status === 429 ? 'network.messages.tooManyNew' : 'network.messages.openError');
-      }
-    });
+    this.actions.message();
   }
 
   /** Reports the member to the moderators. */
   report(): void {
-    ReportDialogComponent.open(this.dialog, { target: 'members', id: this.page!.card.handle })
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+    this.actions.report();
   }
 }

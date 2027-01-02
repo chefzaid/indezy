@@ -34,7 +34,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.YearMonth;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -123,18 +122,14 @@ public class ActivityReportService {
     public List<ActivityReportDto> getReports(Long projectId) {
         Project project = findProject(projectId);
         List<ActivityReport> found = activityReportRepository.findByProjectIdOrderByReportYearDescReportMonthDesc(projectId);
-        Map<Long, dev.swirlit.indezy.model.Invoice> invoices = invoicesByReport(found);
-        return found.stream().map(report -> toDto(project, report, true,
-            report.getId() == null ? null : invoices.get(report.getId()))).toList();
+        return ActivityReportRenderingHelper.toReportDtos(project, found, invoiceRepository);
     }
 
     /** The month's report, or an empty draft with the month's calendar when nothing was saved yet. */
     @Transactional(readOnly = true)
     public ActivityReportDto getReport(Long projectId, YearMonth month) {
         Project project = findProject(projectId);
-        return findReport(projectId, month)
-            .map(report -> toDto(project, report, true))
-            .orElseGet(() -> calendar(project, month, true));
+        return ActivityReportRenderingHelper.reportOrCalendar(project, findReport(projectId, month), month, invoiceRepository);
     }
 
     /**
@@ -219,7 +214,7 @@ public class ActivityReportService {
         applyValidators(project, contactId, secondaryContactId);
         projectRepository.saveAndFlush(project);
         log.info("Set the activity report validator(s) of project {}", projectId);
-        return findReport(projectId, month).map(report -> toDto(project, report, true)).orElseGet(() -> calendar(project, month, true));
+        return ActivityReportRenderingHelper.reportOrCalendar(project, findReport(projectId, month), month, invoiceRepository);
     }
 
     private void applyValidators(Project project, Long primaryId, Long secondaryId) {
@@ -244,11 +239,8 @@ public class ActivityReportService {
     /** Validation link email notices for the mission's 0, 1 or 2 designated validators; renders PDF outside the DB transaction. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public List<LinkNotice> linkNotices(Long projectId, YearMonth month) {
-        ActivityReportNoticeService.PreparedLinkNotice prepared = tx.read(() -> {
-            Project project = findProject(projectId);
-            return notices.prepareLinkNotices(project, () -> requireReport(projectId, month), month, missionLogService);
-        });
-        return notices.attachPdf(prepared, pdfRenderer);
+        return ActivityReportRenderingHelper.linkNotices(
+            tx, notices, pdfRenderer, missionLogService, () -> findProject(projectId), () -> requireReport(projectId, month), month);
     }
 
     /** What the freelancer (and any other designated validator) is told of the validator's answer; empty when the link leads nowhere. */
@@ -333,23 +325,20 @@ public class ActivityReportService {
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public PdfFile renderPdf(Long projectId, YearMonth month, boolean includeMissionLog) {
-        ActivityReportNoticeService.RenderInput input = tx.read(() -> {
-            findProject(projectId);
-            return notices.prepareRender(requireReport(projectId, month), includeMissionLog, missionLogService);
-        });
-        return notices.renderPrepared(input, pdfRenderer);
+        return ActivityReportRenderingHelper.renderPdf(
+            tx, notices, pdfRenderer, missionLogService, () -> findProject(projectId), () -> requireReport(projectId, month), includeMissionLog);
     }
 
     /** The report behind a validation link, as the validator sees it. */
     @Transactional(readOnly = true)
     public PublicActivityReportDto getPublicReport(String token) {
-        return toPublicDto(findByToken(token));
+        return ActivityReportRenderingHelper.toPublicDto(findByToken(token));
     }
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public PdfFile renderPublicPdf(String token) {
-        ActivityReportNoticeService.RenderInput input = tx.read(() -> notices.prepareRender(findByToken(token), false, missionLogService));
-        return notices.renderPrepared(input, pdfRenderer);
+        return ActivityReportRenderingHelper.renderPublicPdf(
+            tx, notices, pdfRenderer, missionLogService, () -> findByToken(token));
     }
 
     /** Records the validator's approval or rejection; a submitted report can be decided once. */
@@ -368,13 +357,7 @@ public class ActivityReportService {
     @Transactional(readOnly = true)
     public List<ActivityReportDto> findByFreelanceId(Long freelanceId) {
         List<ActivityReport> found = activityReportRepository.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId);
-        Map<Long, dev.swirlit.indezy.model.Invoice> invoices = invoicesByReport(found);
-        return found.stream().map(report -> toDto(report.getProject(), report, true,
-            report.getId() == null ? null : invoices.get(report.getId()))).toList();
-    }
-
-    private Map<Long, dev.swirlit.indezy.model.Invoice> invoicesByReport(List<ActivityReport> reports) {
-        return ActivityReportValidationHelper.invoicesByReport(invoiceRepository, reports);
+        return ActivityReportRenderingHelper.toFreelanceDtos(found, invoiceRepository);
     }
 
     private ActivityReportLinkDto issueLink(Project project, ActivityReport report) {
@@ -414,25 +397,8 @@ public class ActivityReportService {
         return ActivityReportCalendarMapper.toDays(month, requested);
     }
 
-    private ActivityReportDto calendar(Project project, YearMonth month, boolean forFreelance) {
-        return ActivityReportCalendarMapper.calendar(project, month, forFreelance);
-    }
-
     private ActivityReportDto toDto(Project project, ActivityReport report, boolean forFreelance) {
-        dev.swirlit.indezy.model.Invoice linked = null;
-        if (forFreelance && report.getId() != null && this.invoiceRepository != null) {
-            linked = this.invoiceRepository.findFirstByActivityReportIdAndStatusNot(report.getId(), InvoiceStatus.CREDITED).orElse(null);
-        }
-        return toDto(project, report, forFreelance, linked);
-    }
-
-    private ActivityReportDto toDto(Project project, ActivityReport report, boolean forFreelance,
-                                    dev.swirlit.indezy.model.Invoice linkedInvoice) {
-        return ActivityReportCalendarMapper.toDto(project, report, forFreelance, linkedInvoice);
-    }
-
-    private PublicActivityReportDto toPublicDto(ActivityReport report) {
-        return ActivityReportCalendarMapper.toPublicDto(report);
+        return ActivityReportRenderingHelper.toDto(project, report, forFreelance, invoiceRepository);
     }
 
     private MissionLogService missionLogService;

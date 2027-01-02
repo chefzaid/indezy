@@ -1,8 +1,6 @@
 import { AfterViewChecked, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, OnChanges, Output,
   ViewChild, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -12,7 +10,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Subscription, catchError, filter, interval, of, throttleTime } from 'rxjs';
 
 import { Conversation, MESSAGE_MAX, MemberCard, Message, Offer, ProjectDto, REACTIONS, Reaction } from '../../../models';
 import { OfferService } from '../../../services/offer/offer.service';
@@ -35,6 +32,7 @@ import { MessageDraftsService } from '../../../services/network/message-drafts.s
 import { MessageShareHelper } from './message-share.helper';
 import { MessageGroupActionsHelper } from './message-group-actions.helper';
 import { MessageComposerHelper } from './message-composer.helper';
+import { MessageThreadLoaderHelper } from './message-thread-loader.helper';
 
 /** How often an open conversation asks for new messages, while the stream is closed. */
 export const THREAD_REFRESH_MS = 10_000;
@@ -71,16 +69,14 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   readonly offerService = inject(OfferService, { optional: true });
   readonly auth = inject(AuthService);
   readonly confidentiality = inject(ConfidentialityGuardService);
-  private readonly stream = inject(NetworkStreamService);
+  readonly stream = inject(NetworkStreamService);
   private readonly shareHelper = new MessageShareHelper(this);
   private readonly groupHelper = new MessageGroupActionsHelper(this);
   private readonly composerHelper = new MessageComposerHelper(this);
-  private polling: Subscription | null = null;
-  private loadSub: Subscription | null = null;
-  private typingTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly loaderHelper = new MessageThreadLoaderHelper(this);
   /** Who is typing in the conversation, by their first name; none while nobody is. */
   typing: string | null = null;
-  private scrollDown = false;
+  scrollDown = false;
 
   @Input({ required: true }) conversationId!: number;
   /** In a small chat window (the messenger corner): without its own head, the window showing who it is with. */
@@ -106,7 +102,6 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   private readonly drafts = inject(MessageDraftsService);
   /** The conversation the draft was written in. */
   private shownId?: number;
-  private markReadTimer: ReturnType<typeof setTimeout> | null = null;
   conversation: Conversation | null = null;
   messages: Message[] = [];
   more = false;
@@ -117,39 +112,12 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   editing: Message | null = null;
 
   constructor() {
-    this.stream.events.pipe(filter(event => event.conversationId === this.conversationId), takeUntilDestroyed(this.destroyRef))
-      .subscribe(event => {
-        if (event.type === 'typing') {
-          this.showTyping(event.name ?? '');
-        } else {
-          this.showTyping(null);
-          this.load(false);
-        }
-      });
-    this.draft.valueChanges.pipe(filter(text => text.trim() !== '' && this.editing === null), throttleTime(TYPING_EVERY_MS),
-      takeUntilDestroyed(this.destroyRef)).subscribe(() => this.api.typing(this.conversationId).pipe(catchError(() => of(null))).subscribe());
+    this.loaderHelper.initRealtime();
     this.destroyRef.onDestroy(() => {
-      this.showTyping(null);
-      if (this.markReadTimer !== null) {
-        clearTimeout(this.markReadTimer);
-        this.markReadTimer = null;
-      }
+      this.loaderHelper.clearTimers();
       this.groupHelper.clearTimers();
       this.keepDraft();
     });
-  }
-
-  /** Shows who is typing for a few seconds, or stops showing it. */
-  private showTyping(name: string | null): void {
-    if (this.typingTimer !== null) {
-      clearTimeout(this.typingTimer);
-      this.typingTimer = null;
-    }
-    this.typing = name;
-    if (name !== null) {
-      this.typingTimer = setTimeout(() => this.showTyping(null), TYPING_SHOWN_MS);
-    }
-    this.changes.markForCheck();
   }
 
   /** The latest of the reader's messages the other member read, while both show read receipts. */
@@ -169,11 +137,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
       this.draft.reset(this.drafts.of(this.conversationId), { emitEvent: false });
     }
     this.shownId = this.conversationId;
-    this.showTyping(null);
-    if (this.markReadTimer !== null) {
-      clearTimeout(this.markReadTimer);
-      this.markReadTimer = null;
-    }
+    this.loaderHelper.clearTimers();
     this.groupHelper.clearTimers();
     this.conversation = null;
     this.messages = [];
@@ -186,12 +150,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     this.loadingOlder = false;
     this.takingIds.clear();
     this.load(true);
-    this.polling?.unsubscribe();
-    this.polling = interval(THREAD_REFRESH_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      if (!document.hidden && !this.stream.connected) {
-        this.load(false);
-      }
-    });
+    this.loaderHelper.startPolling();
   }
 
   /** Keeps the message being written with its conversation; a message being edited is not one. */
@@ -210,55 +169,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** The latest messages: on opening, scrolled to the end; later, merged with those shown, read when new ones came. */
   load(opening: boolean): void {
-    const id = this.conversationId;
-    this.loadSub?.unsubscribe();
-    // Read again in the background (the poll, an event, a closed conversation), a failure is not told.
-    this.loadSub = this.api.thread(id, null, !opening).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: thread => {
-        if (id !== this.conversationId) {
-          return;
-        }
-        const known = new Set(this.messages.map(message => message.id));
-        const arrived = thread.messages.some(message => !known.has(message.id));
-        const latest = new Map(thread.messages.map(message => [message.id, message]));
-        const older = this.messages.filter(message => message.id < (thread.messages[0]?.id ?? Infinity));
-        this.messages = [...older.map(message => latest.get(message.id) ?? message), ...thread.messages];
-        this.conversation = thread.conversation;
-        if (opening) {
-          this.more = thread.more;
-        }
-        this.loading = false;
-        if (opening || (arrived && this.nearEnd())) {
-          this.scrollDown = true;
-        }
-        if ((opening || (arrived && thread.conversation.unread > 0)) && thread.conversation.closed !== 'REQUEST_RECEIVED') {
-          // After this check, so the list beside follows without changing what was just shown.
-          if (this.markReadTimer !== null) {
-            clearTimeout(this.markReadTimer);
-          }
-          this.markReadTimer = setTimeout(() => {
-            this.markReadTimer = null;
-            if (id === this.conversationId) {
-              this.markRead(id);
-            }
-          });
-        }
-        this.changes.markForCheck();
-      },
-      error: (error: HttpErrorResponse) => {
-        if (id !== this.conversationId) {
-          return;
-        }
-        this.loading = false;
-        if (error.status === 404) {
-          this.missing = true;
-          this.polling?.unsubscribe();
-        } else if (opening) {
-          this.notifications.error('network.messages.loadError');
-        }
-        this.changes.markForCheck();
-      }
-    });
+    this.loaderHelper.load(opening);
   }
 
   loadingOlder = false;
@@ -266,31 +177,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** The messages before those shown. */
   loadOlder(): void {
-    if (this.loadingOlder || !this.messages.length) {
-      return;
-    }
-    const id = this.conversationId;
-    this.loadingOlder = true;
-    this.api.thread(id, this.messages[0].id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: thread => {
-        this.loadingOlder = false;
-        if (id !== this.conversationId) {
-          return;
-        }
-        const seen = new Set(this.messages.map(m => m.id));
-        const older = thread.messages.filter(m => !seen.has(m.id));
-        this.messages = [...older, ...this.messages];
-        this.more = thread.more;
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.loadingOlder = false;
-        if (id === this.conversationId) {
-          this.notifications.error('network.messages.loadError');
-        }
-        this.changes.markForCheck();
-      }
-    });
+    this.loaderHelper.loadOlder();
   }
 
   /** The messages grouped by the day they were sent. */
@@ -444,21 +331,6 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   /** Mutes or archives the conversation, for the reader alone. */
   set(settings: { muted?: boolean; archived?: boolean }): void {
     this.composerHelper.setSettings(settings);
-  }
-
-  private markRead(id = this.conversationId): void {
-    this.api.read(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: conversation => {
-        this.changed.emit(conversation);
-        this.notices.refreshMessages();
-      },
-      error: () => undefined
-    });
-  }
-
-  private nearEnd(): boolean {
-    const element = this.scroller?.nativeElement;
-    return !element || element.scrollHeight - element.scrollTop - element.clientHeight < 120;
   }
 }
 

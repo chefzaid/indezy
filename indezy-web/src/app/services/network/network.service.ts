@@ -1,12 +1,13 @@
 import { OfferMatch } from '../../models/offer.models';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { ShownTestimonial } from '../../models/testimonial.models';
 import { SharedReads } from '../shared-reads/shared-reads.service';
 import * as graphApi from './network-member-graph.api';
+import * as postsApi from './network-posts.api';
 import {
   ConfidentialMatch, DirectorySearch, FileRef, HeldForReview, MemberCard, MemberDirectory, MemberPage, MemberSuggestion,
   NetworkAvailabilitySetting, NetworkComment, NetworkDraft, NetworkFields, NetworkMembership, NetworkNotificationType, NetworkPost,
@@ -102,58 +103,17 @@ export class NetworkService {
   /** Posts the text, of a kind with its facts; the spam score may hold it for review. */
   post(text: string, kind: PostKind = 'POST', details: PostDetails | null = null, poll: NewPoll | null = null, files: FileRef[] = []):
     Observable<NetworkPost | HeldForReview> {
-    return this.http.post<NetworkPost | HeldForReview>(`${this.API_URL}/posts`, files.length ? { text, kind, details, poll, files }
-      : { text, kind, details, poll });
+    return postsApi.publishNetworkPost(this.ctx, text, kind, details, poll, files);
   }
-
-  /** Adds a mission passed on to the reader's pipeline; named lets its author see who took it. */
-  take(postId: number, named: boolean): Observable<ProjectDto> {
-    return this.http.post<ProjectDto>(`${this.API_URL}/posts/${postId}/pipeline`, null, { params: new HttpParams().set('named', named) });
-  }
-
-  /** The members who took the reader's own mission and let them know. */
-  takers(postId: number): Observable<MemberCard[]> {
-    return this.http.get<MemberCard[]>(`${this.API_URL}/posts/${postId}/takers`);
-  }
-
-  /** Votes in a poll, or changes the vote, while it is open. */
-  vote(postId: number, choice: number): Observable<NetworkPost> {
-    return this.http.put<NetworkPost>(`${this.API_URL}/posts/${postId}/vote`, null, { params: new HttpParams().set('choice', choice) });
-  }
-
-  /** Retracts the reader's vote from an open poll. */
-  retractVote(postId: number): Observable<NetworkPost> {
-    return this.http.delete<NetworkPost>(`${this.API_URL}/posts/${postId}/vote`);
-  }
-
-  /** Closes the author's own poll early. */
-  closePoll(postId: number, version?: number): Observable<NetworkPost> {
-    const params = version !== undefined ? new HttpParams().set('version', version) : undefined;
-    return this.http.post<NetworkPost>(`${this.API_URL}/posts/${postId}/poll/close`, null, params ? { params } : {});
-  }
-
-  /** Dismisses the link preview card on the author's own post. */
-  dismissPreview(postId: number, version?: number): Observable<NetworkPost> {
-    const params = version !== undefined ? new HttpParams().set('version', version) : undefined;
-    return this.http.delete<NetworkPost>(`${this.API_URL}/posts/${postId}/preview`, params ? { params } : {});
-  }
-
-  /** Re-fetches the link preview card on the author's own post. */
-  refreshPreview(postId: number, version?: number): Observable<NetworkPost> {
-    const params = version !== undefined ? new HttpParams().set('version', version) : undefined;
-    return this.http.post<NetworkPost>(`${this.API_URL}/posts/${postId}/preview/refresh`, null, params ? { params } : {});
-  }
-
-  /** **Not interested** in a post of For you: hidden there, counting against its author and tags; or interested again. */
-  notInterested(id: number, dismissed: boolean): Observable<void> {
-    const url = `${this.API_URL}/posts/${id}/not-interested`;
-    return dismissed ? this.http.put<void>(url, null) : this.http.delete<void>(url);
-  }
-
-  /** Resets all For you dismissals for the current member. */
-  resetForYouDismissals(): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/feed/for-you/dismissals`);
-  }
+  take(postId: number, named: boolean): Observable<ProjectDto> { return postsApi.takeNetworkMission(this.ctx, postId, named); }
+  takers(postId: number): Observable<MemberCard[]> { return postsApi.fetchMissionTakers(this.ctx, postId); }
+  vote(postId: number, choice: number): Observable<NetworkPost> { return postsApi.voteNetworkPoll(this.ctx, postId, choice); }
+  retractVote(postId: number): Observable<NetworkPost> { return postsApi.retractNetworkVote(this.ctx, postId); }
+  closePoll(postId: number, version?: number): Observable<NetworkPost> { return postsApi.closeNetworkPoll(this.ctx, postId, version); }
+  dismissPreview(postId: number, version?: number): Observable<NetworkPost> { return postsApi.dismissPostPreview(this.ctx, postId, version); }
+  refreshPreview(postId: number, version?: number): Observable<NetworkPost> { return postsApi.refreshPostPreview(this.ctx, postId, version); }
+  notInterested(id: number, dismissed: boolean): Observable<void> { return postsApi.setPostNotInterested(this.ctx, id, dismissed); }
+  resetForYouDismissals(): Observable<void> { return postsApi.resetNetworkForYouDismissals(this.ctx); }
 
   /** Pins one of the reader's posts at the top of their page (replacing the one pinned), or unpins it. */
   pinPost(id: number, pinned: boolean, version?: number): Observable<void> {
@@ -166,249 +126,63 @@ export class NetworkService {
     }));
   }
 
-  /** One post, as the reader may read it. */
-  onePost(id: number, silent = false): Observable<NetworkPost> {
-    return this.http.get<NetworkPost>(`${this.API_URL}/posts/${id}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
-  }
-
-  /** Picks a comment under the reader's own question as its answer, or none. */
+  onePost(id: number, silent = false): Observable<NetworkPost> { return postsApi.fetchOnePost(this.ctx, id, silent); }
   answer(postId: number, commentId: number | null, version?: number): Observable<void> {
-    let params = commentId === null ? new HttpParams() : new HttpParams().set('commentId', commentId);
-    if (version !== undefined) {
-      params = params.set('version', version);
-    }
-    return this.http.put<void>(`${this.API_URL}/posts/${postId}/answer`, null, { params });
+    return postsApi.pickPostAnswer(this.ctx, postId, commentId, version);
   }
-
-  /** Changes the text (and optional structured details) of the reader's own post, in the 15 minutes after posting it. */
   editPost(id: number, text: string, details?: PostDetails | null, version?: number): Observable<NetworkPost> {
-    const body: Record<string, unknown> = details !== undefined ? { text, details } : { text };
-    if (version !== undefined) {
-      body['version'] = version;
-    }
-    return this.http.put<NetworkPost>(`${this.API_URL}/posts/${id}`, body);
+    return postsApi.updateNetworkPost(this.ctx, id, text, details, version);
   }
-
-  drafts(): Observable<NetworkDraft[]> {
-    return this.http.get<NetworkDraft[]>(`${this.API_URL}/drafts`);
-  }
-
-  /** Keeps a draft (including optional kind, details, poll and files), scheduled when a time is given. */
+  drafts(): Observable<NetworkDraft[]> { return postsApi.fetchNetworkDrafts(this.ctx); }
   createDraft(text: string, scheduledAt: string | null, kind?: PostKind, details?: PostDetails | null,
               poll?: NewPoll | null, files?: FileRef[]): Observable<NetworkDraft> {
-    const body: Record<string, unknown> = { text, scheduledAt };
-    if (kind && kind !== 'POST') {
-      body['kind'] = kind;
-    }
-    if (details) {
-      body['details'] = details;
-    }
-    if (poll) {
-      body['poll'] = poll;
-    }
-    if (files?.length) {
-      body['files'] = files;
-    }
-    return this.http.post<NetworkDraft>(`${this.API_URL}/drafts`, body);
+    return postsApi.createNetworkDraft(this.ctx, text, scheduledAt, kind, details, poll, files);
   }
-
   updateDraft(id: number, text: string, scheduledAt: string | null, kind?: PostKind, details?: PostDetails | null,
               poll?: NewPoll | null, files?: FileRef[], version?: number): Observable<NetworkDraft> {
-    const body: Record<string, unknown> = { text, scheduledAt };
-    if (kind) {
-      body['kind'] = kind;
-    }
-    if (details !== undefined) {
-      body['details'] = details;
-    }
-    if (poll !== undefined) {
-      body['poll'] = poll;
-    }
-    if (files !== undefined) {
-      body['files'] = files;
-    }
-    if (version !== undefined) {
-      body['version'] = version;
-    }
-    return this.http.put<NetworkDraft>(`${this.API_URL}/drafts/${id}`, body);
+    return postsApi.updateNetworkDraft(this.ctx, id, text, scheduledAt, kind, details, poll, files, version);
   }
-
-  deleteDraft(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/drafts/${id}`);
-  }
-
-  publishDraft(id: number): Observable<NetworkPost | HeldForReview> {
-    return this.http.post<NetworkPost | HeldForReview>(`${this.API_URL}/drafts/${id}/publish`, null);
-  }
-
-  /** Reposts a post, with an optional comment. */
-  repost(id: number, text: string): Observable<NetworkPost> {
-    return this.http.post<NetworkPost>(`${this.API_URL}/posts/${id}/reposts`, { text });
-  }
-
-  /** Turns reposts of the reader's own post off, or on again. */
-  repostsOff(id: number, off: boolean, version?: number): Observable<NetworkPost> {
-    const params: Record<string, string | number | boolean> = version !== undefined ? { off, version } : { off };
-    return this.http.put<NetworkPost>(`${this.API_URL}/posts/${id}/reposts-off`, null, { params });
-  }
-
-  /** Saves a post to the reader's private list, or takes it off. */
-  bookmark(id: number, saved: boolean): Observable<NetworkPost> {
-    const url = `${this.API_URL}/posts/${id}/bookmark`;
-    return saved ? this.http.put<NetworkPost>(url, null) : this.http.delete<NetworkPost>(url);
-  }
-
-  /** The reader's saved posts, 20 a page, those naming the tag when one is given. */
-  saved(tag: string | null, page = 0): Observable<SavedPosts> {
-    const params: Record<string, string | number> = tag ? { tag, page } : { page };
-    return this.http.get<SavedPosts>(`${this.API_URL}/bookmarks`, { params });
-  }
-
-  /** Documents attached across all of the reader's saved posts, 20 a page, each linked to its post. */
-  savedDocuments(page = 0): Observable<SavedDocuments> {
-    return this.http.get<SavedDocuments>(`${this.API_URL}/bookmarks/documents`, { params: { page } });
-  }
-
-  postVersions(id: number): Observable<NetworkPostVersion[]> {
-    return this.http.get<NetworkPostVersion[]>(`${this.API_URL}/posts/${id}/versions`);
-  }
-
-  deletePost(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/posts/${id}`);
-  }
-
-  /** Reacts to a post (a like by default), or takes the reaction back (null). */
-  react(id: number, reaction: Reaction | null): Observable<NetworkPost> {
-    const url = `${this.API_URL}/posts/${id}/like`;
-    return reaction ? this.http.put<NetworkPost>(url, null, { params: { reaction } }) : this.http.delete<NetworkPost>(url);
-  }
-
-  comments(postId: number): Observable<NetworkComment[]> {
-    return this.http.get<NetworkComment[]>(`${this.API_URL}/posts/${postId}/comments`);
-  }
-
-  /** Comments a post, or replies to one of its comments; the spam score may hold it for review. */
+  deleteDraft(id: number): Observable<void> { return postsApi.deleteNetworkDraft(this.ctx, id); }
+  publishDraft(id: number): Observable<NetworkPost | HeldForReview> { return postsApi.publishNetworkDraft(this.ctx, id); }
+  repost(id: number, text: string): Observable<NetworkPost> { return postsApi.repostNetworkPost(this.ctx, id, text); }
+  repostsOff(id: number, off: boolean, version?: number): Observable<NetworkPost> { return postsApi.setPostRepostsOff(this.ctx, id, off, version); }
+  bookmark(id: number, saved: boolean): Observable<NetworkPost> { return postsApi.togglePostBookmark(this.ctx, id, saved); }
+  saved(tag: string | null, page = 0): Observable<SavedPosts> { return postsApi.fetchSavedPosts(this.ctx, tag, page); }
+  savedDocuments(page = 0): Observable<SavedDocuments> { return postsApi.fetchSavedDocuments(this.ctx, page); }
+  postVersions(id: number): Observable<NetworkPostVersion[]> { return postsApi.fetchPostVersions(this.ctx, id); }
+  deletePost(id: number): Observable<void> { return postsApi.removeNetworkPost(this.ctx, id); }
+  react(id: number, reaction: Reaction | null): Observable<NetworkPost> { return postsApi.reactToNetworkPost(this.ctx, id, reaction); }
+  comments(postId: number): Observable<NetworkComment[]> { return postsApi.fetchPostComments(this.ctx, postId); }
   comment(postId: number, text: string, parentId: number | null = null): Observable<NetworkComment | HeldForReview> {
-    return this.http.post<NetworkComment | HeldForReview>(`${this.API_URL}/posts/${postId}/comments`, { text, parentId });
+    return postsApi.publishPostComment(this.ctx, postId, text, parentId);
   }
-
-  likeComment(id: number, liked: boolean): Observable<NetworkComment> {
-    const url = `${this.API_URL}/comments/${id}/like`;
-    return liked ? this.http.put<NetworkComment>(url, null) : this.http.delete<NetworkComment>(url);
-  }
-
-  deleteComment(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/comments/${id}`);
-  }
-
-  hideComment(id: number, hidden: boolean, version?: number): Observable<void> {
-    const params: Record<string, string | number | boolean> = version !== undefined ? { hidden, version } : { hidden };
-    return this.http.put<void>(`${this.API_URL}/comments/${id}/hidden`, null, { params });
-  }
-
+  likeComment(id: number, liked: boolean): Observable<NetworkComment> { return postsApi.toggleCommentLike(this.ctx, id, liked); }
+  deleteComment(id: number): Observable<void> { return postsApi.removePostComment(this.ctx, id); }
+  hideComment(id: number, hidden: boolean, version?: number): Observable<void> { return postsApi.setCommentHidden(this.ctx, id, hidden, version); }
   closeComments(postId: number, closed: boolean, version?: number): Observable<void> {
-    const params: Record<string, string | number | boolean> = version !== undefined ? { closed, version } : { closed };
-    return this.http.put<void>(`${this.API_URL}/posts/${postId}/comments-closed`, null, { params });
+    return postsApi.setPostCommentsClosed(this.ctx, postId, closed, version);
   }
-
-  /** Pins a comment above the others, or none. */
   pinComment(postId: number, commentId: number | null, version?: number): Observable<void> {
-    const params: Record<string, number> = {};
-    if (commentId !== null) {
-      params['commentId'] = commentId;
-    }
-    if (version !== undefined) {
-      params['version'] = version;
-    }
-    return this.http.put<void>(`${this.API_URL}/posts/${postId}/pinned-comment`, null, { params });
+    return postsApi.setPostPinnedComment(this.ctx, postId, commentId, version);
   }
-
-  likers(id: number): Observable<PostLiker[]> {
-    return this.http.get<PostLiker[]>(`${this.API_URL}/posts/${id}/likes`);
-  }
-
-  /** The reader's posts and those of the members they follow, 20 a page. */
-  feed(page = 0): Observable<NetworkPosts> {
-    return this.http.get<NetworkPosts>(`${this.API_URL}/feed`, { params: { page } });
-  }
-
-  /**
-   * How many posts by others reached the home feed after the given time (a post's `createdAt`); asked again and again
-   * while the feed is seen, its failures untold.
-   */
-  newerCount(since: string): Observable<number> {
-    return this.http.get<{ count: number }>(`${this.API_URL}/feed/newer`, { params: { since }, context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
-      .pipe(map(found => found.count));
-  }
-
-  /** The tags most named in the last seven days by the posts the reader can read. */
-  trendingTags(silent = false): Observable<TrendingTag[]> {
-    return this.http.get<TrendingTag[]>(`${this.API_URL}/tags/trending`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
-  }
-
-  /** Members to mention for what was typed after an @, those followed first. */
-  mentions(typed: string): Observable<MemberCard[]> {
-    return this.http.get<MemberCard[]>(`${this.API_URL}/mentions`, { params: { q: typed } });
-  }
-
-  /** The tags in use starting with what was typed, the most used first. */
-  suggestTags(typed: string): Observable<string[]> {
-    return this.http.get<string[]>(`${this.API_URL}/tags/suggest`, { params: { q: typed }, context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
-  }
-
-  /** The missions members pass on, from every member the reader can read but themselves, the newest first. */
+  likers(id: number): Observable<PostLiker[]> { return postsApi.fetchPostLikers(this.ctx, id); }
+  feed(page = 0): Observable<NetworkPosts> { return postsApi.fetchNetworkFeed(this.ctx, page); }
+  newerCount(since: string): Observable<number> { return postsApi.fetchNewerFeedCount(this.ctx, since); }
+  trendingTags(silent = false): Observable<TrendingTag[]> { return postsApi.fetchTrendingTags(this.ctx, silent); }
+  mentions(typed: string): Observable<MemberCard[]> { return postsApi.fetchMentionSuggestions(this.ctx, typed); }
+  suggestTags(typed: string): Observable<string[]> { return postsApi.fetchTagSuggestions(this.ctx, typed); }
   missions(page = 0, filters: MissionFilters = {}, silent = false): Observable<NetworkPosts> {
-    let params = new HttpParams().set('page', page);
-    for (const key of ['skill', 'city', 'remote', 'rate', 'before'] as const) {
-      const value = filters[key];
-      if (value !== null && value !== undefined && value !== '') {
-        params = params.set(key, String(value).trim());
-      }
-    }
-    if (filters.hideTaken) {
-      params = params.set('hideTaken', true);
-    }
-    if (filters.bestMatch) {
-      params = params.set('bestMatch', true);
-    }
-    return this.http.get<NetworkPosts>(`${this.API_URL}/feed/missions`, { params, context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
+    return postsApi.fetchNetworkMissions(this.ctx, page, filters, silent);
   }
-
-  /** How the missions of these ids fit the reader's profile, by post id; empty without profile skills. */
-  missionMatches(ids: number[]): Observable<Record<number, OfferMatch>> {
-    return this.http.get<Record<number, OfferMatch>>(`${this.API_URL}/feed/missions/matches`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true), params: { ids: ids.join(',') } });
-  }
-
-  /** For you: the recent posts of every member the reader can read, ranked by what they share with the reader. */
-  forYou(page = 0): Observable<NetworkPosts> {
-    return this.http.get<NetworkPosts>(`${this.API_URL}/feed/for-you`, { params: { page } });
-  }
-
-
-  memberPosts(handle: string, page = 0): Observable<NetworkPosts> {
-    return this.http.get<NetworkPosts>(`${this.member$(handle)}/posts`, { params: { page } });
-  }
-
-  /** A tag's page, its posts the newest first or the most liked first. */
+  missionMatches(ids: number[]): Observable<Record<number, OfferMatch>> { return postsApi.fetchMissionMatches(this.ctx, ids); }
+  forYou(page = 0): Observable<NetworkPosts> { return postsApi.fetchForYouFeed(this.ctx, page); }
+  memberPosts(handle: string, page = 0): Observable<NetworkPosts> { return postsApi.fetchMemberPosts(this.ctx, handle, page); }
   tagPage(tag: string, page = 0, sort: 'recent' | 'liked' = 'recent'): Observable<TagPage> {
-    return this.http.get<TagPage>(`${this.API_URL}/tags/${encodeURIComponent(tag)}`, { params: { page, sort } });
+    return postsApi.fetchTagPage(this.ctx, tag, page, sort);
   }
-
-  followedTags(): Observable<string[]> {
-    return this.http.get<string[]>(`${this.API_URL}/tags`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
-  }
-
-  /** Follows a tag, or no longer; answers the tags the reader follows. */
-  followTag(tag: string, followed: boolean): Observable<string[]> {
-    const url = `${this.API_URL}/tags/${encodeURIComponent(tag)}/follow`;
-    return followed ? this.http.put<string[]>(url, null) : this.http.delete<string[]>(url);
-  }
-
-  /** A member's About section and the missions they list. */
-  memberAbout(handle: string): Observable<MemberAbout> {
-    return this.http.get<MemberAbout>(`${this.API_URL}/members/${encodeURIComponent(handle)}/about`,
-      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
-  }
+  followedTags(): Observable<string[]> { return postsApi.fetchFollowedTags(this.ctx); }
+  followTag(tag: string, followed: boolean): Observable<string[]> { return postsApi.setTagFollowed(this.ctx, tag, followed); }
+  memberAbout(handle: string): Observable<MemberAbout> { return postsApi.fetchMemberAbout(this.ctx, handle); }
 
   /** The reader's own About section, and whether their won missions show. */
   myAbout(silent = false): Observable<NetworkAbout> {
@@ -426,21 +200,9 @@ export class NetworkService {
     }));
   }
 
-  /** The members the reader follows who follow the member too. */
-  mutual(handle: string): Observable<MutualFollows> {
-    return this.http.get<MutualFollows>(`${this.API_URL}/members/${encodeURIComponent(handle)}/mutual`,
-      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
-  }
-
-  /** A post's analytics, for its author. */
-  postStats(id: number): Observable<PostStats> {
-    return this.http.get<PostStats>(`${this.API_URL}/posts/${id}/stats`);
-  }
-
-  /** The reader's activity on the network. */
-  activity(silent = false): Observable<AuthorActivity> {
-    return this.http.get<AuthorActivity>(`${this.API_URL}/activity`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
-  }
+  mutual(handle: string): Observable<MutualFollows> { return postsApi.fetchMutualFollows(this.ctx, handle); }
+  postStats(id: number): Observable<PostStats> { return postsApi.fetchPostStats(this.ctx, id); }
+  activity(silent = false): Observable<AuthorActivity> { return postsApi.fetchNetworkActivity(this.ctx, silent); }
 
   /** **Open to work** in one click, or back to the availability the won missions tell. */
   setOpenToWork(on: boolean, version?: number): Observable<NetworkMembership> {
@@ -452,11 +214,7 @@ export class NetworkService {
     }));
   }
 
-  /** The reader opened a member's page (kept once a day; nothing for their own), in the background. */
-  recordView(handle: string): Observable<void> {
-    return this.http.post<void>(`${this.API_URL}/members/${encodeURIComponent(handle)}/views`, null,
-      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
-  }
+  recordView(handle: string): Observable<void> { return postsApi.recordMemberView(this.ctx, handle); }
 
   /** Who viewed the reader's page in the last 90 days, paginated past 50 named viewers. */
   pageViews(silent = false, page = 0): Observable<PageViews> {
@@ -480,11 +238,7 @@ export class NetworkService {
     }));
   }
 
-  /** A member's recommendations: the testimonials they approved, the latest first (none for a private card not followed). */
-  recommendations(handle: string): Observable<ShownTestimonial[]> {
-    return this.http.get<ShownTestimonial[]>(`${this.API_URL}/members/${encodeURIComponent(handle)}/recommendations`,
-      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
-  }
+  recommendations(handle: string): Observable<ShownTestimonial[]> { return postsApi.fetchMemberRecommendations(this.ctx, handle); }
 
   searchMembers(typed: string, page = 0, filters: MemberSearchFilters = {}, silent = false): Observable<MemberDirectory> {
     return graphApi.searchNetworkMembers(this.ctx, typed, page, filters, silent);
@@ -549,9 +303,5 @@ export class NetworkService {
   sentFollowRequests(): Observable<MemberCard[]> { return graphApi.fetchSentFollowRequests(this.ctx); }
   answerFollowRequest(handle: string, approve: boolean): Observable<MemberCard[]> {
     return graphApi.respondToFollowRequest(this.ctx, handle, approve);
-  }
-
-  private member$(handle: string): string {
-    return `${this.API_URL}/members/${encodeURIComponent(handle)}`;
   }
 }

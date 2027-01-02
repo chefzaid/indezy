@@ -21,7 +21,6 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ContactService } from '../../../services/contact/contact.service';
 import { ClientService } from '../../../services/client/client.service';
 import { AuthService } from '../../../services/auth/auth.service';
-import { ContactImportDialogComponent, ContactImportDialogResult } from '../contact-import-dialog/contact-import-dialog.component';
 import { ContactDto, ClientDto, contactName } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
@@ -33,8 +32,8 @@ import { relativeDay } from '../../../shared/utils/relative-time';
 import { resolvedLocale } from '../../../shared/locale/app-locale';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { countKey } from '../../../shared/utils/count-key';
-import { saveBlob } from '../../../shared/utils/download-file';
 import { TRANSLATED_PAGINATOR } from '../../../shared/i18n/translated-paginator-intl';
+import { ContactSortBy, compareContacts, exportContactsCsv, exportContactsVcard, openContactImportDialog } from './contact-list-transfer.helper';
 
 export type ContactStatusFilter = 'all' | 'doNotContact' | 'anonymized' | 'neverContacted';
 
@@ -78,7 +77,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
   searchQuery = '';
   selectedClient: number | '' = '';
   statusFilter: ContactStatusFilter = 'all';
-  sortBy: 'name' | 'client' | 'lastContact' = 'name';
+  sortBy: ContactSortBy = 'name';
   pageIndex = 0;
   pageSize = 20;
   readonly pageSizeOptions = [10, 20, 50];
@@ -263,45 +262,11 @@ export class ContactListComponent implements OnInit, OnDestroy {
   }
 
   exportCsv(): void {
-    const headers = ['First name', 'Last name', 'Job title', 'Email', 'Phone', 'Company', 'Last contact', 'Do not contact', 'Notes'];
-    const escape = (value: string): string => {
-      const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-      return `"${safe.replaceAll('"', '""')}"`;
-    };
-    const rows = this.filteredContacts.map(c => [
-      c.firstName ?? '',
-      c.lastName ?? '',
-      c.jobTitle ?? '',
-      c.email ?? '',
-      c.phone ?? '',
-      c.clientName ?? '',
-      c.lastContactedOn ?? '',
-      c.doNotContact ? 'Yes' : 'No',
-      c.notes ?? ''
-    ].map(escape).join(';'));
-    const csv = `\uFEFF${headers.map(escape).join(';')}\r\n${rows.join('\r\n')}`;
-    saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'contacts.csv');
+    exportContactsCsv(this.filteredContacts);
   }
 
   exportVcard(): void {
-    const esc = (v: string | null | undefined): string =>
-      (v ?? '').replaceAll('\\', '\\\\').replaceAll('\r\n', '\\n').replaceAll('\n', '\\n').replaceAll(';', '\\;').replaceAll(',', '\\,');
-    const cards = this.filteredContacts.map(c => {
-      const lines = [
-        'BEGIN:VCARD',
-        'VERSION:3.0',
-        `N:${esc(c.lastName)};${esc(c.firstName)};;;`,
-        `FN:${esc(this.getFullName(c))}`
-      ];
-      if (c.clientName) { lines.push(`ORG:${esc(c.clientName)}`); }
-      if (c.jobTitle) { lines.push(`TITLE:${esc(c.jobTitle)}`); }
-      if (c.email) { lines.push(`EMAIL;TYPE=INTERNET:${esc(c.email)}`); }
-      if (c.phone) { lines.push(`TEL;TYPE=CELL:${esc(c.phone)}`); }
-      if (c.notes) { lines.push(`NOTE:${esc(c.notes)}`); }
-      lines.push('END:VCARD');
-      return lines.join('\r\n');
-    });
-    saveBlob(new Blob([cards.join('\r\n') + '\r\n'], { type: 'text/vcard;charset=utf-8' }), 'contacts.vcf');
+    exportContactsVcard(this.filteredContacts, c => this.getFullName(c));
   }
 
   private updatePagedContacts(): void {
@@ -310,18 +275,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
   }
 
   private compareContacts(a: ContactDto, b: ContactDto): number {
-    if (this.sortBy === 'client') {
-      const cmp = (a.clientName ?? '').localeCompare(b.clientName ?? '');
-      return cmp !== 0 ? cmp : this.getFullName(a).localeCompare(this.getFullName(b));
-    }
-    if (this.sortBy === 'lastContact') {
-      const aDate = a.lastContactedOn ?? '';
-      const bDate = b.lastContactedOn ?? '';
-      if (aDate !== bDate) {
-        return bDate.localeCompare(aDate);
-      }
-    }
-    return this.getFullName(a).localeCompare(this.getFullName(b));
+    return compareContacts(a, b, this.sortBy, c => this.getFullName(c));
   }
 
   hasActiveFilters(): boolean {
@@ -343,38 +297,18 @@ export class ContactListComponent implements OnInit, OnDestroy {
   }
 
   onImport(): void {
-    const freelanceId = this.authService.getUser()?.id;
-    if (!freelanceId) {
-      return;
-    }
-    this.dialog.open(ContactImportDialogComponent, { width: '560px', maxWidth: '95vw', data: { showCompanyOptions: true } })
-      .afterClosed()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((result?: string | ContactImportDialogResult) => {
-        if (!result) {
-          return;
-        }
-        const content = typeof result === 'string' ? result : result.content;
-        const newClientsFinal = typeof result === 'string' ? undefined : result.newClientsFinal;
-        const defaultCity = typeof result === 'string' ? undefined : result.defaultCity;
-        const defaultClientId = this.selectedClient !== '' ? this.selectedClient : null;
-        this.contactService.importForFreelance(freelanceId, content, defaultClientId, newClientsFinal, defaultCity)
-          .pipe(takeUntil(this.destroy$))
-          .subscribe({
-            next: result => {
-              this.notificationService.success(
-                'contacts.import.result',
-                4500,
-                { imported: result.imported, skipped: result.skipped }
-              );
-              this.loadContacts();
-              this.loadClients();
-            },
-            error: (err: { status?: number }) => this.notificationService.error(
-              err?.status === 400 ? 'contacts.import.tooMany' : 'contacts.import.error'
-            )
-          });
-      });
+    openContactImportDialog({
+      authService: this.authService,
+      dialog: this.dialog,
+      contactService: this.contactService,
+      notificationService: this.notificationService,
+      destroy$: this.destroy$,
+      selectedClient: this.selectedClient,
+      reload: () => {
+        this.loadContacts();
+        this.loadClients();
+      }
+    });
   }
 
   onView(contact: ContactDto): void {

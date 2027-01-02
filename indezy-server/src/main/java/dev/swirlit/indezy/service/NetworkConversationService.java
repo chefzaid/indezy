@@ -277,62 +277,17 @@ public class NetworkConversationService {
         return view(conversation, userId);
     }
 
-    private record PreparedPdf(ConversationPdfRenderer.Conversation conversation, String fileName) {
-    }
-
     /** The whole conversation as a PDF for its reader, in the language asked; renders PDF outside the DB transaction. */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile pdf(Long userId, Long conversationId, DocumentLanguage language) {
         LocalDate today = LocalDate.now(clock.withZone(FrenchDates.PARIS));
-        PreparedPdf prepared = transactions == null ? preparePdf(userId, conversationId, language, today) :
-            transactions.read(() -> preparePdf(userId, conversationId, language, today));
+        NetworkConversationPdfHelper.Deps deps = new NetworkConversationPdfHelper.Deps(
+            network, shared, conversations, messages, files, messageReactions);
+        NetworkConversationPdfHelper.PreparedPdf prepared = transactions == null ?
+            NetworkConversationPdfHelper.prepare(deps, userId, conversationId, language, today) :
+            transactions.read(() -> NetworkConversationPdfHelper.prepare(deps, userId, conversationId, language, today));
         byte[] content = pdf.render(prepared.conversation(), language, today);
         return new ActivityReportService.PdfFile(prepared.fileName(), content);
-    }
-
-    private PreparedPdf preparePdf(Long userId, Long conversationId, DocumentLanguage language, LocalDate today) {
-        NetworkMember reader = network.requireMember(userId);
-        NetworkConversation conversation = conversations.findById(conversationId)
-            .orElseThrow(() -> new ResourceNotFoundException(NetworkConversations.NOT_FOUND));
-        NetworkConversations.Seen seen = seen(conversation, userId);
-        List<NetworkMessage> all = messages.findByConversationIdOrderByIdAsc(
-            conversationId, org.springframework.data.domain.PageRequest.of(0, 5_000));
-        List<Long> messageIds = all.stream().map(NetworkMessage::getId).toList();
-        Map<Long, List<dev.swirlit.indezy.dto.NetworkFileDtos.File>> attachedByMessage = files == null || messageIds.isEmpty() ?
-            Map.of() : files.forMessages(messageIds);
-        Map<Long, List<dev.swirlit.indezy.model.NetworkMessageReaction>> reactionsByMessage = messageReactions == null || messageIds.isEmpty() ?
-            Map.of() : messageReactions.findByMessageIdIn(messageIds).stream()
-                .collect(Collectors.groupingBy(dev.swirlit.indezy.model.NetworkMessageReaction::getMessageId));
-        Map<Long, NetworkMessage> byId = all.stream().collect(Collectors.toMap(NetworkMessage::getId, Function.identity()));
-        List<Long> otherSenderIds = all.stream().map(NetworkMessage::getSenderId)
-            .filter(id -> !id.equals(userId)).distinct().toList();
-        Map<Long, dev.swirlit.indezy.dto.NetworkDtos.MemberCard> preloadedCards = otherSenderIds.isEmpty() ? Map.of() :
-            network.activeCards(otherSenderIds);
-        Map<Long, String> senders = new HashMap<>();
-        boolean french = language == DocumentLanguage.FR;
-        List<ConversationPdfRenderer.Line> lines = all.stream().map(message -> {
-            NetworkMessage replied = message.getReplyToId() == null ? null : byId.get(message.getReplyToId());
-            String reply = replied == null ? null : replied.isDeleted() ? "…" : NetworkConversations.excerpt(replied.getText());
-            String sender = message.getSenderId().equals(userId) ? null : senders.computeIfAbsent(message.getSenderId(), id -> {
-                dev.swirlit.indezy.dto.NetworkDtos.MemberCard card = preloadedCards.get(id);
-                if (card == null) {
-                    card = shared.card(id).orElse(null);
-                }
-                return card == null ? "—" : (card.firstName() + " " + card.lastName()).strip();
-            });
-            List<String> attachments = message.isDeleted() ? List.of() :
-                attachedByMessage.getOrDefault(message.getId(), List.of()).stream()
-                    .map(file -> file.name() + " (" + formatBytes(file.size()) + ")").toList();
-            String cardSummary = message.isDeleted() ? null : formatOpportunityCard(message.getCard(), french);
-            String reactionSummary = message.isDeleted() ? null :
-                formatReactions(reactionsByMessage.getOrDefault(message.getId(), List.of()), french);
-            return new ConversationPdfRenderer.Line(sender, message.getCreatedAt(), message.getText(), message.getEditedAt() != null,
-                message.isDeleted(), reply, attachments, cardSummary, reactionSummary);
-        }).toList();
-        String readerName = network.liveCard(reader).map(card -> (card.firstName() + " " + card.lastName()).strip()).orElse(null);
-        String name = seen.handle() != null ? seen.handle() : (seen.group() != null ? "group-" : "former-member-") + conversationId;
-        return new PreparedPdf(new ConversationPdfRenderer.Conversation(readerName, seen.label(), seen.handle(), lines),
-            "conversation-" + name + "-" + today + ".pdf");
     }
 
     /** The messages the account sent, for its data export. */
@@ -392,60 +347,6 @@ public class NetworkConversationService {
             case LEFT -> "This member left the network";
             case REQUEST_SENT -> "Your message request waits for this member's answer";
             case REQUEST_RECEIVED -> "Accept this member's message request to answer it";
-        };
-    }
-
-    private static String formatBytes(long bytes) {
-        if (bytes < 1024) {
-            return bytes + " B";
-        }
-        if (bytes < 1024 * 1024) {
-            return Math.max(1, bytes / 1024) + " KB";
-        }
-        return String.format(java.util.Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
-    }
-
-    private static String formatOpportunityCard(dev.swirlit.indezy.model.NetworkOpportunityCard card, boolean french) {
-        if (card == null || card.getRole() == null || card.getRole().isBlank()) {
-            return null;
-        }
-        List<String> parts = new ArrayList<>();
-        parts.add(card.getRole());
-        if (card.getDailyRate() != null) {
-            parts.add(card.getDailyRate() + (french ? " €/j" : " €/day"));
-        }
-        if (card.getCity() != null && !card.getCity().isBlank()) {
-            parts.add(card.getCity());
-        }
-        if (card.getStartDate() != null) {
-            parts.add((french ? "Début " : "Start ") + card.getStartDate());
-        }
-        if (card.getTechStack() != null && !card.getTechStack().isBlank()) {
-            parts.add(card.getTechStack());
-        }
-        return String.join(" · ", parts);
-    }
-
-    private static String formatReactions(List<dev.swirlit.indezy.model.NetworkMessageReaction> list, boolean french) {
-        if (list.isEmpty()) {
-            return null;
-        }
-        Map<dev.swirlit.indezy.model.enums.NetworkReaction, Long> counts = list.stream()
-            .collect(Collectors.groupingBy(dev.swirlit.indezy.model.NetworkMessageReaction::getReaction,
-                () -> new java.util.EnumMap<>(dev.swirlit.indezy.model.enums.NetworkReaction.class), Collectors.counting()));
-        return counts.entrySet().stream()
-            .sorted(Map.Entry.<dev.swirlit.indezy.model.enums.NetworkReaction, Long>comparingByValue().reversed())
-            .map(entry -> reactionLabel(entry.getKey(), french) + " ×" + entry.getValue())
-            .collect(Collectors.joining(", "));
-    }
-
-    private static String reactionLabel(dev.swirlit.indezy.model.enums.NetworkReaction reaction, boolean french) {
-        return switch (reaction) {
-            case LIKE -> french ? "J'aime" : "Like";
-            case BRAVO -> "Bravo";
-            case FUNNY -> french ? "Drôle" : "Funny";
-            case SUPPORT -> french ? "Soutien" : "Support";
-            case WOW -> french ? "Impressionnant" : "Wow";
         };
     }
 }
