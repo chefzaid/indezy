@@ -220,7 +220,9 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
         boolean post = HttpMethod.POST.matches(method);
         boolean put = HttpMethod.PUT.matches(method);
         boolean patch = HttpMethod.PATCH.matches(method);
-        return lower.endsWith("/pdf") ||
+        boolean delete = HttpMethod.DELETE.matches(method);
+        return lower.startsWith("/admin/") ||
+            lower.endsWith("/pdf") ||
             lower.endsWith("/docx") ||
             lower.endsWith("/zip") ||
             lower.endsWith("/csv") ||
@@ -286,12 +288,21 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.equals("/offers/market") ||
             lower.equals("/offers/market/trends") ||
             (post && (lower.equals("/contacts/emails/scheduled") || lower.equals("/contacts/emails/reminders") ||
+                lower.equals("/contacts/emails/campaigns") ||
                 (lower.startsWith("/contacts/emails/scheduled/") && lower.endsWith("/retry")))) ||
-            (post && (lower.equals("/users/notifications/test-digest") || lower.equals("/push/test") ||
+            (delete && (lower.equals("/contacts/emails/scheduled") ||
+                lower.startsWith("/contacts/emails/scheduled/campaign/"))) ||
+            (post && lower.startsWith("/offers/") && lower.endsWith("/application")) ||
+            (get && (lower.equals("/offers/publishers") || lower.startsWith("/offers/publishers/") ||
+                (lower.startsWith("/offers/") && lower.endsWith("/cluster")) ||
+                lower.equals("/offers/searches/alerts") || lower.equals("/offers/searches/suggestions") ||
+                lower.equals("/offers/blocked-publishers/suggestions") ||
+                lower.equals("/offers/hidden-words/suggestions"))) ||
+            (put && lower.startsWith("/projects/by-freelance/") && lower.endsWith("/tags/rename")) ||
+            (post && (lower.equals("/users/notifications/test-digest") ||
+                lower.equals("/users/notifications/unsubscribe-all") || lower.equals("/push/test") ||
                 lower.equals("/users/push/test") || lower.equals("/support/requests") ||
-                (lower.startsWith("/admin/accounts/") && (lower.endsWith("/resend-verification") ||
-                    lower.endsWith("/disable") || lower.endsWith("/enable") ||
-                    lower.endsWith("/sign-out") || lower.endsWith("/reset-2fa"))))) ||
+                (lower.startsWith("/support/requests/") && lower.endsWith("/reply")))) ||
             (lower.startsWith("/contacts/") && (lower.endsWith("/personal-data") || (post && lower.endsWith("/erase")))) ||
             (lower.startsWith("/users/cv-profiles/") && lower.endsWith("/audit")) ||
             (post && (lower.equals("/clients/bulk-delete") || lower.equals("/contacts/bulk-delete") || lower.equals("/sources/bulk-delete"))) ||

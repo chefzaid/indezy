@@ -269,8 +269,15 @@ public class NetworkPostService {
     /** Pins one of the reader's own posts at the top of their page (replacing the one pinned), or unpins it. */
     @Transactional
     public void pin(Long userId, Long postId, boolean pinned) {
+        pin(userId, postId, pinned, null);
+    }
+
+    /** Pins or unpins one of the reader's own posts, enforcing an optional optimistic-lock version on the member row. */
+    @Transactional
+    public void pin(Long userId, Long postId, boolean pinned, Long version) {
         NetworkMember member = network.requireMember(userId);
         limits.notSuspended(userId);
+        OptimisticLocks.check(NetworkMember.class, member.getId(), version, member.getVersion());
         NetworkPost post = posts.findByIdAndAuthorId(postId, userId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
         if (pinned) {
             member.setPinnedPostId(post.getId());
@@ -302,12 +309,12 @@ public class NetworkPostService {
         // (NetworkModerationService.release refuses publishing them with 409 Conflict).
         members.findByUserId(post.getAuthorId()).filter(author -> post.getId().equals(author.getPinnedPostId())).ifPresent(author -> {
             author.setPinnedPostId(null);
-            members.save(author);
+            members.saveAndFlush(author);
         });
         if (post.getCommunityId() != null) {
             communities.findById(post.getCommunityId()).filter(c -> post.getId().equals(c.getPinnedPostId())).ifPresent(c -> {
                 c.setPinnedPostId(null);
-                communities.save(c);
+                communities.saveAndFlush(c);
             });
         }
         posts.delete(post);
@@ -432,7 +439,13 @@ public class NetworkPostService {
     /** Dismisses the link preview card on the author's own post. */
     @Transactional
     public NetworkDtos.Post dismissPreview(Long userId, Long postId) {
-        return engagement.dismissPreview(userId, postId);
+        return dismissPreview(userId, postId, null);
+    }
+
+    /** Dismisses the link preview card on the author's own post, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public NetworkDtos.Post dismissPreview(Long userId, Long postId, Long version) {
+        return engagement.dismissPreview(userId, postId, version);
     }
 
     /** Re-fetches the link preview card of the first link in the author's own post without holding a DB tx across HTTP. */

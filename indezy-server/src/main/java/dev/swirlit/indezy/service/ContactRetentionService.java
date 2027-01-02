@@ -13,6 +13,7 @@ import dev.swirlit.indezy.repository.InboxEmailRepository;
 import dev.swirlit.indezy.repository.MissionPortalLinkRepository;
 import dev.swirlit.indezy.repository.NetworkInvitationRepository;
 import dev.swirlit.indezy.repository.ProjectReferralRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.ProjectSubcontractorRepository;
 import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
 import dev.swirlit.indezy.repository.TestimonialRepository;
@@ -62,7 +63,13 @@ public class ContactRetentionService {
     private CompliancePackRepository compliancePacks;
     private CvShareRepository cvShares;
     private ProjectReferralRepository referrals;
+    private ProjectRepository projects;
     private Transactions transactions = Transactions.inline();
+
+    @Autowired(required = false)
+    void setProjectRepository(ProjectRepository projectRepo) {
+        this.projects = projectRepo;
+    }
 
     @Autowired(required = false)
     void setProjectReferralRepository(ProjectReferralRepository referralRepo) {
@@ -172,6 +179,10 @@ public class ContactRetentionService {
         if (subcontractors != null) {
             subcontractors.anonymizeContacts(dormant, PLACEHOLDER);
         }
+        if (projects != null) {
+            projects.clearActivityValidator(dormant);
+            projects.clearSecondaryActivityValidator(dormant);
+        }
         boolean needsEmails = missionPortalLinks != null || bookings != null || testimonials != null ||
             forwardedExpenseDrafts != null || inboxEmails != null || invitations != null ||
             compliancePacks != null || cvShares != null || referrals != null;
@@ -202,7 +213,7 @@ public class ContactRetentionService {
             }
         }
         boolean needsNames = activityReports != null || subcontractors != null || testimonials != null ||
-            compliancePacks != null || cvShares != null || referrals != null;
+            bookings != null || compliancePacks != null || cvShares != null || referrals != null;
         List<String> names = needsNames ? contacts.findAllById(dormant).stream()
             .map(ContactPrivacyService::fullNameOf)
             .filter(name -> name != null && !name.isBlank())
@@ -218,6 +229,9 @@ public class ContactRetentionService {
             }
             if (testimonials != null) {
                 testimonials.anonymizeByNames(freelanceId, names, PLACEHOLDER);
+            }
+            if (bookings != null) {
+                bookings.anonymizeByNames(freelanceId, names, PLACEHOLDER);
             }
         }
         if (compliancePacks != null || cvShares != null || referrals != null) {

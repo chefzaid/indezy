@@ -94,14 +94,15 @@ public class NetworkCommunityController {
 
     @Operation(summary = "Pin a post to the top of a community: its moderators or the administrators")
     @PutMapping("/{slug}/pin/{postId}")
-    public NetworkCommunityDtos.Page pinPost(@PathVariable String slug, @PathVariable Long postId) {
-        return communities.pinPost(SecurityUtils.getCurrentUserId(), slug, postId);
+    public NetworkCommunityDtos.Page pinPost(@PathVariable String slug, @PathVariable Long postId,
+                                             @RequestParam(required = false) Long version) {
+        return communities.pinPost(SecurityUtils.getCurrentUserId(), slug, postId, version);
     }
 
     @Operation(summary = "Unpin the pinned post of a community: its moderators or the administrators")
     @DeleteMapping("/{slug}/pin")
-    public NetworkCommunityDtos.Page unpinPost(@PathVariable String slug) {
-        return communities.pinPost(SecurityUtils.getCurrentUserId(), slug, null);
+    public NetworkCommunityDtos.Page unpinPost(@PathVariable String slug, @RequestParam(required = false) Long version) {
+        return communities.pinPost(SecurityUtils.getCurrentUserId(), slug, null, version);
     }
 
     @Operation(summary = "Members banned/removed from a community: its moderators or the administrators")
@@ -158,13 +159,15 @@ public class NetworkCommunityController {
 
     @Operation(summary = "Name a member a co-moderator: the creator or the administrators")
     @PutMapping("/{slug}/moderators/{handle}")
-    public List<NetworkCommunityDtos.CommunityMember> addModerator(@PathVariable String slug, @PathVariable String handle) {
-        return communities.setModerator(SecurityUtils.getCurrentUserId(), slug, handle, true);
+    public List<NetworkCommunityDtos.CommunityMember> addModerator(@PathVariable String slug, @PathVariable String handle,
+                                                                   @RequestParam(required = false) Long version) {
+        return communities.setModerator(SecurityUtils.getCurrentUserId(), slug, handle, true, version);
     }
 
     @Operation(summary = "A co-moderator no longer moderates: the creator or the administrators")
     @DeleteMapping("/{slug}/moderators/{handle}")
-    public List<NetworkCommunityDtos.CommunityMember> removeModerator(@PathVariable String slug, @PathVariable String handle) {
-        return communities.setModerator(SecurityUtils.getCurrentUserId(), slug, handle, false);
+    public List<NetworkCommunityDtos.CommunityMember> removeModerator(@PathVariable String slug, @PathVariable String handle,
+                                                                      @RequestParam(required = false) Long version) {
+        return communities.setModerator(SecurityUtils.getCurrentUserId(), slug, handle, false, version);
     }
 }

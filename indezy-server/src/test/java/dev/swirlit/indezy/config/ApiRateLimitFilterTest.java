@@ -144,6 +144,44 @@ class ApiRateLimitFilterTest {
     }
 
     @Test
+    void classifiesPass18PromotedTiers() {
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/admin/overview", "1.2.3.4"), "/admin/overview"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("PUT", "/api/admin/features/SOCIAL_NETWORK", "1.2.3.4"), "/admin/features/SOCIAL_NETWORK"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("DELETE", "/api/admin/network/sanctioned/7", "1.2.3.4"), "/admin/network/sanctioned/7"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/support/requests/4/reply", "1.2.3.4"), "/support/requests/4/reply"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/contacts/emails/campaigns", "1.2.3.4"), "/contacts/emails/campaigns"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("DELETE", "/api/contacts/emails/scheduled", "1.2.3.4"), "/contacts/emails/scheduled"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("DELETE", "/api/contacts/emails/scheduled/campaign/9", "1.2.3.4"), "/contacts/emails/scheduled/campaign/9"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/offers/12/application", "1.2.3.4"), "/offers/12/application"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/offers/publishers", "1.2.3.4"), "/offers/publishers"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/offers/publishers/Acme", "1.2.3.4"), "/offers/publishers/Acme"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/offers/12/cluster", "1.2.3.4"), "/offers/12/cluster"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/offers/searches/alerts", "1.2.3.4"), "/offers/searches/alerts"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/offers/searches/suggestions", "1.2.3.4"), "/offers/searches/suggestions"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/offers/blocked-publishers/suggestions", "1.2.3.4"), "/offers/blocked-publishers/suggestions"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/offers/hidden-words/suggestions", "1.2.3.4"), "/offers/hidden-words/suggestions"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("PUT", "/api/projects/by-freelance/1/tags/rename", "1.2.3.4"), "/projects/by-freelance/1/tags/rename"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/notifications/unsubscribe-all", "1.2.3.4"), "/users/notifications/unsubscribe-all"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+    }
+
+    @Test
     void classifiesAllTiersAndKeysAuthenticatedUsersSeparately() throws Exception {
         MutableClock clock = new MutableClock(Instant.parse("2026-06-01T10:00:00Z"));
         ApiRateLimitFilter filter = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(5, 2, 5, 2, 2, 1));

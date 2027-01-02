@@ -46,6 +46,7 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/network")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Network posts", description = "Posts, comments, drafts and tags of the member network")
 public class NetworkPostController {
 
@@ -79,15 +80,15 @@ public class NetworkPostController {
     @Operation(summary = "Pin one's own post at the top of one's page", description = "One at a time: pinning another replaces it")
     @PutMapping("/posts/{id}/pin")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void pin(@PathVariable Long id) {
-        posts.pin(SecurityUtils.getCurrentUserId(), id, true);
+    public void pin(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        posts.pin(SecurityUtils.getCurrentUserId(), id, true, version);
     }
 
     @Operation(summary = "Unpin one's own post")
     @DeleteMapping("/posts/{id}/pin")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void unpin(@PathVariable Long id) {
-        posts.pin(SecurityUtils.getCurrentUserId(), id, false);
+    public void unpin(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        posts.pin(SecurityUtils.getCurrentUserId(), id, false, version);
     }
 
     @Operation(summary = "Edit one's own post", description = "In the 15 minutes after posting it (409 later); the earlier text is kept")
@@ -177,8 +178,8 @@ public class NetworkPostController {
 
     @Operation(summary = "Dismiss the link preview card of one's own post")
     @DeleteMapping("/posts/{id}/preview")
-    public NetworkDtos.Post dismissPreview(@PathVariable Long id) {
-        return posts.dismissPreview(SecurityUtils.getCurrentUserId(), id);
+    public NetworkDtos.Post dismissPreview(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return posts.dismissPreview(SecurityUtils.getCurrentUserId(), id, version);
     }
 
     @Operation(summary = "Re-fetch the link preview card of one's own post")
@@ -311,8 +312,8 @@ public class NetworkPostController {
     @Operation(summary = "A tag's page: whether the viewer follows it, its posts (20 a page, the newest or, sort=liked, the most liked first) " +
         "and members whose cards show the skill")
     @GetMapping("/tags/{tag}")
-    public NetworkDtos.TagPage tag(@PathVariable String tag, @RequestParam(defaultValue = "0") int page,
-                                   @RequestParam(defaultValue = "recent") String sort) {
+    public NetworkDtos.TagPage tag(@PathVariable @Size(max = 100) String tag, @RequestParam(defaultValue = "0") int page,
+                                   @RequestParam(defaultValue = "recent") @Size(max = 40) String sort) {
         return tags.page(SecurityUtils.getCurrentUserId(), tag, page, "liked".equals(sort));
     }
 
@@ -324,13 +325,13 @@ public class NetworkPostController {
 
     @Operation(summary = "Follow a tag: posts naming it reach the home feed")
     @PutMapping("/tags/{tag}/follow")
-    public List<String> followTag(@PathVariable String tag) {
+    public List<String> followTag(@PathVariable @Size(max = 100) String tag) {
         return tags.follow(SecurityUtils.getCurrentUserId(), tag, true);
     }
 
     @Operation(summary = "Stop following a tag")
     @DeleteMapping("/tags/{tag}/follow")
-    public List<String> unfollowTag(@PathVariable String tag) {
+    public List<String> unfollowTag(@PathVariable @Size(max = 100) String tag) {
         return tags.follow(SecurityUtils.getCurrentUserId(), tag, false);
     }
 
@@ -448,7 +449,7 @@ public class NetworkPostController {
 
     @Operation(summary = "A member's posts, the newest first, 20 a page")
     @GetMapping("/members/{handle}/posts")
-    public NetworkDtos.Posts memberPosts(@PathVariable String handle, @RequestParam(defaultValue = "0") int page) {
+    public NetworkDtos.Posts memberPosts(@PathVariable @Size(max = 60) String handle, @RequestParam(defaultValue = "0") int page) {
         return posts.memberPosts(SecurityUtils.getCurrentUserId(), handle, page);
     }
 

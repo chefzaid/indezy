@@ -58,8 +58,8 @@ class EmailUnsubscribeServiceTest {
         assertThat(user.getMessageEmails()).isFalse();
         assertThat(user.getBookingEmails()).isFalse();
         assertThat(search.getEmailFrequency()).isEqualTo(SavedSearchEmails.OFF);
-        verify(users).save(user);
-        verify(members).save(member);
+        verify(users).saveAndFlush(user);
+        verify(members).saveAndFlush(member);
 
         when(users.findById(5L)).thenReturn(Optional.of(user));
         service.unsubscribeAll(5L);

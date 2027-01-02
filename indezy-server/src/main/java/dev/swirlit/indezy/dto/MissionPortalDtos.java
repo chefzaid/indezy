@@ -31,6 +31,10 @@ public final class MissionPortalDtos {
         Boolean allowTestimonial,
         Boolean sendEmail
     ) {
+        @Override
+        public String toString() {
+            return "CreateRequest[label=" + label + "]";
+        }
     }
 
     public record PatchRequest(
@@ -45,6 +49,10 @@ public final class MissionPortalDtos {
         Boolean allowTestimonial,
         Long version
     ) {
+        @Override
+        public String toString() {
+            return "PatchRequest[label=" + label + "]";
+        }
     }
 
     public record LinkDto(
@@ -65,6 +73,10 @@ public final class MissionPortalDtos {
         LocalDateTime createdAt,
         Long version
     ) {
+        @Override
+        public String toString() {
+            return "LinkDto[id=" + id + ", projectId=" + projectId + ", active=" + active + "]";
+        }
     }
 
     public record CreatedLink(LinkDto link, String token) {

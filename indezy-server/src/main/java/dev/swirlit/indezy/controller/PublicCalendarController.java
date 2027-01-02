@@ -7,8 +7,10 @@ import dev.swirlit.indezy.util.ClientAddress;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,6 +25,7 @@ import java.time.Duration;
 @RestController
 @RequestMapping("/public/calendar")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "Calendar Feed", description = "Subscribable .ics feed protected by a private workspace token")
 public class PublicCalendarController {
 
@@ -42,7 +45,7 @@ public class PublicCalendarController {
 
     @Operation(summary = "Subscribe to the workspace's .ics calendar feed")
     @GetMapping("/{token}.ics")
-    public ResponseEntity<String> feed(@PathVariable String token, HttpServletRequest http) {
+    public ResponseEntity<String> feed(@PathVariable @Size(max = 160) String token, HttpServletRequest http) {
         if (!byAddress.tryAcquire(ClientAddress.of(http), clock.instant())) {
             throw new TooManyRequestsException("Too many calendar feed requests: try again shortly", Duration.ofMinutes(1));
         }

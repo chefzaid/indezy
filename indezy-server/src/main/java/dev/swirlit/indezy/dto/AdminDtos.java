@@ -38,10 +38,16 @@ public final class AdminDtos {
         }
     }
 
-    public record FeatureState(FeatureFlag flag, boolean enabled) {
+    public record FeatureState(FeatureFlag flag, boolean enabled, Long version) {
+        public FeatureState(FeatureFlag flag, boolean enabled) {
+            this(flag, enabled, null);
+        }
     }
 
-    public record FeatureUpdate(boolean enabled) {
+    public record FeatureUpdate(boolean enabled, Long version) {
+        public FeatureUpdate(boolean enabled) {
+            this(enabled, null);
+        }
     }
 
     /** What the signed-in account may open: the admin console, and which features are on. */

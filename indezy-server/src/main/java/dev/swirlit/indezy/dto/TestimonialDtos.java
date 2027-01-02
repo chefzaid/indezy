@@ -19,6 +19,10 @@ public final class TestimonialDtos {
     /** A testimonial as its freelancer sees it. */
     public record Testimonial(Long id, Long contactId, String recipientName, String recipientEmail, TestimonialStatus status,
                               Instant expiresAt, String authorName, String authorTitle, String text, Instant receivedAt, Long version) {
+        @Override
+        public String toString() {
+            return "Testimonial[id=" + id + ", status=" + status + "]";
+        }
     }
 
     /**
@@ -30,6 +34,11 @@ public final class TestimonialDtos {
 
         public Request(Long contactId, String recipientName) {
             this(contactId, recipientName, null, null, null);
+        }
+
+        @Override
+        public String toString() {
+            return "Request[contactId=" + contactId + "]";
         }
     }
 

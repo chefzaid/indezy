@@ -285,7 +285,13 @@ public class AdminService {
     /** Turns a feature on or off; {@link FeatureFlagService#set} owns the transaction and race retry. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public List<AdminDtos.FeatureState> setFeature(Long adminId, FeatureFlag flag, boolean enabled) {
-        Map<FeatureFlag, Boolean> updated = flags.set(flag, enabled);
+        return setFeature(adminId, flag, enabled, null);
+    }
+
+    /** Turns a feature on or off, enforcing an optional optimistic-lock version. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    public List<AdminDtos.FeatureState> setFeature(Long adminId, FeatureFlag flag, boolean enabled, Long version) {
+        Map<FeatureFlag, Boolean> updated = flags.set(flag, enabled, version);
         log.info("Administrator {} turned {} {}", adminId, flag, enabled ? "on" : "off");
         return toFeatureStates(updated);
     }

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -48,8 +49,9 @@ public class NetworkInvitationController {
 
     @Operation(summary = "Re-send an unjoined invitation to the network")
     @PostMapping("/{id}/resend")
-    public NetworkInvitationDtos.SentInvitation resend(@PathVariable Long id) {
-        return invitations.resend(SecurityUtils.getCurrentUserId(), id);
+    public NetworkInvitationDtos.SentInvitation resend(@PathVariable Long id,
+                                                       @RequestParam(required = false) Long version) {
+        return invitations.resend(SecurityUtils.getCurrentUserId(), id, version);
     }
 
     @Operation(summary = "Cancel an unjoined invitation to the network")

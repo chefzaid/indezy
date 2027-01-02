@@ -221,7 +221,7 @@ class NetworkPostServiceTest {
         service.delete(1L, 10L);
         assertThat(alice.getPinnedPostId()).isNull();
         assertThat(pinnedComm.getPinnedPostId()).isNull();
-        verify(communities).save(pinnedComm);
+        verify(communities).saveAndFlush(pinnedComm);
         verify(posts).delete(p1);
 
         // memberPosts: locked member -> empty; closed communities -> filtered query

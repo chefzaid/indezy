@@ -87,6 +87,7 @@ public class NetworkFollowService {
 
     @Transactional
     public NetworkDtos.MemberPage unfollow(Long viewerId, String handle) {
+        limits.notSuspended(viewerId);
         NetworkMember viewer = network.requireMember(viewerId);
         NetworkMember member = network.activeMember(handle);
         follows.findByFollowerIdAndFollowedId(viewerId, member.getUserId()).ifPresent(follows::delete);
@@ -97,6 +98,7 @@ public class NetworkFollowService {
     /** Stops a member following the viewer, without telling them. */
     @Transactional
     public void removeFollower(Long viewerId, String handle) {
+        limits.notSuspended(viewerId);
         network.requireMember(viewerId);
         NetworkMember follower = network.activeMember(handle);
         follows.findByFollowerIdAndFollowedId(follower.getUserId(), viewerId).ifPresent(follows::delete);
@@ -146,6 +148,7 @@ public class NetworkFollowService {
     @RetriedOnRace
     @Transactional
     public NetworkDtos.MemberPage block(Long viewerId, String handle, boolean blocked) {
+        limits.notSuspended(viewerId);
         NetworkDtos.MemberPage page = restrict(viewerId, handle, NetworkRestrictionKind.BLOCK, blocked);
         if (blocked) {
             Long memberId = network.activeMember(handle).getUserId();

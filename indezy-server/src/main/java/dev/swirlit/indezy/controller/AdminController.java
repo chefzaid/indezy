@@ -124,6 +124,6 @@ public class AdminController {
     public List<AdminDtos.FeatureState> setFeature(@PathVariable FeatureFlag flag, @Valid @RequestBody AdminDtos.FeatureUpdate update) {
         Long adminId = SecurityUtils.getCurrentUserId();
         admin.requireAdmin(adminId);
-        return admin.setFeature(adminId, flag, update.enabled());
+        return admin.setFeature(adminId, flag, update.enabled(), update.version());
     }
 }

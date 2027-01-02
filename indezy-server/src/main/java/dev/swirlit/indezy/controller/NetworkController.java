@@ -308,8 +308,9 @@ public class NetworkController {
     @Operation(summary = "Turn the member's card private, or public again",
         description = "Private: following asks the member, and only their followers read their posts. Public again approves every request")
     @PutMapping("/membership/private")
-    public NetworkDtos.Membership setPrivate(@RequestParam("private") boolean privateCard) {
-        return followRequests.setPrivate(SecurityUtils.getCurrentUserId(), privateCard);
+    public NetworkDtos.Membership setPrivate(@RequestParam("private") boolean privateCard,
+                                             @RequestParam(required = false) Long version) {
+        return followRequests.setPrivate(SecurityUtils.getCurrentUserId(), privateCard, version);
     }
 
     @Operation(summary = "The members asking to follow the member, the oldest first")

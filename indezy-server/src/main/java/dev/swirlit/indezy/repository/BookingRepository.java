@@ -26,6 +26,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** Unconverted/unlinked calls matching a contact's email in the same workspace, for GDPR data export. */
     List<Booking> findByFreelanceIdAndEmailIgnoreCaseOrderByStartsAtAsc(Long freelanceId, String email);
 
+    /** Unconverted/unlinked calls matching a contact's full name in the same workspace, for GDPR data export. */
+    List<Booking> findByFreelanceIdAndNameIgnoreCaseOrderByStartsAtAsc(Long freelanceId, String name);
+
     Optional<Booking> findByIdAndFreelanceId(Long id, Long freelanceId);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
@@ -58,6 +61,13 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
         "b.cancelToken = NULL, b.contactId = NULL WHERE b.freelanceId = :freelanceId AND LOWER(b.email) IN :emails")
     int anonymizeByEmails(@Param("freelanceId") Long freelanceId, @Param("emails") Collection<String> emails,
                           @Param("placeholder") String placeholder);
+
+    /** Anonymizes personal fields and revokes public cancel tokens on unlinked bookings matching erased/dormant names. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Booking b SET b.name = :placeholder, b.email = '', b.phone = NULL, b.company = NULL, b.message = NULL, " +
+        "b.cancelToken = NULL, b.contactId = NULL WHERE b.freelanceId = :freelanceId AND LOWER(b.name) IN :names")
+    int anonymizeByNames(@Param("freelanceId") Long freelanceId, @Param("names") Collection<String> names,
+                         @Param("placeholder") String placeholder);
 
     /** The calls booked since the given time whose email is still to send, the oldest first. */
     @Query("SELECT b.id FROM Booking b WHERE b.noticeSentAt IS NULL AND b.cancelledAt IS NULL AND b.createdAt > :since ORDER BY b.id")

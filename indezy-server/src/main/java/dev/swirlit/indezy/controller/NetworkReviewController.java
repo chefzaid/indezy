@@ -9,8 +9,10 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,6 +30,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/network/reviews")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "Network reviews", description = "Reviews of clients and ESNs across Mission and Interview tracks")
 public class NetworkReviewController {
 
@@ -40,7 +43,7 @@ public class NetworkReviewController {
     public NetworkReviewDtos.Company company(@PathVariable Long clientId,
                                              @RequestParam(required = false) NetworkReviewTrack track,
                                              @RequestParam(defaultValue = "false") boolean verifiedOnly,
-                                             @RequestParam(defaultValue = "NEWEST") String sort) {
+                                             @RequestParam(defaultValue = "NEWEST") @Size(max = 40) String sort) {
         return reviews.company(SecurityUtils.getCurrentUserId(), workspace(), clientId, track, verifiedOnly, sort);
     }
 

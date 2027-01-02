@@ -167,7 +167,7 @@ public class ContactPrivacyService {
         boolean invited = invitations != null && (invitations.existsByContactId(contactId) ||
             (userId != null && normalizedEmail != null &&
                 invitations.findFirstByInviterIdAndEmailHash(userId, NetworkInvitationService.hash(normalizedEmail)).isPresent()));
-        List<ContactPersonalDataDto.BookedCall> bookedCalls = loadBookedCalls(contactId, freelanceId, normalizedEmail);
+        List<ContactPersonalDataDto.BookedCall> bookedCalls = loadBookedCalls(contactId, freelanceId, normalizedEmail, fullName);
         List<ContactPersonalDataDto.SubcontractingRecord> subcontracting = loadSubcontracting(contactId, freelanceId, fullName);
         MissionPortalLinkRepository portalRepo = this.missionPortalLinks;
         List<ContactPersonalDataDto.PortalLinkRecord> portalLinks =
@@ -278,7 +278,8 @@ public class ContactPrivacyService {
             .toList();
     }
 
-    private List<ContactPersonalDataDto.BookedCall> loadBookedCalls(Long contactId, Long freelanceId, String email) {
+    private List<ContactPersonalDataDto.BookedCall> loadBookedCalls(Long contactId, Long freelanceId,
+                                                                    String email, String fullName) {
         if (bookings == null) {
             return List.of();
         }
@@ -288,9 +289,13 @@ public class ContactPrivacyService {
             bookings.findByFreelanceIdAndEmailIgnoreCaseOrderByStartsAtAsc(freelanceId, email)
                 .forEach(b -> byId.putIfAbsent(b.getId(), b));
         }
+        if (freelanceId != null && fullName != null) {
+            bookings.findByFreelanceIdAndNameIgnoreCaseOrderByStartsAtAsc(freelanceId, fullName)
+                .forEach(b -> byId.putIfAbsent(b.getId(), b));
+        }
         return byId.values().stream()
             .map(b -> new ContactPersonalDataDto.BookedCall(
-                b.getStartsAt(), b.getEndsAt(), b.getCompany(), b.getPhone(), b.getMessage(), b.getCancelledAt()))
+                b.getStartsAt(), b.getEndsAt(), b.getName(), b.getEmail(), b.getCompany(), b.getPhone(), b.getMessage(), b.getCancelledAt()))
             .toList();
     }
 
@@ -334,6 +339,9 @@ public class ContactPrivacyService {
                     }
                     if (testimonials != null) {
                         testimonials.deleteByFreelanceIdAndNames(freelanceId, names);
+                    }
+                    if (bookings != null) {
+                        bookings.anonymizeByNames(freelanceId, names, ContactRetentionService.PLACEHOLDER);
                     }
                 }
                 List<String> tokens = recipientTokens(normalizedEmail, fullName);

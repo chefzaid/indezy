@@ -43,12 +43,21 @@ public class NetworkAnalyticsService {
     private final NetworkFollowRepository follows;
     private final NetworkMissionTakeRepository takes;
     private final Clock clock;
+    private NetworkLimits limits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits networkLimits) {
+        this.limits = networkLimits;
+    }
 
     /** The posts a page showed the reader; their own and unknown ones count nothing. */
     @RetriedOnRace
     @Transactional
     public void shown(Long viewerId, List<Long> postIds) {
         network.requireMember(viewerId);
+        if (limits != null) {
+            limits.notSuspended(viewerId);
+        }
         Set<Long> asked = postIds.stream().filter(Objects::nonNull).collect(Collectors.toSet());
         if (asked.isEmpty()) {
             return;

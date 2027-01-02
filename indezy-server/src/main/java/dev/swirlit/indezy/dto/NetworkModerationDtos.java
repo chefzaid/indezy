@@ -89,7 +89,12 @@ public final class NetworkModerationDtos {
     }
 
     /** A network member who is currently banned or under an active suspension. */
-    public record SanctionedMember(Long accountId, String handle, String name, boolean banned, Instant bannedAt, Instant suspendedUntil) {
+    public record SanctionedMember(Long accountId, String handle, String name, boolean banned, Instant bannedAt,
+                                   Instant suspendedUntil, Long version) {
+
+        public SanctionedMember(Long accountId, String handle, String name, boolean banned, Instant bannedAt, Instant suspendedUntil) {
+            this(accountId, handle, name, banned, bannedAt, suspendedUntil, null);
+        }
 
         @Override
         public String toString() {

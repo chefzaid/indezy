@@ -121,7 +121,7 @@ public class AccountDeletionService {
                 }
             }
             user.setDeletedAt(LocalDateTime.now(clock.withZone(java.time.ZoneOffset.UTC)));
-            users.save(user);
+            users.saveAndFlush(user);
             int ended = sessions.endAll(userId);
             dev.swirlit.indezy.service.ApiTokenService tokenService = this.apiTokens;
             if (tokenService != null) {
@@ -140,7 +140,7 @@ public class AccountDeletionService {
     @Transactional
     public void restore(User user) {
         user.setDeletedAt(null);
-        users.save(user);
+        users.saveAndFlush(user);
         log.info("Account {} restored from its hold", user.getId());
     }
 

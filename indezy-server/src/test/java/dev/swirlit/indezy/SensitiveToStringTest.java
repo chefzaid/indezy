@@ -46,8 +46,8 @@ class SensitiveToStringTest {
     private static final Pattern SECRET_FIELD =
         Pattern.compile("(?i)code|.*(password|secret|token|totp|otpauth|backupcode|recoverycode|apikey).*");
     private static final Set<String> IDENTITY_FIELDS = Set.of("email", "phone", "firstName", "lastName", "fullName", "address");
-    /** A person's contact details: a class holding one holds personal data. */
-    private static final Set<String> CONTACT_FIELDS = Set.of("email", "phone");
+    /** A person's contact or banking details: a class holding one holds personal data. */
+    private static final Pattern CONTACT_FIELD = Pattern.compile("(?i).*(email|phone|iban|bic)$");
 
     @Test
     void scan_ShouldFindEveryClassHoldingASecretOrNestedInOne() {
@@ -94,10 +94,14 @@ class SensitiveToStringTest {
      */
     private static List<Field> protectedFields(Class<?> type) {
         boolean hidesIdentity = holdsSecrets(type) || (type.getEnclosingClass() != null && holdsSecrets(type.getEnclosingClass())) ||
-            textFields(type).stream().anyMatch(field -> CONTACT_FIELDS.contains(field.getName()));
+            textFields(type).stream().anyMatch(SensitiveToStringTest::isContact);
         return textFields(type).stream()
-            .filter(field -> isSecret(field) || (hidesIdentity && IDENTITY_FIELDS.contains(field.getName())))
+            .filter(field -> isSecret(field) || isContact(field) || (hidesIdentity && IDENTITY_FIELDS.contains(field.getName())))
             .toList();
+    }
+
+    private static boolean isContact(Field field) {
+        return CONTACT_FIELD.matcher(field.getName()).matches();
     }
 
     private static boolean holdsSecrets(Class<?> type) {

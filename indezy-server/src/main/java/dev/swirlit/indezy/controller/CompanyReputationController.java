@@ -10,6 +10,7 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -76,19 +77,19 @@ public class CompanyReputationController {
     @Operation(summary = "Stop watching a company or ESN")
     @DeleteMapping("/watchlist/{companyKey}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void unwatch(@PathVariable String companyKey) {
+    public void unwatch(@PathVariable @Size(max = 120) String companyKey) {
         watches.unwatch(SecurityUtils.getCurrentUserId(), companyKey);
     }
 
     @Operation(summary = "Full 360° company reputation profile (dual-lens: Indezy freelancer reviews + public open data)")
     @GetMapping("/{companyKey}")
-    public CompanyReputationDtos.CompanyProfile profile(@PathVariable String companyKey) {
+    public CompanyReputationDtos.CompanyProfile profile(@PathVariable @Size(max = 120) String companyKey) {
         return service.profile(SecurityUtils.getCurrentUserId(), workspace(), companyKey);
     }
 
     @Operation(summary = "Generate (or serve cached) AI consensus brief over >= 3 Indezy reviews")
     @PostMapping("/{companyKey}/ai-summary")
-    public CompanyReputationDtos.ReputationBrief aiSummary(@PathVariable String companyKey) {
+    public CompanyReputationDtos.ReputationBrief aiSummary(@PathVariable @Size(max = 120) String companyKey) {
         return reputationAi.summarize(SecurityUtils.getCurrentUserId(), workspace(), companyKey);
     }
 

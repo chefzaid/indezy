@@ -53,11 +53,21 @@ public class FeatureFlagService {
     @RetriedOnRace
     @Transactional
     public Map<FeatureFlag, Boolean> set(FeatureFlag flag, boolean enabled) {
+        return set(flag, enabled, null);
+    }
+
+    /** Updates a feature flag, enforcing an optional optimistic-lock version when the flag row already exists. */
+    @RetriedOnRace
+    @Transactional
+    public Map<FeatureFlag, Boolean> set(FeatureFlag flag, boolean enabled, Long version) {
         FeatureFlagState state = states.findByFlag(flag).orElseGet(() -> {
             FeatureFlagState created = new FeatureFlagState();
             created.setFlag(flag);
             return created;
         });
+        if (state.getId() != null) {
+            OptimisticLocks.check(FeatureFlagState.class, state.getId(), version, state.getVersion());
+        }
         state.setEnabled(enabled);
         states.saveAndFlush(state);
         if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {

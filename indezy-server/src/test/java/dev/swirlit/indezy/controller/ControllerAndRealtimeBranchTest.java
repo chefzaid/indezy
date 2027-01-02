@@ -305,8 +305,8 @@ class ControllerAndRealtimeBranchTest {
             dev.swirlit.indezy.service.NetworkModerationService modSvc = mock(dev.swirlit.indezy.service.NetworkModerationService.class);
             NetworkModerationController modCtrl = new NetworkModerationController(modSvc, adminSvc);
             modCtrl.sanctioned();
-            modCtrl.liftSanction(5L);
-            verify(modSvc).liftSanction(99L, 5L);
+            modCtrl.liftSanction(5L, null);
+            verify(modSvc).liftSanction(99L, 5L, null);
 
             // OfferWordSuggestionController.dismiss & ProjectAttachmentController.rename (Batch 28A)
             dev.swirlit.indezy.service.OfferWordSuggestionService wordSvc =
@@ -445,8 +445,8 @@ class ControllerAndRealtimeBranchTest {
             when(commSvc.post(99L, "java", (dev.swirlit.indezy.dto.NetworkDtos.NewPost) null)).thenReturn(java.util.Optional.empty());
             var commCtrl = new NetworkCommunityController(commSvc);
             assertThat(commCtrl.post("java", (dev.swirlit.indezy.dto.NetworkDtos.NewPost) null).getStatusCode().value()).isEqualTo(202);
-            commCtrl.pinPost("java", 5L);
-            commCtrl.unpinPost("java");
+            commCtrl.pinPost("java", 5L, null);
+            commCtrl.unpinPost("java", null);
             commCtrl.banned("java");
             commCtrl.unban("java", "bob");
             verify(commSvc).unban(99L, "java", "bob");
@@ -455,7 +455,7 @@ class ControllerAndRealtimeBranchTest {
             var invSvc = mock(dev.swirlit.indezy.service.NetworkInvitationService.class);
             var invCtrl = new NetworkInvitationController(invSvc);
             invCtrl.list();
-            invCtrl.resend(1L);
+            invCtrl.resend(1L, null);
             invCtrl.cancel(1L);
             verify(invSvc).cancel(99L, 1L);
 
@@ -474,7 +474,7 @@ class ControllerAndRealtimeBranchTest {
             var guard = mock(AccessGuard.class);
             when(guard.requireWorkspace(null)).thenThrow(new IllegalArgumentException("no workspace"));
             var postCtrl = new NetworkPostController(postSvc, null, null, null, null, pollSvc, null, forYouSvc, guard, null, null);
-            postCtrl.dismissPreview(1L);
+            postCtrl.dismissPreview(1L, null);
             postCtrl.refreshPreview(1L);
             postCtrl.retractVote(1L);
             postCtrl.closePoll(1L, null);
@@ -557,9 +557,9 @@ class ControllerAndRealtimeBranchTest {
             // NetworkMessageController.accept (404) & removeMember
             var convSvc = mock(dev.swirlit.indezy.service.NetworkConversationService.class);
             var grpSvc = mock(dev.swirlit.indezy.service.NetworkGroupService.class);
-            when(convSvc.answer(99L, 5L, true)).thenReturn(java.util.Optional.empty());
+            when(convSvc.answer(99L, 5L, true, null)).thenReturn(java.util.Optional.empty());
             var msgCtrl = new NetworkMessageController(convSvc, null, grpSvc);
-            assertThatThrownBy(() -> msgCtrl.accept(5L))
+            assertThatThrownBy(() -> msgCtrl.accept(5L, null))
                 .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
             msgCtrl.removeMember(5L, "bob");
             verify(grpSvc).removeMember(99L, 5L, "bob");

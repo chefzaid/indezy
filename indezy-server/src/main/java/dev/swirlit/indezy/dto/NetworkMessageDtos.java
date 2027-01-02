@@ -173,7 +173,10 @@ public final class NetworkMessageDtos {
     }
 
     /** Mutes or archives a conversation, for its reader alone. */
-    public record Settings(Boolean muted, Boolean archived) {
+    public record Settings(Boolean muted, Boolean archived, Long version) {
+        public Settings(Boolean muted, Boolean archived) {
+            this(muted, archived, null);
+        }
     }
 
     /**

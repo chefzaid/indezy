@@ -25,9 +25,10 @@ final class NetworkCommunityModerationHelper {
     private NetworkCommunityModerationHelper() {
     }
 
-    static NetworkCommunityDtos.Page pinPost(NetworkCommunityService service, Long userId, String slug, Long postId) {
+    static NetworkCommunityDtos.Page pinPost(NetworkCommunityService service, Long userId, String slug, Long postId, Long version) {
         NetworkCommunity community = service.moderated(userId, slug);
         service.requireNotSuspended(userId);
+        OptimisticLocks.check(NetworkCommunity.class, community.getId(), version, community.getVersion());
         if (postId != null) {
             service.posts.findById(postId).filter(found -> community.getId().equals(found.getCommunityId()))
                 .orElseThrow(() -> new ResourceNotFoundException(NetworkPostService.NOT_FOUND));
@@ -79,13 +80,14 @@ final class NetworkCommunityModerationHelper {
     }
 
     static List<NetworkCommunityDtos.CommunityMember> setModerator(NetworkCommunityService service, Long userId, String slug,
-                                                                   String handle, boolean moderator) {
+                                                                   String handle, boolean moderator, Long version) {
         NetworkCommunity community = service.community(slug);
         if (!community.getCreatorId().equals(userId) && !service.admin.isAdmin(userId)) {
             throw new AccessDeniedException("Only its creator names a community's moderators");
         }
         service.requireNotSuspended(userId);
         NetworkCommunityMember target = service.target(community, handle);
+        OptimisticLocks.check(NetworkCommunityMember.class, target.getId(), version, target.getVersion());
         if (target.getUserId().equals(community.getCreatorId())) {
             throw new InvalidStateException("The creator moderates the community");
         }

@@ -115,9 +115,10 @@ public class NetworkModerationController {
 
     @Operation(summary = "Unban a network member or lift their active suspension")
     @DeleteMapping("/admin/network/sanctioned/{accountId}")
-    public java.util.List<NetworkModerationDtos.SanctionedMember> liftSanction(@PathVariable Long accountId) {
+    public java.util.List<NetworkModerationDtos.SanctionedMember> liftSanction(@PathVariable Long accountId,
+                                                                               @RequestParam(required = false) Long version) {
         Long adminId = SecurityUtils.getCurrentUserId();
         admin.requireAdmin(adminId);
-        return moderation.liftSanction(adminId, accountId);
+        return moderation.liftSanction(adminId, accountId, version);
     }
 }

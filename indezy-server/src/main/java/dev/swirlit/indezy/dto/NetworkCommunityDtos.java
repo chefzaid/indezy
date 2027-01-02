@@ -48,6 +48,9 @@ public final class NetworkCommunityDtos {
     }
 
     /** A member of a community, for its moderators: their card and whether they moderate it. */
-    public record CommunityMember(NetworkDtos.MemberCard card, boolean moderator) {
+    public record CommunityMember(NetworkDtos.MemberCard card, boolean moderator, Long version) {
+        public CommunityMember(NetworkDtos.MemberCard card, boolean moderator) {
+            this(card, moderator, null);
+        }
     }
 }

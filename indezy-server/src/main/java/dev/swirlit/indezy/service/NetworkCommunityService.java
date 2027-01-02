@@ -286,7 +286,13 @@ public class NetworkCommunityService {
     /** Pins or unpins a post in a community (moderators or admins only). */
     @Transactional
     public NetworkCommunityDtos.Page pinPost(Long userId, String slug, Long postId) {
-        return NetworkCommunityModerationHelper.pinPost(this, userId, slug, postId);
+        return pinPost(userId, slug, postId, null);
+    }
+
+    /** Pins or unpins a post in a community, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public NetworkCommunityDtos.Page pinPost(Long userId, String slug, Long postId, Long version) {
+        return NetworkCommunityModerationHelper.pinPost(this, userId, slug, postId, version);
     }
 
     /** Lists members banned/removed from a community (moderators or admins only). */
@@ -315,7 +321,8 @@ public class NetworkCommunityService {
             .sorted(Comparator.comparing((NetworkCommunityMember membership) -> !membership.isModerator())).toList();
         Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(listed.stream().map(NetworkCommunityMember::getUserId).toList());
         return listed.stream().filter(membership -> cards.containsKey(membership.getUserId()))
-            .map(membership -> new NetworkCommunityDtos.CommunityMember(cards.get(membership.getUserId()), membership.isModerator())).toList();
+            .map(membership -> new NetworkCommunityDtos.CommunityMember(
+                cards.get(membership.getUserId()), membership.isModerator(), membership.getVersion())).toList();
     }
 
     /** Whether the member may read a community's posts and member roster. */
@@ -343,8 +350,14 @@ public class NetworkCommunityService {
     /** Names a member a co-moderator, or no longer: the creator or the administrators. */
     @Transactional
     public List<NetworkCommunityDtos.CommunityMember> setModerator(Long userId, String slug, String handle, boolean moderator) {
+        return setModerator(userId, slug, handle, moderator, null);
+    }
+
+    /** Names a member a co-moderator, enforcing an optional optimistic-lock version on the membership row. */
+    @Transactional
+    public List<NetworkCommunityDtos.CommunityMember> setModerator(Long userId, String slug, String handle, boolean moderator, Long version) {
         network.requireMember(userId);
-        return NetworkCommunityModerationHelper.setModerator(this, userId, slug, handle, moderator);
+        return NetworkCommunityModerationHelper.setModerator(this, userId, slug, handle, moderator, version);
     }
 
     /** Deletes a community: its creator or the administrators; its posts stay, as plain posts, and its members go. */

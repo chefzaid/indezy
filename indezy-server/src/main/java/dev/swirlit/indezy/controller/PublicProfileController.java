@@ -8,8 +8,10 @@ import dev.swirlit.indezy.util.ClientAddress;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,6 +23,7 @@ import java.time.Duration;
 @RestController
 @RequestMapping("/public/profiles")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "Public profiles", description = "Freelancers' profiles shown to anyone with the link")
 public class PublicProfileController {
 
@@ -39,13 +42,13 @@ public class PublicProfileController {
 
     @Operation(summary = "A public profile by its address name", description = "404 for an unknown name and a profile turned off alike")
     @GetMapping("/{slug}")
-    public PublicProfileDto view(@PathVariable String slug) {
+    public PublicProfileDto view(@PathVariable @Size(max = 160) String slug) {
         return profiles.view(slug);
     }
 
     @Operation(summary = "Download the public CV/dossier PDF or kept CV attached to a public profile")
     @GetMapping("/{slug}/cv.pdf")
-    public ResponseEntity<byte[]> publicCv(@PathVariable String slug, HttpServletRequest http) {
+    public ResponseEntity<byte[]> publicCv(@PathVariable @Size(max = 160) String slug, HttpServletRequest http) {
         if (!cvLimiter.tryAcquire(ClientAddress.of(http), clock.instant())) {
             throw new TooManyRequestsException("Too many CV downloads: try again shortly", Duration.ofMinutes(1));
         }

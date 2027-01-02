@@ -94,7 +94,7 @@ public final class NetworkDtos {
      * author sees, marked so; the pinned one first.
      */
     public record Comment(Long id, MemberCard author, String text, LocalDateTime createdAt, boolean own, boolean hidden, boolean pinned,
-                          int likes, boolean liked, List<Comment> replies) {
+                          int likes, boolean liked, List<Comment> replies, Long version) {
 
         public Comment {
             replies = List.copyOf(replies);

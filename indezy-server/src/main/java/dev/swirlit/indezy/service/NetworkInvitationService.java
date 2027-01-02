@@ -154,6 +154,11 @@ public class NetworkInvitationService {
 
     /** Re-sends an unjoined invitation if the contact still has an email, is not DNC/anonymized, and has not opted out. */
     public NetworkInvitationDtos.SentInvitation resend(Long userId, Long invitationId) {
+        return resend(userId, invitationId, null);
+    }
+
+    /** Re-sends an unjoined invitation, enforcing an optional optimistic-lock version. */
+    public NetworkInvitationDtos.SentInvitation resend(Long userId, Long invitationId, Long version) {
         record Resend(Long id, String token, String email, String firstName, String inviter, DocumentLanguage language, LocalDateTime previousResentAt) {
         }
         Resend prepared = transactions.write(() -> {
@@ -163,6 +168,7 @@ public class NetworkInvitationService {
             }
             NetworkInvitation existing = invitations.findByIdAndInviterId(invitationId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+            OptimisticLocks.check(NetworkInvitation.class, invitationId, version, existing.getVersion());
             if (existing.getJoinedAt() != null) {
                 throw new InvalidStateException("This contact already joined the network");
             }
@@ -189,7 +195,7 @@ public class NetworkInvitationService {
             LocalDateTime previousResentAt = existing.getResentAt();
             existing.setToken(Tokens.random());
             existing.setResentAt(LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)));
-            invitations.save(existing);
+            invitations.saveAndFlush(existing);
             User inviter = users.findById(userId).orElseThrow();
             DocumentLanguage language = "en".equalsIgnoreCase(inviter.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
             return new Resend(existing.getId(), existing.getToken(), email, contact.getFirstName(), name(inviter), language, previousResentAt);
@@ -308,7 +314,8 @@ public class NetworkInvitationService {
         boolean canResend = invitation.getJoinedAt() == null && !declined && contact != null &&
             !isBlocked(contact) && contact.getEmail() != null && !contact.getEmail().isBlank();
         return new NetworkInvitationDtos.SentInvitation(invitation.getId(), invitation.getContactId(), contactName,
-            companyName, invitation.getCreatedAt(), invitation.getResentAt(), invitation.getJoinedAt(), declined, canResend);
+            companyName, invitation.getCreatedAt(), invitation.getResentAt(), invitation.getJoinedAt(), declined, canResend,
+            invitation.getVersion());
     }
 
     /** One of the reader's workspace contacts; not found otherwise. */

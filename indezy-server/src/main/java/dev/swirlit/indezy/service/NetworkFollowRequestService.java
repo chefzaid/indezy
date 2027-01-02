@@ -85,10 +85,17 @@ public class NetworkFollowRequestService {
     /** Turns the member's card private, or public again, approving every request waiting. */
     @Transactional
     public NetworkDtos.Membership setPrivate(Long userId, boolean privateCard) {
+        return setPrivate(userId, privateCard, null);
+    }
+
+    /** Turns the member's card private or public, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public NetworkDtos.Membership setPrivate(Long userId, boolean privateCard, Long version) {
         NetworkMember member = network.requireMember(userId);
         if (networkLimits != null) {
             networkLimits.notSuspended(userId);
         }
+        OptimisticLocks.check(NetworkMember.class, member.getId(), version, member.getVersion());
         member.setPrivateCard(privateCard);
         members.saveAndFlush(member);
         if (!privateCard) {

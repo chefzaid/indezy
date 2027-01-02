@@ -86,6 +86,9 @@ public class CompanyWatchService {
     @Transactional
     public void unwatch(Long userId, String companyKey) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         if (companyKey == null || companyKey.isBlank()) {
             return;
         }

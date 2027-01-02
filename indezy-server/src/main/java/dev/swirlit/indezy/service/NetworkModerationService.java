@@ -254,16 +254,23 @@ public class NetworkModerationService {
             NetworkModerationDtos.Party party = parties.get(member.getUserId());
             return new NetworkModerationDtos.SanctionedMember(
                 member.getUserId(), member.getHandle(), party == null ? null : party.name(),
-                member.getBannedAt() != null, member.getBannedAt(), member.getSuspendedUntil());
+                member.getBannedAt() != null, member.getBannedAt(), member.getSuspendedUntil(), member.getVersion());
         }).toList();
     }
 
     /** Unbans a banned member or lifts an active suspension, returning the remaining sanctioned members. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public List<NetworkModerationDtos.SanctionedMember> liftSanction(Long adminId, Long accountId) {
+        return liftSanction(adminId, accountId, null);
+    }
+
+    /** Unbans a banned member or lifts an active suspension, enforcing an optional optimistic-lock version. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    public List<NetworkModerationDtos.SanctionedMember> liftSanction(Long adminId, Long accountId, Long version) {
         List<NetworkModerationDtos.SanctionedMember> result = transactions.write(() -> {
             NetworkMember member = members.findByUserId(accountId)
                 .orElseThrow(() -> new ResourceNotFoundException("Network member not found"));
+            OptimisticLocks.check(NetworkMember.class, accountId, version, member.getVersion());
             member.setBannedAt(null);
             member.setSuspendedUntil(null);
             member.setActive(true);

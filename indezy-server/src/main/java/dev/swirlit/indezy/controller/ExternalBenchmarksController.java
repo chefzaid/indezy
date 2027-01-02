@@ -7,8 +7,10 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/clients/{clientId}/external-benchmarks")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "External company benchmarks", description = "French open data, smart deep links, and private Glassdoor snapshots")
 public class ExternalBenchmarksController {
 
@@ -49,7 +52,7 @@ public class ExternalBenchmarksController {
     @DeleteMapping("/snapshot")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteSnapshot(@PathVariable Long clientId,
-                               @RequestParam(defaultValue = "GLASSDOOR") String source) {
+                               @RequestParam(defaultValue = "GLASSDOOR") @Size(max = 40) String source) {
         service.deleteSnapshot(accessGuard.requireWorkspace(null), clientId, source);
     }
 }

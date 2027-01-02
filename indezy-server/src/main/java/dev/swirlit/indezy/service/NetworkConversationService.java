@@ -207,6 +207,12 @@ public class NetworkConversationService {
      */
     @Transactional
     public Optional<NetworkMessageDtos.Conversation> answer(Long userId, Long conversationId, boolean accepted) {
+        return answer(userId, conversationId, accepted, null);
+    }
+
+    /** Accepts or declines a message request, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public Optional<NetworkMessageDtos.Conversation> answer(Long userId, Long conversationId, boolean accepted, Long version) {
         network.requireMember(userId);
         if (networkLimits != null) {
             networkLimits.notSuspended(userId);
@@ -214,6 +220,7 @@ public class NetworkConversationService {
         NetworkConversation conversation = conversations.findById(conversationId)
             .orElseThrow(() -> new ResourceNotFoundException(NetworkConversations.NOT_FOUND));
         seen(conversation, userId);
+        OptimisticLocks.check(NetworkConversation.class, conversationId, version, conversation.getVersion());
         if (!shared.requestTo(userId, conversation) || conversation.getRequestStatus() != NetworkMessageRequestStatus.PENDING) {
             throw new InvalidStateException("No message request waits for your answer here");
         }
@@ -240,6 +247,7 @@ public class NetworkConversationService {
             networkLimits.notSuspended(userId);
         }
         NetworkConversationMember mine = shared.mine(userId, conversationId);
+        OptimisticLocks.check(NetworkConversationMember.class, mine.getId(), settings.version(), mine.getVersion());
         if (settings.muted() != null) {
             mine.setMuted(settings.muted());
         }

@@ -9,8 +9,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -30,6 +32,7 @@ import java.time.Duration;
 @RestController
 @RequestMapping("/public/booking")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "Booking", description = "Book a call with a freelancer through their link")
 public class PublicBookingController {
 
@@ -50,20 +53,20 @@ public class PublicBookingController {
 
     @Operation(summary = "The free starts of the link, day by day")
     @GetMapping("/{slug}")
-    public ResponseEntity<BookingDtos.PublicPage> page(@PathVariable String slug) {
+    public ResponseEntity<BookingDtos.PublicPage> page(@PathVariable @Size(max = 160) String slug) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(bookings.publicPage(slug));
     }
 
     @Operation(summary = "Book a free start")
     @PostMapping("/{slug}")
-    public ResponseEntity<BookingDtos.Confirmation> book(@PathVariable String slug, @Valid @RequestBody BookingDtos.Request request,
+    public ResponseEntity<BookingDtos.Confirmation> book(@PathVariable @Size(max = 160) String slug, @Valid @RequestBody BookingDtos.Request request,
                                                          HttpServletRequest http) {
         return ResponseEntity.status(HttpStatus.CREATED).body(bookings.book(slug, request, ClientAddress.of(http)));
     }
 
     @Operation(summary = "Download the .ics calendar invite of a booked call")
     @GetMapping("/ics/{token}")
-    public ResponseEntity<String> downloadIcs(@PathVariable String token, HttpServletRequest http) {
+    public ResponseEntity<String> downloadIcs(@PathVariable @Size(max = 160) String token, HttpServletRequest http) {
         if (!icsLimiter.tryAcquire(ClientAddress.of(http), clock.instant())) {
             throw new TooManyRequestsException("Too many calendar requests: try again shortly", Duration.ofMinutes(1));
         }
@@ -76,7 +79,7 @@ public class PublicBookingController {
 
     @Operation(summary = "Cancel a booked call using the link sent to the recruiter")
     @PostMapping("/cancel/{token}")
-    public BookingDtos.Confirmation cancelByToken(@PathVariable String token, HttpServletRequest http) {
+    public BookingDtos.Confirmation cancelByToken(@PathVariable @Size(max = 160) String token, HttpServletRequest http) {
         if (!cancelLimiter.tryAcquire(ClientAddress.of(http), clock.instant())) {
             throw new TooManyRequestsException("Too many cancellation requests: try again later", Duration.ofHours(1));
         }

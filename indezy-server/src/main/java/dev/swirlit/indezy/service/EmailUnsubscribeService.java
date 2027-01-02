@@ -42,10 +42,10 @@ public class EmailUnsubscribeService {
         user.setWeeklyReports(false);
         user.setMessageEmails(false);
         user.setBookingEmails(false);
-        users.save(user);
+        users.saveAndFlush(user);
         members.findByUserId(user.getId()).ifPresent(member -> {
             member.setNotificationsEmailed(null);
-            members.save(member);
+            members.saveAndFlush(member);
         });
         freelances.findByEmail(user.getEmail()).ifPresent(freelance ->
             savedSearches.findByFreelanceIdOrderByNameAsc(freelance.getId())

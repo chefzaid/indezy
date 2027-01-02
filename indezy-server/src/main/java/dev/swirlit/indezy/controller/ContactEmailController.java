@@ -39,6 +39,7 @@ import java.util.List;
 /** Emails sent to contacts through Indezy, and the image that tells when a tracked one is opened. */
 @RestController
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Contact emails", description = "Emails to contacts sent through Indezy, with open tracking on request")
 public class ContactEmailController {
 
@@ -242,7 +243,7 @@ public class ContactEmailController {
 
     @Operation(summary = "The page of a prospecting email's objection link, asking to confirm", description = "Changes nothing by itself")
     @GetMapping(value = "/public/emails/object/{token}", produces = MediaType.TEXT_HTML_VALUE)
-    public ResponseEntity<String> objectionPage(@PathVariable String token) {
+    public ResponseEntity<String> objectionPage(@PathVariable @Size(max = 160) String token) {
         java.util.Optional<ContactEmailService.Objection> objection = validToken(token) ? emails.objection(token) : java.util.Optional.empty();
         if (objection.isEmpty()) {
             return objectionAnswer(HttpStatus.NOT_FOUND, "Lien inconnu", "Ce lien n'existe pas ou plus.", "This link does not exist.", null);
@@ -255,7 +256,7 @@ public class ContactEmailController {
     @Operation(summary = "Object to being contacted again through a prospecting email's link",
         description = "Marks the contact as asking not to be contacted; the same answer when objected already")
     @org.springframework.web.bind.annotation.PostMapping(value = "/public/emails/object/{token}", produces = MediaType.TEXT_HTML_VALUE)
-    public ResponseEntity<String> object(@PathVariable String token) {
+    public ResponseEntity<String> object(@PathVariable @Size(max = 160) String token) {
         if (!validToken(token) || !emails.object(token)) {
             return objectionAnswer(HttpStatus.NOT_FOUND, "Lien inconnu", "Ce lien n'existe pas ou plus.", "This link does not exist.", null);
         }
@@ -274,7 +275,7 @@ public class ContactEmailController {
 
     @Operation(summary = "The tracking image of an email sent through Indezy", description = "Counts an open; the same image for any token")
     @GetMapping(value = "/public/emails/{token}.gif", produces = MediaType.IMAGE_GIF_VALUE)
-    public ResponseEntity<byte[]> pixel(@PathVariable String token) {
+    public ResponseEntity<byte[]> pixel(@PathVariable @Size(max = 160) String token) {
         if (token.length() == 43 && token.matches("[A-Za-z0-9_-]+")) {
             emails.opened(token);
         }

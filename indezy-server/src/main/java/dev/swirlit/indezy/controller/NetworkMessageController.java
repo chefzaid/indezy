@@ -61,16 +61,16 @@ public class NetworkMessageController {
 
     @Operation(summary = "Accept a message request, opening the conversation to both")
     @PutMapping("/conversations/{id}/request")
-    public NetworkMessageDtos.Conversation accept(@PathVariable Long id) {
-        return conversations.answer(SecurityUtils.getCurrentUserId(), id, true)
+    public NetworkMessageDtos.Conversation accept(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return conversations.answer(SecurityUtils.getCurrentUserId(), id, true, version)
             .orElseThrow(() -> new dev.swirlit.indezy.exception.ResourceNotFoundException("Conversation not found"));
     }
 
     @Operation(summary = "Decline a message request: hidden from the reader, its sender untold")
     @DeleteMapping("/conversations/{id}/request")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void decline(@PathVariable Long id) {
-        conversations.answer(SecurityUtils.getCurrentUserId(), id, false);
+    public void decline(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        conversations.answer(SecurityUtils.getCurrentUserId(), id, false, version);
     }
 
     @Operation(summary = "The messages of the reader's conversations holding what was typed (2 characters or more), 20 at most")

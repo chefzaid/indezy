@@ -34,7 +34,7 @@ final class NetworkPostEngagementService {
     }
 
     NetworkDtos.Post bookmark(Long userId, Long postId, boolean saved) {
-        if (saved && service.limitsService() != null) {
+        if (service.limitsService() != null) {
             service.limitsService().notSuspended(userId);
         }
         NetworkPost post = service.readable(userId, postId);
@@ -75,11 +75,12 @@ final class NetworkPostEngagementService {
         return new NetworkDtos.SavedDocuments(docs, found.getNumber(), found.hasNext());
     }
 
-    NetworkDtos.Post dismissPreview(Long userId, Long postId) {
+    NetworkDtos.Post dismissPreview(Long userId, Long postId, Long version) {
         if (service.limitsService() != null) {
             service.limitsService().notSuspended(userId);
         }
         NetworkPost post = service.ownPost(userId, postId);
+        OptimisticLocks.check(NetworkPost.class, postId, version, post.getVersion());
         service.previewsService().dismiss(post);
         service.postsRepo().saveAndFlush(post);
         return service.reread(post, userId);

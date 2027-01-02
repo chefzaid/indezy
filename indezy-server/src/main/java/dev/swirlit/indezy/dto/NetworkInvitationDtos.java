@@ -35,7 +35,7 @@ public final class NetworkInvitationDtos {
     /** An invitation sent by the current member, shown in their sent-invitations overview. */
     public record SentInvitation(Long id, Long contactId, String contactName, String companyName,
                                  LocalDateTime invitedAt, LocalDateTime resentAt, LocalDateTime joinedAt,
-                                 boolean declined, boolean canResend) {
+                                 boolean declined, boolean canResend, Long version) {
     }
 
     /** An invitation as the person invited reads it from its link: who invites, and whether they declined. */

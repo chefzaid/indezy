@@ -45,26 +45,50 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
 
     /** A mission co-optation / referral matching the contact's full name or email. */
     public record ReferralRecord(String referrer, String direction, String status, String note) {
+        @Override
+        public String toString() {
+            return "ReferralRecord[" + direction + "," + status + "]";
+        }
     }
 
     /** A compliance document pack addressed to a recipient matching the contact's email or full name. */
     public record CompliancePackRecord(String recipient, LocalDateTime createdAt, Instant expiresAt, Instant revokedAt) {
+        @Override
+        public String toString() {
+            return "CompliancePackRecord[" + createdAt + "]";
+        }
     }
 
     /** A shared CV link addressed to a recipient matching the contact's email or full name. */
     public record CvShareRecord(String recipient, LocalDateTime createdAt, Instant expiresAt, Instant revokedAt) {
+        @Override
+        public String toString() {
+            return "CvShareRecord[" + createdAt + "]";
+        }
     }
 
     /** A forwarded expense draft whose sender email matches the contact. */
     public record ForwardedExpenseRecord(String senderEmail, String subject, LocalDate spentOn) {
+        @Override
+        public String toString() {
+            return "ForwardedExpenseRecord[" + spentOn + "]";
+        }
     }
 
     /** An activity report validated by a person matching the contact's name. */
     public record ValidatedReportRecord(int year, int month, String validatorName, String decisionComment) {
+        @Override
+        public String toString() {
+            return "ValidatedReportRecord[" + year + "-" + month + "]";
+        }
     }
 
     /** A client mission portal link addressed to the contact's email. */
     public record PortalLinkRecord(String label, String recipientEmail, Instant expiresAt, Instant revokedAt) {
+        @Override
+        public String toString() {
+            return "PortalLinkRecord[" + expiresAt + "]";
+        }
     }
 
     /** A prospection sequence enrollment referencing the contact. */
@@ -73,13 +97,18 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
 
     /** A subcontracting assignment referencing the contact. */
     public record SubcontractingRecord(String partnerName, String role, String notes) {
+        @Override
+        public String toString() {
+            return "SubcontractingRecord[" + role + "]";
+        }
     }
 
     /** A call booked by or linked to the contact. */
-    public record BookedCall(Instant startsAt, Instant endsAt, String company, String phone, String message, Instant cancelledAt) {
+    public record BookedCall(Instant startsAt, Instant endsAt, String name, String email, String company, String phone,
+                             String message, Instant cancelledAt) {
         @Override
         public String toString() {
-            // Personal phone/message kept out of logs.
+            // Personal name/email/phone/message kept out of logs.
             return "BookedCall[" + startsAt + "]";
         }
     }
@@ -102,10 +131,18 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
 
     /** A forwarded email recorded against the contact. */
     public record ForwardedEmail(LocalDateTime createdAt, String sender, String subject) {
+        @Override
+        public String toString() {
+            return "ForwardedEmail[" + createdAt + "]";
+        }
     }
 
     /** A testimonial requested from or written by the contact. */
     public record Recommendation(String status, String recipientName, String recipientEmail, String authorName, String authorTitle, String text) {
+        @Override
+        public String toString() {
+            return "Recommendation[" + status + "]";
+        }
     }
 
     @Override

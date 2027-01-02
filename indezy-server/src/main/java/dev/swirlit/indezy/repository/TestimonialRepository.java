@@ -49,23 +49,23 @@ public interface TestimonialRepository extends JpaRepository<Testimonial, Long> 
         "AND (LOWER(t.recipientName) IN :names OR LOWER(t.authorName) IN :names)")
     int deleteByFreelanceIdAndNames(@Param("freelanceId") Long freelanceId, @Param("names") Collection<String> names);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Testimonial t SET t.recipientName = :placeholder, t.recipientEmail = NULL, " +
-        "t.authorName = NULL, t.authorTitle = NULL, t.text = NULL, " +
+        "t.authorName = NULL, t.authorTitle = NULL, t.text = NULL, t.tokenHash = NULL, t.contactId = NULL, " +
         "t.status = dev.swirlit.indezy.model.enums.TestimonialStatus.HIDDEN WHERE t.contactId IN :contactIds")
     int anonymizeContacts(@Param("contactIds") Collection<Long> contactIds, @Param("placeholder") String placeholder);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Testimonial t SET t.recipientName = :placeholder, t.recipientEmail = NULL, " +
-        "t.authorName = NULL, t.authorTitle = NULL, t.text = NULL, " +
+        "t.authorName = NULL, t.authorTitle = NULL, t.text = NULL, t.tokenHash = NULL, t.contactId = NULL, " +
         "t.status = dev.swirlit.indezy.model.enums.TestimonialStatus.HIDDEN " +
         "WHERE t.freelanceId = :freelanceId AND LOWER(t.recipientEmail) IN :emails")
     int anonymizeByEmails(@Param("freelanceId") Long freelanceId, @Param("emails") Collection<String> emails,
                           @Param("placeholder") String placeholder);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Testimonial t SET t.recipientName = :placeholder, t.recipientEmail = NULL, " +
-        "t.authorName = NULL, t.authorTitle = NULL, t.text = NULL, " +
+        "t.authorName = NULL, t.authorTitle = NULL, t.text = NULL, t.tokenHash = NULL, t.contactId = NULL, " +
         "t.status = dev.swirlit.indezy.model.enums.TestimonialStatus.HIDDEN " +
         "WHERE t.freelanceId = :freelanceId AND (LOWER(t.recipientName) IN :names OR LOWER(t.authorName) IN :names)")
     int anonymizeByNames(@Param("freelanceId") Long freelanceId, @Param("names") Collection<String> names,

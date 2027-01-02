@@ -258,7 +258,7 @@ public class NetworkCommentService {
         NetworkDtos.MemberCard author = cards.computeIfAbsent(comment.getAuthorId(), posts::authorCard).orElseThrow();
         return new NetworkDtos.Comment(comment.getId(), author, comment.getText(), comment.getCreatedAt(), comment.getAuthorId().equals(readerId),
             comment.isHidden(), Objects.equals(comment.getId(), post.getPinnedCommentId()), liked.counts().getOrDefault(comment.getId(), 0),
-            liked.mine().contains(comment.getId()), replies);
+            liked.mine().contains(comment.getId()), replies, comment.getVersion());
     }
 
     /** How many likes each comment has, but those of members blocked either way, and which the reader gave. */
