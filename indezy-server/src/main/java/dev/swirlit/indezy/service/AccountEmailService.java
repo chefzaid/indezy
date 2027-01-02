@@ -171,6 +171,11 @@ public class AccountEmailService {
     /** An account email to send, once what its link opens is saved. */
     /** An account email ready to go, once what it says is saved. */
     public record Pending(Email email, Long userId) {
+
+        @Override
+        public String toString() {
+            return "Pending[userId=" + userId + "]";
+        }
     }
 
     private Pending verification(User user) {

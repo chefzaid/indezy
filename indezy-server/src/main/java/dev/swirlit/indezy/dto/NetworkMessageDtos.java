@@ -37,7 +37,8 @@ public final class NetworkMessageDtos {
      */
     /** {@code online}: between two members, whether the other has the app open, while both show it; false in a group. */
     public record Conversation(Long id, NetworkDtos.MemberCard with, Group group, Preview last, int unread, boolean muted, boolean archived,
-                               Closed closed, LocalDateTime lastMessageAt, LocalDateTime seenAt, boolean online, Long version) {
+                               Closed closed, LocalDateTime lastMessageAt, LocalDateTime seenAt, boolean online, Long version,
+                               Long memberVersion) {
     }
 
     /**
@@ -201,14 +202,18 @@ public final class NetworkMessageDtos {
     }
 
     /** Whether the member shows and sees read receipts, who is typing and who is online; each left as it is when not given. */
-    public record Messaging(Boolean readReceipts, Boolean typing, Boolean presence, Boolean requests) {
+    public record Messaging(Boolean readReceipts, Boolean typing, Boolean presence, Boolean requests, Long version) {
 
         public Messaging(Boolean readReceipts, Boolean typing) {
-            this(readReceipts, typing, null, null);
+            this(readReceipts, typing, null, null, null);
         }
 
         public Messaging(Boolean readReceipts, Boolean typing, Boolean presence) {
-            this(readReceipts, typing, presence, null);
+            this(readReceipts, typing, presence, null, null);
+        }
+
+        public Messaging(Boolean readReceipts, Boolean typing, Boolean presence, Boolean requests) {
+            this(readReceipts, typing, presence, requests, null);
         }
     }
 

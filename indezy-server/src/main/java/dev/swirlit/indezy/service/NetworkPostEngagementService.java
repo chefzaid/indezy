@@ -86,12 +86,14 @@ final class NetworkPostEngagementService {
         return service.reread(post, userId);
     }
 
-    NetworkDtos.Post refreshPreview(Long userId, Long postId) {
+    NetworkDtos.Post refreshPreview(Long userId, Long postId, Long version) {
         Optional<String> link = service.transactions().read(() -> {
             if (service.limitsService() != null) {
                 service.limitsService().notSuspended(userId);
             }
-            return NetworkLinkPreviews.firstLink(service.ownPost(userId, postId).getText());
+            NetworkPost post = service.ownPost(userId, postId);
+            OptimisticLocks.check(NetworkPost.class, postId, version, post.getVersion());
+            return NetworkLinkPreviews.firstLink(post.getText());
         });
         Optional<NetworkLinkPreview> card = link.flatMap(url -> service.previewsService().fetchCard(url, postId));
         return service.transactions().write(() -> {
@@ -99,6 +101,7 @@ final class NetworkPostEngagementService {
                 service.limitsService().notSuspended(userId);
             }
             NetworkPost post = service.ownPost(userId, postId);
+            OptimisticLocks.check(NetworkPost.class, postId, version, post.getVersion());
             service.previewsService().applyRefreshed(post, card);
             service.postsRepo().saveAndFlush(post);
             return service.reread(post, userId);

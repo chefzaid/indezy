@@ -32,6 +32,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/network")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Network messages", description = "One-to-one conversations between members")
 public class NetworkMessageController {
 
@@ -107,7 +108,7 @@ public class NetworkMessageController {
 
     @Operation(summary = "Remove a member from one's own group (creator only)")
     @DeleteMapping("/groups/{id}/members/{handle}")
-    public NetworkMessageDtos.Conversation removeMember(@PathVariable Long id, @PathVariable String handle) {
+    public NetworkMessageDtos.Conversation removeMember(@PathVariable Long id, @PathVariable @Size(max = 60) String handle) {
         return groups.removeMember(SecurityUtils.getCurrentUserId(), id, handle);
     }
 

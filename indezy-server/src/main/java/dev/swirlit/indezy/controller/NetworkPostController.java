@@ -184,8 +184,8 @@ public class NetworkPostController {
 
     @Operation(summary = "Re-fetch the link preview card of one's own post")
     @PostMapping("/posts/{id}/preview/refresh")
-    public NetworkDtos.Post refreshPreview(@PathVariable Long id) {
-        return posts.refreshPreview(SecurityUtils.getCurrentUserId(), id);
+    public NetworkDtos.Post refreshPreview(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return posts.refreshPreview(SecurityUtils.getCurrentUserId(), id, version);
     }
 
     @Operation(summary = "The comments under a post, each with its replies, the pinned one first")
@@ -343,13 +343,14 @@ public class NetworkPostController {
 
     @Operation(summary = "The missions members pass on, from every member the viewer can read but themselves, the newest first, 20 a page")
     @GetMapping("/feed/missions")
-    public NetworkDtos.Posts missions(@RequestParam(defaultValue = "0") int page, @org.springframework.web.bind.annotation.ModelAttribute MissionQuery query) {
+    public NetworkDtos.Posts missions(@RequestParam(defaultValue = "0") int page,
+                                      @Valid @org.springframework.web.bind.annotation.ModelAttribute MissionQuery query) {
         return feed.missions(SecurityUtils.getCurrentUserId(), page, new NetworkFeedService.MissionFilters(query.skill(), query.city(), query.remote(),
             query.rate(), query.before(), Boolean.TRUE.equals(query.hideTaken()), Boolean.TRUE.equals(query.bestMatch()) ? workspaceOrNull() : null));
     }
 
     /** The Missions tab's filters as the query string gives them; the best match first when {@code bestMatch}. */
-    public record MissionQuery(String skill, String city, Integer remote, Integer rate,
+    public record MissionQuery(@Size(max = 100) String skill, @Size(max = 100) String city, Integer remote, Integer rate,
                                @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
                                LocalDate before, Boolean hideTaken, Boolean bestMatch) {
     }

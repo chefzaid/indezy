@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/public/network-messages")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Network messages email", description = "Stopping the unread messages emails from one of them")
 public class PublicNetworkMessageEmailController {
 
@@ -44,7 +45,7 @@ public class PublicNetworkMessageEmailController {
     @Operation(summary = "Stop the unread messages emails from the mailbox's one-click unsubscribe (RFC 8058)",
         description = "Posted by the mailbox with List-Unsubscribe=One-Click; answers 200 with no body")
     @PostMapping("/unsubscribe/{token}")
-    public ResponseEntity<Void> unsubscribe(@PathVariable String token) {
+    public ResponseEntity<Void> unsubscribe(@PathVariable @jakarta.validation.constraints.Size(max = 200) String token) {
         emails.unsubscribe(token);
         return ResponseEntity.ok().build();
     }

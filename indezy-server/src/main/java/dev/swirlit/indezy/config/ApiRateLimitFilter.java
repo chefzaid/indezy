@@ -297,7 +297,22 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
                 (lower.startsWith("/offers/") && lower.endsWith("/cluster")) ||
                 lower.equals("/offers/searches/alerts") || lower.equals("/offers/searches/suggestions") ||
                 lower.equals("/offers/blocked-publishers/suggestions") ||
-                lower.equals("/offers/hidden-words/suggestions"))) ||
+                lower.equals("/offers/hidden-words/suggestions") ||
+                lower.equals("/contacts/emails/cv-profiles") ||
+                lower.equals("/contacts/emails/availability-recipients") ||
+                lower.equals("/users/cv-profiles/results") ||
+                lower.equals("/network/suggestions") ||
+                lower.equals("/network/reviews/nudges") ||
+                lower.equals("/invoices/payment-delays") ||
+                lower.equals("/invoices/ceilings") ||
+                lower.equals("/invoices/contributions") ||
+                lower.startsWith("/invoices/des/") ||
+                lower.equals("/invoices/tax-calendar") ||
+                lower.startsWith("/expenses/summary/"))) ||
+            (post && lower.startsWith("/pipeline-templates/") && lower.contains("/apply/")) ||
+            (post && lower.startsWith("/projects/") && lower.endsWith("/contract-analysis/apply")) ||
+            (put && lower.startsWith("/network/ideas/") && lower.endsWith("/status")) ||
+            (post && lower.startsWith("/network/drafts/") && lower.endsWith("/publish")) ||
             (put && lower.startsWith("/projects/by-freelance/") && lower.endsWith("/tags/rename")) ||
             (post && (lower.equals("/users/notifications/test-digest") ||
                 lower.equals("/users/notifications/unsubscribe-all") || lower.equals("/push/test") ||

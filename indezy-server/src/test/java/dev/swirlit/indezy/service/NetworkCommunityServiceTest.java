@@ -353,7 +353,7 @@ class NetworkCommunityServiceTest {
         open.setPrivateCommunity(false);
         when(memberships.findByCommunityIdAndUserId(6L, 7L)).thenReturn(Optional.empty());
         service.join(7L, "java");
-        verify(memberships).save(any(NetworkCommunityMember.class));
+        verify(memberships).saveAndFlush(any(NetworkCommunityMember.class));
         when(memberships.findByCommunityIdAndUserId(6L, 3L)).thenReturn(Optional.of(regular));
         service.join(3L, "java");
 

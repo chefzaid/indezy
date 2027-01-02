@@ -291,7 +291,8 @@ public class NetworkInvitationService {
         }
         return invitations.findFirstByInviterIdAndEmailHash(userId, hash)
             .map(invitation -> new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.INVITED,
-                invitation.getResentAt() != null ? invitation.getResentAt() : invitation.getCreatedAt(), null, invitation.getId()))
+                invitation.getResentAt() != null ? invitation.getResentAt() : invitation.getCreatedAt(), null, invitation.getId(),
+                invitation.getVersion()))
             .orElseGet(() -> new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.INVITABLE, null, null, null));
     }
 

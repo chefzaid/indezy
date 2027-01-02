@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/public/saved-search-emails")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Saved search emails", description = "Unsubscribing from a saved search's emails through their link")
 public class PublicSavedSearchEmailController {
 
@@ -51,7 +52,7 @@ public class PublicSavedSearchEmailController {
     @Operation(summary = "Stop the search's emails from the mailbox's one-click unsubscribe (RFC 8058)",
         description = "Posted by the mailbox with List-Unsubscribe=One-Click; answers 200 with no body")
     @PostMapping("/unsubscribe/{token}")
-    public ResponseEntity<Void> unsubscribeInOneClick(@PathVariable String token) {
+    public ResponseEntity<Void> unsubscribeInOneClick(@PathVariable @jakarta.validation.constraints.Size(max = 200) String token) {
         emails.unsubscribe(token);
         return ResponseEntity.ok().build();
     }

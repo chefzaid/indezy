@@ -51,6 +51,10 @@ public class FacturXCheckerService {
     private final MalwareScanner malwareScanner;
 
     public record CheckItem(String code, String status, String detail) {
+        @Override
+        public String toString() {
+            return "CheckItem[status=" + status + "]";
+        }
     }
 
     public record ExtractedSummary(

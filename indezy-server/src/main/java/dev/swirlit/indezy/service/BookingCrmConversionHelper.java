@@ -56,7 +56,7 @@ final class BookingCrmConversionHelper {
             .filter(step -> step.getStatus() == StepStatus.PLANNED && scheduled.equals(step.getDate()))
             .forEach(step -> {
                 step.setStatus(StepStatus.CANCELED);
-                steps.save(step);
+                steps.saveAndFlush(step);
             });
     }
 

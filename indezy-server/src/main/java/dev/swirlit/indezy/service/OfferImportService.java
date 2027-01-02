@@ -150,7 +150,7 @@ public class OfferImportService {
         if (state.getSeenAt() == null) {
             state.setSeenAt(Instant.now(clock));
         }
-        states.save(state);
+        states.saveAndFlush(state);
         // The workspace's note on the mission (on any of its copies) becomes the opportunity's first note.
         group.stream().map(JobOfferState::getNote).filter(Objects::nonNull).findFirst()
             .ifPresent(note -> projectNotes.addNote(created.getId(), note));

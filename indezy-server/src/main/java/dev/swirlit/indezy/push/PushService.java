@@ -62,6 +62,11 @@ public class PushService {
         .connectTimeout(TIMEOUT)
         .followRedirects(HttpClient.Redirect.NEVER)
         .build();
+    private boolean allowUncheckedEndpoints;
+
+    void allowUncheckedEndpointsForTest() {
+        this.allowUncheckedEndpoints = true;
+    }
 
     /** Whether browsers can be told: the VAPID keys are set. */
     public boolean available() {
@@ -245,6 +250,10 @@ public class PushService {
     }
 
     void send(PushSubscription subscription, String title, String body, String url) {
+        if (!allowUncheckedEndpoints && !allowed(subscription.getEndpoint())) {
+            log.warn("Refused push to disallowed endpoint for subscription {}", subscription.getId());
+            return;
+        }
         try {
             byte[] payload = json.writeValueAsBytes(Map.of("notification", Map.of("title", title, "body", body,
                 "icon", "assets/brand/icon-192.png", "tag", url,

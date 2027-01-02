@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/public/network-invitations")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Network invitations", description = "The invitations to the member network, from their link")
 public class PublicNetworkInvitationController {
 
@@ -43,7 +44,7 @@ public class PublicNetworkInvitationController {
 
     @Operation(summary = "The email's one-click unsubscribe (RFC 8058): never be invited again")
     @PostMapping("/{token}/decline")
-    public NetworkInvitationDtos.PublicInvitation declineInOneClick(@PathVariable String token) {
+    public NetworkInvitationDtos.PublicInvitation declineInOneClick(@PathVariable @jakarta.validation.constraints.Size(max = 200) String token) {
         return invitations.decline(token);
     }
 }

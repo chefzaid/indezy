@@ -81,7 +81,7 @@ class NetworkMessageServiceTest {
         directConv.setId(10L);
         directConv.setPairKey("1:2");
         directConv.setCreatedBy(1L);
-        convDto = new NetworkMessageDtos.Conversation(10L, bobCard, null, null, 0, false, false, null, NOW_DT, null, false, null);
+        convDto = new NetworkMessageDtos.Conversation(10L, bobCard, null, null, 0, false, false, null, NOW_DT, null, false, null, null);
 
         lenient().when(conversations.findById(10L)).thenReturn(Optional.of(directConv));
         lenient().when(conversationService.view(directConv, 1L)).thenReturn(convDto);

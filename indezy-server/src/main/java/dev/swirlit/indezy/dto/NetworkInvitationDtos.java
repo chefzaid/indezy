@@ -24,11 +24,15 @@ public final class NetworkInvitationDtos {
         DO_NOT_CONTACT
     }
 
-    /** A contact's standing, when the reader invited them, their handle once a member, and the invitation id if invited. */
-    public record ContactStanding(Standing standing, LocalDateTime invitedAt, String handle, Long invitationId) {
+    /** A contact's standing, when the reader invited them, their handle once a member, and the invitation id and version if invited. */
+    public record ContactStanding(Standing standing, LocalDateTime invitedAt, String handle, Long invitationId, Long invitationVersion) {
 
         public ContactStanding(Standing standing, LocalDateTime invitedAt, String handle) {
-            this(standing, invitedAt, handle, null);
+            this(standing, invitedAt, handle, null, null);
+        }
+
+        public ContactStanding(Standing standing, LocalDateTime invitedAt, String handle, Long invitationId) {
+            this(standing, invitedAt, handle, invitationId, null);
         }
     }
 

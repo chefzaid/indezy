@@ -23,7 +23,7 @@ public interface AutopilotDraftRepository extends JpaRepository<AutopilotDraft, 
 
     Optional<AutopilotDraft> findByIdAndFreelanceId(Long id, Long freelanceId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM AutopilotDraft d WHERE d.contactId IN :contactIds")
     int deleteByContactIdIn(@Param("contactIds") Collection<Long> contactIds);
 

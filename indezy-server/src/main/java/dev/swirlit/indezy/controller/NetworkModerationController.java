@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** Members report posts, comments and members; administrators decide in the moderation queue. */
 @RestController
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Network moderation", description = "Reports of the member network and the administrators' moderation queue")
 public class NetworkModerationController {
 
@@ -56,7 +57,8 @@ public class NetworkModerationController {
     @Operation(summary = "Report a member to the moderators", description = "Once while the report is open")
     @PostMapping("/network/members/{handle}/report")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void reportMember(@PathVariable String handle, @Valid @RequestBody NetworkModerationDtos.NewReport request) {
+    public void reportMember(@PathVariable @jakarta.validation.constraints.Size(max = 60) String handle,
+                             @Valid @RequestBody NetworkModerationDtos.NewReport request) {
         moderation.reportMember(SecurityUtils.getCurrentUserId(), handle, request);
     }
 

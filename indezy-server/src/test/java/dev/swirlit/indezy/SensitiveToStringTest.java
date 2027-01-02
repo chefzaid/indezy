@@ -42,6 +42,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SensitiveToStringTest {
 
     private static final List<String> SCANNED_PACKAGES = List.of("dev.swirlit.indezy.dto", "dev.swirlit.indezy.model");
+    private static final List<String> RECORD_PACKAGES = List.of(
+        "dev.swirlit.indezy.controller", "dev.swirlit.indezy.mail", "dev.swirlit.indezy.service");
     /** A bare {@code code} is the two-factor code of a request; a qualified one, such as a postal code, is not a secret. */
     private static final Pattern SECRET_FIELD =
         Pattern.compile("(?i)code|.*(password|secret|token|totp|otpauth|backupcode|recoverycode|apikey).*");
@@ -81,11 +83,18 @@ class SensitiveToStringTest {
     private static List<Class<?>> sensitiveClasses() {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter((reader, factory) -> true);
-        return SCANNED_PACKAGES.stream()
+        List<Class<?>> result = new ArrayList<>();
+        SCANNED_PACKAGES.stream()
             .flatMap(basePackage -> scanner.findCandidateComponents(basePackage).stream())
             .<Class<?>>map(definition -> ClassUtils.resolveClassName(definition.getBeanClassName(), null))
             .filter(type -> !protectedFields(type).isEmpty())
-            .toList();
+            .forEach(result::add);
+        RECORD_PACKAGES.stream()
+            .flatMap(basePackage -> scanner.findCandidateComponents(basePackage).stream())
+            .<Class<?>>map(definition -> ClassUtils.resolveClassName(definition.getBeanClassName(), null))
+            .filter(type -> type.isRecord() && Modifier.isPublic(type.getModifiers()) && !protectedFields(type).isEmpty())
+            .forEach(result::add);
+        return result;
     }
 
     /**
@@ -128,7 +137,19 @@ class SensitiveToStringTest {
         for (int i = 0; i < components.length; i++) {
             String name = components[i].getName();
             Field field = fields.stream().filter(candidate -> candidate.getName().equals(name)).findFirst().orElse(null);
-            values[i] = field != null ? sample(field) : types[i].isPrimitive() ? Array.get(Array.newInstance(types[i], 1), 0) : null;
+            if (field != null) {
+                values[i] = sample(field);
+            } else if (types[i].isPrimitive()) {
+                values[i] = Array.get(Array.newInstance(types[i], 1), 0);
+            } else if (types[i] == List.class || types[i] == java.util.Collection.class) {
+                values[i] = List.of();
+            } else if (types[i] == Set.class) {
+                values[i] = Set.of();
+            } else if (types[i] == java.util.Map.class) {
+                values[i] = java.util.Map.of();
+            } else {
+                values[i] = null;
+            }
         }
         return ReflectionUtils.accessibleConstructor(type, types).newInstance(values);
     }

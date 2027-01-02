@@ -24,6 +24,9 @@ public interface NetworkCommunityMemberRepository extends JpaRepository<NetworkC
     /** The communities a member is in. */
     List<NetworkCommunityMember> findByUserIdAndRemovedFalse(Long userId);
 
+    /** Every community membership of a member, removed ones included (GDPR Art. 15 export). */
+    List<NetworkCommunityMember> findByUserId(Long userId);
+
     /** How many members each community has, as [communityId, count]. */
     @Query("select m.communityId, count(m) from NetworkCommunityMember m where m.removed = false and (m.pending is null or m.pending = false) " +
         "group by m.communityId")

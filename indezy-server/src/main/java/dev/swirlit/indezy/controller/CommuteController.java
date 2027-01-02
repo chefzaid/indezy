@@ -26,6 +26,7 @@ import java.util.List;
 @RequestMapping("/commute")
 @RequiredArgsConstructor
 @Slf4j
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Commute", description = "Commute time estimation and project sorting by distance")
 public class CommuteController {
 

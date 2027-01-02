@@ -1,12 +1,14 @@
 package dev.swirlit.indezy.controller;
 
 import dev.swirlit.indezy.ai.ProfileImportAiService;
+import dev.swirlit.indezy.media.MalwareScanner;
 import dev.swirlit.indezy.service.CvTextReader;
 import dev.swirlit.indezy.service.LinkedInProfileImport;
 import dev.swirlit.indezy.service.LinkedInProfilePdf;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -24,6 +26,12 @@ import java.time.LocalDate;
 public class ProfileImportController {
 
     private final Clock clock;
+    private MalwareScanner malwareScanner;
+
+    @Autowired(required = false)
+    void setMalwareScanner(MalwareScanner scanner) {
+        this.malwareScanner = scanner;
+    }
 
     @Operation(summary = "Read a CV into the profile's fields without AI", description = "A PDF, docx, doc or odt of 10 MB at most")
     @PostMapping(value = "/users/profile-import/cv", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -31,7 +39,9 @@ public class ProfileImportController {
         if (file.isEmpty() || file.getSize() > ProfileImportAiService.FILE_MAX_BYTES) {
             throw new IllegalArgumentException("A CV of 10 MB at most");
         }
-        return CvTextReader.read(ProfileImportAiService.text(file.getOriginalFilename(), file.getBytes()), today());
+        byte[] content = file.getBytes();
+        scan(content);
+        return CvTextReader.read(ProfileImportAiService.text(file.getOriginalFilename(), content), today());
     }
 
     @Operation(summary = "Read LinkedIn's data archive or profile PDF into the profile's fields",
@@ -42,8 +52,17 @@ public class ProfileImportController {
             throw new IllegalArgumentException("LinkedIn's archive holds 20 MB at most");
         }
         byte[] content = file.getBytes();
+        scan(content);
         boolean pdf = content.length > 4 && content[0] == '%' && content[1] == 'P' && content[2] == 'D' && content[3] == 'F';
         return pdf ? LinkedInProfilePdf.read(content, today()) : LinkedInProfileImport.read(content, today());
+    }
+
+    private void scan(byte[] content) {
+        if (malwareScanner != null) {
+            malwareScanner.scan(content).ifPresent(signature -> {
+                throw new IllegalArgumentException(MalwareScanner.refusal(signature));
+            });
+        }
     }
 
     /** The day in France, which the dates read are compared with. */

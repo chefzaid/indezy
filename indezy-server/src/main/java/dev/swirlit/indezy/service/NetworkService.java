@@ -78,7 +78,8 @@ public class NetworkService {
                 found.map(NetworkService::availability).orElse(AUTO), null,
                 found.map(NetworkMember::isPrivate).orElse(false),
                 found.map(NetworkMember::isEsnSuggestions).orElse(false),
-                found.map(NetworkMember::isContactSuggestions).orElse(true)));
+                found.map(NetworkMember::isContactSuggestions).orElse(true),
+                found.map(NetworkMember::getVersion).orElse(null)));
     }
 
     /** Joins with the handle and the fields chosen, or changes them; a handle another member holds is refused. */
@@ -96,6 +97,9 @@ public class NetworkService {
         }
         notSuspended(member);
         boolean first = member.getId() == null;
+        if (!first) {
+            OptimisticLocks.check(NetworkMember.class, member.getId(), request.version(), member.getVersion());
+        }
         if (first || !member.isActive()) {
             member.setJoinedAt(clock.instant());
             log.info("Account {} joined the network", userId);
@@ -127,6 +131,7 @@ public class NetworkService {
     public void leave(Long userId) {
         members.findByUserId(userId).filter(NetworkMember::isActive).ifPresent(member -> {
             member.setActive(false);
+            members.saveAndFlush(member);
             log.info("Account {} left the network", userId);
         });
     }
@@ -160,8 +165,15 @@ public class NetworkService {
     /** Turns on or off the suggestions of members who went through the same ESNs, both ways. */
     @Transactional
     public NetworkDtos.Membership setEsnSuggestions(Long userId, boolean on) {
+        return setEsnSuggestions(userId, on, null);
+    }
+
+    /** Turns on or off the suggestions of members who went through the same ESNs, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public NetworkDtos.Membership setEsnSuggestions(Long userId, boolean on, Long version) {
         NetworkMember member = requireMember(userId);
         notSuspended(member);
+        OptimisticLocks.check(NetworkMember.class, member.getId(), version, member.getVersion());
         member.setEsnSuggestions(on);
         members.saveAndFlush(member);
         return membership(member, user(userId));
@@ -170,8 +182,15 @@ public class NetworkService {
     /** Turns on or off the suggestions by workspace contacts (matched on the sign-in address), both ways. */
     @Transactional
     public NetworkDtos.Membership setContactSuggestions(Long userId, boolean on) {
+        return setContactSuggestions(userId, on, null);
+    }
+
+    /** Turns on or off the suggestions by workspace contacts, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public NetworkDtos.Membership setContactSuggestions(Long userId, boolean on, Long version) {
         NetworkMember member = requireMember(userId);
         notSuspended(member);
+        OptimisticLocks.check(NetworkMember.class, member.getId(), version, member.getVersion());
         member.setContactSuggestions(on);
         members.saveAndFlush(member);
         return membership(member, user(userId));
@@ -183,8 +202,15 @@ public class NetworkService {
      */
     @Transactional
     public NetworkDtos.Membership setOpenToWork(Long userId, boolean on) {
+        return setOpenToWork(userId, on, null);
+    }
+
+    /** Turns Open to work on or off, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public NetworkDtos.Membership setOpenToWork(Long userId, boolean on, Long version) {
         NetworkMember member = requireMember(userId);
         notSuspended(member);
+        OptimisticLocks.check(NetworkMember.class, member.getId(), version, member.getVersion());
         member.setAvailabilityMode(on ? NetworkAvailability.AVAILABLE : NetworkAvailability.AUTO);
         member.setAvailabilityDate(null);
         member.setShowAvailability(member.isShowAvailability() || on);
@@ -356,7 +382,7 @@ public class NetworkService {
 
     private NetworkDtos.Membership membership(NetworkMember member, User user) {
         return new NetworkDtos.Membership(true, member.getHandle(), fields(member), availability(member), card(member, user),
-            member.isPrivate(), member.isEsnSuggestions(), member.isContactSuggestions());
+            member.isPrivate(), member.isEsnSuggestions(), member.isContactSuggestions(), member.getVersion());
     }
 
     private static NetworkDtos.Availability availability(NetworkMember member) {
@@ -422,6 +448,7 @@ public class NetworkService {
             // The SIRET verified is the one the registry was asked about, though the billing may have changed meanwhile.
             member.setVerifiedSiret(siret);
             member.setVerifiedAt(clock.instant());
+            members.saveAndFlush(member);
             log.info("Account {} verified its SIRET for the network", userId);
             return membership(member, user);
         });

@@ -393,7 +393,7 @@ public class NetworkNotificationService {
     @Transactional(readOnly = true)
     public NetworkDtos.NotificationSettings settings(Long userId) {
         NetworkMember member = network.requireMember(userId);
-        return new NetworkDtos.NotificationSettings(List.copyOf(off(member)), List.copyOf(emailed(member)));
+        return new NetworkDtos.NotificationSettings(List.copyOf(off(member)), List.copyOf(emailed(member)), member.getVersion());
     }
 
     private NetworkLimits limits;
@@ -410,6 +410,7 @@ public class NetworkNotificationService {
         if (limits != null) {
             limits.notSuspended(userId);
         }
+        OptimisticLocks.check(NetworkMember.class, member.getId(), settings.version(), member.getVersion());
         List<NetworkNotificationType> off = settings.off() == null ? List.of() : settings.off();
         member.setNotificationsOff(off.stream().filter(type -> !MODERATION_TYPES.contains(type)).distinct().sorted()
             .map(Enum::name).collect(Collectors.joining(",")));

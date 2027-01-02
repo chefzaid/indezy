@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/public/weekly-digest")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Weekly digest", description = "Stopping the weekly digest from its email")
 public class PublicWeeklyDigestController {
 
@@ -44,7 +45,7 @@ public class PublicWeeklyDigestController {
     @Operation(summary = "Stop the weekly digest from the mailbox's one-click unsubscribe (RFC 8058)",
         description = "Posted by the mailbox with List-Unsubscribe=One-Click; answers 200 with no body")
     @PostMapping("/unsubscribe/{token}")
-    public ResponseEntity<Void> unsubscribe(@PathVariable String token) {
+    public ResponseEntity<Void> unsubscribe(@PathVariable @jakarta.validation.constraints.Size(max = 200) String token) {
         digests.unsubscribe(token);
         return ResponseEntity.ok().build();
     }

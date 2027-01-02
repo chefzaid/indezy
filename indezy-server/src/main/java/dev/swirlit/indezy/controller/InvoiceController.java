@@ -51,6 +51,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/invoices")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Invoices", description = "Invoices to clients, from drafts to payment")
 public class InvoiceController {
 

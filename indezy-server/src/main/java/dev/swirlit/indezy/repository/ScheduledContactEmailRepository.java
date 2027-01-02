@@ -39,7 +39,7 @@ public interface ScheduledContactEmailRepository extends JpaRepository<Scheduled
 
     List<ScheduledContactEmail> findByContactIdOrderBySendAtAsc(Long contactId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM ScheduledContactEmail e WHERE e.contact.id IN :contactIds")
     int deleteByContactIdIn(@Param("contactIds") java.util.Collection<Long> contactIds);
 

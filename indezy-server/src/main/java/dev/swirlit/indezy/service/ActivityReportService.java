@@ -229,6 +229,11 @@ public class ActivityReportService {
     /** What the email asking the validator to answer says, and to whom; empty for a mission without a validator to email. */
     public record LinkNotice(String contactFirstName, String contactFullName, String contactEmail, String consultantName, String consultantEmail,
                              String missionRole, String companyName, YearMonth month, double workedDays, PdfFile pdf, DocumentLanguage language) {
+
+        @Override
+        public String toString() {
+            return "LinkNotice[month=" + month + ", workedDays=" + workedDays + ", language=" + language + "]";
+        }
     }
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
@@ -257,6 +262,11 @@ public class ActivityReportService {
         public DecisionNotice(String freelancerEmail, String missionRole, String companyName, YearMonth month, boolean approved,
                               String validatorName, String comment) {
             this(null, freelancerEmail, null, missionRole, companyName, month, approved, validatorName, comment, null, List.of());
+        }
+
+        @Override
+        public String toString() {
+            return "DecisionNotice[projectId=" + projectId + ", month=" + month + ", approved=" + approved + "]";
         }
     }
 

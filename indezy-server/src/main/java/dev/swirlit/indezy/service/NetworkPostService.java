@@ -450,7 +450,12 @@ public class NetworkPostService {
 
     /** Re-fetches the link preview card of the first link in the author's own post without holding a DB tx across HTTP. */
     public NetworkDtos.Post refreshPreview(Long userId, Long postId) {
-        return engagement.refreshPreview(userId, postId);
+        return refreshPreview(userId, postId, null);
+    }
+
+    /** Re-fetches the link preview card of the author's own post, enforcing an optional optimistic-lock version. */
+    public NetworkDtos.Post refreshPreview(Long userId, Long postId, Long version) {
+        return engagement.refreshPreview(userId, postId, version);
     }
 
     /** Returns the author's own post after verifying active network membership. */

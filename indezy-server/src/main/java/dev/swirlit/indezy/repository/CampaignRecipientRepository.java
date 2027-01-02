@@ -28,7 +28,7 @@ public interface CampaignRecipientRepository extends JpaRepository<CampaignRecip
     List<CampaignRecipient> findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(
         CampaignRecipientStatus status, Instant cutoff, Pageable pageable);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM CampaignRecipient r WHERE r.contactId IN :contactIds")
     int deleteByContactIdIn(@Param("contactIds") Collection<Long> contactIds);
 }

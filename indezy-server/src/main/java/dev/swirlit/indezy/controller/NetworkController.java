@@ -39,6 +39,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/network")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Network", description = "The member network of freelancers, joined by choice")
 public class NetworkController {
 
@@ -80,7 +81,7 @@ public class NetworkController {
 
     @Operation(summary = "Whether a handle can be taken")
     @GetMapping("/handles/{handle}")
-    public NetworkDtos.HandleAvailability handle(@PathVariable String handle) {
+    public NetworkDtos.HandleAvailability handle(@PathVariable @Size(max = 60) String handle) {
         return network.availability(SecurityUtils.getCurrentUserId(), handle);
     }
 
@@ -103,7 +104,7 @@ public class NetworkController {
     @Operation(summary = "A member's About section and the missions they won, if they list them",
         description = "Never the client; nothing of a private card to a member not following it")
     @GetMapping("/members/{handle}/about")
-    public NetworkDtos.MemberAbout about(@PathVariable String handle) {
+    public NetworkDtos.MemberAbout about(@PathVariable @Size(max = 60) String handle) {
         return about.of(SecurityUtils.getCurrentUserId(), handle);
     }
 
@@ -121,14 +122,14 @@ public class NetworkController {
 
     @Operation(summary = "The members the viewer follows who follow the member too", description = "How many, and the first three")
     @GetMapping("/members/{handle}/mutual")
-    public NetworkDtos.MutualFollows mutual(@PathVariable String handle) {
+    public NetworkDtos.MutualFollows mutual(@PathVariable @Size(max = 60) String handle) {
         return follows.mutual(SecurityUtils.getCurrentUserId(), handle);
     }
 
     @Operation(summary = "The viewer opened a member's page", description = "Kept once a day per pair for 90 days; one's own page counts nothing")
     @PostMapping("/members/{handle}/views")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void viewed(@PathVariable String handle) {
+    public void viewed(@PathVariable @Size(max = 60) String handle) {
         pageViews.record(SecurityUtils.getCurrentUserId(), handle);
     }
 
@@ -141,14 +142,14 @@ public class NetworkController {
 
     @Operation(summary = "Browse other members' pages privately, or no longer")
     @PutMapping("/page-views/private")
-    public NetworkDtos.PageViews privateViewing(@RequestParam boolean on) {
-        return pageViews.setPrivateViewing(SecurityUtils.getCurrentUserId(), on);
+    public NetworkDtos.PageViews privateViewing(@RequestParam boolean on, @RequestParam(required = false) Long version) {
+        return pageViews.setPrivateViewing(SecurityUtils.getCurrentUserId(), on, version);
     }
 
     @Operation(summary = "A member's recommendations: the testimonials they approved for their public page, the latest first",
         description = "None for a private card the viewer does not follow; 404 as for the member's card")
     @GetMapping("/members/{handle}/recommendations")
-    public List<TestimonialDtos.Shown> recommendations(@PathVariable String handle) {
+    public List<TestimonialDtos.Shown> recommendations(@PathVariable @Size(max = 60) String handle) {
         return recommendations.recommendations(SecurityUtils.getCurrentUserId(), handle);
     }
 
@@ -172,31 +173,31 @@ public class NetworkController {
 
     @Operation(summary = "A member's card, for members", description = "409 until the account joins, 404 for a handle no member holds")
     @GetMapping("/members/{handle}")
-    public NetworkDtos.MemberCard card(@PathVariable String handle) {
+    public NetworkDtos.MemberCard card(@PathVariable @Size(max = 60) String handle) {
         return network.card(SecurityUtils.getCurrentUserId(), handle);
     }
 
     @Operation(summary = "A member's page: the card, the counts, the skills shared with the viewer and who follows whom")
     @GetMapping("/members/{handle}/page")
-    public NetworkDtos.MemberPage page(@PathVariable String handle) {
+    public NetworkDtos.MemberPage page(@PathVariable @Size(max = 60) String handle) {
         return follows.page(SecurityUtils.getCurrentUserId(), handle);
     }
 
     @Operation(summary = "Follow a member", description = "400 for the viewer's own handle")
     @PutMapping("/members/{handle}/follow")
-    public NetworkDtos.MemberPage follow(@PathVariable String handle) {
+    public NetworkDtos.MemberPage follow(@PathVariable @Size(max = 60) String handle) {
         return follows.follow(SecurityUtils.getCurrentUserId(), handle);
     }
 
     @Operation(summary = "Stop following a member")
     @DeleteMapping("/members/{handle}/follow")
-    public NetworkDtos.MemberPage unfollow(@PathVariable String handle) {
+    public NetworkDtos.MemberPage unfollow(@PathVariable @Size(max = 60) String handle) {
         return follows.unfollow(SecurityUtils.getCurrentUserId(), handle);
     }
 
     @Operation(summary = "The members, still in the network, who follow a member")
     @GetMapping("/members/{handle}/followers")
-    public ResponseEntity<List<NetworkDtos.MemberCard>> followers(@PathVariable String handle,
+    public ResponseEntity<List<NetworkDtos.MemberCard>> followers(@PathVariable @Size(max = 60) String handle,
                                                                   @RequestParam(required = false) Integer page,
                                                                   @RequestParam(required = false) Integer size) {
         return OptionalPagination.slice(follows.followers(SecurityUtils.getCurrentUserId(), handle), page, size);
@@ -204,7 +205,7 @@ public class NetworkController {
 
     @Operation(summary = "The members, still in the network, a member follows")
     @GetMapping("/members/{handle}/following")
-    public ResponseEntity<List<NetworkDtos.MemberCard>> following(@PathVariable String handle,
+    public ResponseEntity<List<NetworkDtos.MemberCard>> following(@PathVariable @Size(max = 60) String handle,
                                                                   @RequestParam(required = false) Integer page,
                                                                   @RequestParam(required = false) Integer size) {
         return OptionalPagination.slice(follows.following(SecurityUtils.getCurrentUserId(), handle), page, size);
@@ -212,25 +213,25 @@ public class NetworkController {
 
     @Operation(summary = "Mute a member: their posts are hidden, the follow stays")
     @PutMapping("/members/{handle}/mute")
-    public NetworkDtos.MemberPage mute(@PathVariable String handle) {
+    public NetworkDtos.MemberPage mute(@PathVariable @Size(max = 60) String handle) {
         return follows.mute(SecurityUtils.getCurrentUserId(), handle, true);
     }
 
     @Operation(summary = "Stop muting a member")
     @DeleteMapping("/members/{handle}/mute")
-    public NetworkDtos.MemberPage unmute(@PathVariable String handle) {
+    public NetworkDtos.MemberPage unmute(@PathVariable @Size(max = 60) String handle) {
         return follows.mute(SecurityUtils.getCurrentUserId(), handle, false);
     }
 
     @Operation(summary = "Block a member: no follow either way, and the viewer's page hidden from them")
     @PutMapping("/members/{handle}/block")
-    public NetworkDtos.MemberPage block(@PathVariable String handle) {
+    public NetworkDtos.MemberPage block(@PathVariable @Size(max = 60) String handle) {
         return follows.block(SecurityUtils.getCurrentUserId(), handle, true);
     }
 
     @Operation(summary = "Stop blocking a member")
     @DeleteMapping("/members/{handle}/block")
-    public NetworkDtos.MemberPage unblock(@PathVariable String handle) {
+    public NetworkDtos.MemberPage unblock(@PathVariable @Size(max = 60) String handle) {
         return follows.block(SecurityUtils.getCurrentUserId(), handle, false);
     }
 
@@ -282,27 +283,27 @@ public class NetworkController {
     @Operation(summary = "Stop a member following the viewer")
     @DeleteMapping("/followers/{handle}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removeFollower(@PathVariable String handle) {
+    public void removeFollower(@PathVariable @Size(max = 60) String handle) {
         follows.removeFollower(SecurityUtils.getCurrentUserId(), handle);
     }
 
     @Operation(summary = "Open to work: the card says available now, or goes back to the availability the won missions tell")
     @PutMapping("/membership/open-to-work")
-    public NetworkDtos.Membership setOpenToWork(@RequestParam boolean on) {
-        return network.setOpenToWork(SecurityUtils.getCurrentUserId(), on);
+    public NetworkDtos.Membership setOpenToWork(@RequestParam boolean on, @RequestParam(required = false) Long version) {
+        return network.setOpenToWork(SecurityUtils.getCurrentUserId(), on, version);
     }
 
     @Operation(summary = "Suggest members by workspace contacts, or no longer",
         description = "On by default; off, the member is neither suggested to those who have their address in their contacts nor suggested theirs")
     @PutMapping("/membership/contact-suggestions")
-    public NetworkDtos.Membership setContactSuggestions(@RequestParam boolean on) {
-        return network.setContactSuggestions(SecurityUtils.getCurrentUserId(), on);
+    public NetworkDtos.Membership setContactSuggestions(@RequestParam boolean on, @RequestParam(required = false) Long version) {
+        return network.setContactSuggestions(SecurityUtils.getCurrentUserId(), on, version);
     }
 
     @Operation(summary = "Suggest members who went through the same ESNs, or no longer", description = "Only between members who both turn it on")
     @PutMapping("/membership/esn-suggestions")
-    public NetworkDtos.Membership setEsnSuggestions(@RequestParam boolean on) {
-        return network.setEsnSuggestions(SecurityUtils.getCurrentUserId(), on);
+    public NetworkDtos.Membership setEsnSuggestions(@RequestParam boolean on, @RequestParam(required = false) Long version) {
+        return network.setEsnSuggestions(SecurityUtils.getCurrentUserId(), on, version);
     }
 
     @Operation(summary = "Turn the member's card private, or public again",
@@ -327,13 +328,13 @@ public class NetworkController {
 
     @Operation(summary = "Approve a member's request to follow", description = "They follow, and are told")
     @PutMapping("/follow-requests/{handle}")
-    public List<NetworkDtos.MemberCard> approveFollowRequest(@PathVariable String handle) {
+    public List<NetworkDtos.MemberCard> approveFollowRequest(@PathVariable @Size(max = 60) String handle) {
         return followRequests.answer(SecurityUtils.getCurrentUserId(), handle, true);
     }
 
     @Operation(summary = "Decline a member's request to follow", description = "They are not told")
     @DeleteMapping("/follow-requests/{handle}")
-    public List<NetworkDtos.MemberCard> declineFollowRequest(@PathVariable String handle) {
+    public List<NetworkDtos.MemberCard> declineFollowRequest(@PathVariable @Size(max = 60) String handle) {
         return followRequests.answer(SecurityUtils.getCurrentUserId(), handle, false);
     }
 }

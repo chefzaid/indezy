@@ -32,7 +32,7 @@ public class PublicNetworkFileController {
 
     @Operation(summary = "A file of the network through its signed address", description = "404 when the address is wrong or expired")
     @GetMapping("/{id}/{variant}")
-    public ResponseEntity<byte[]> serve(@PathVariable Long id, @PathVariable String variant, @RequestParam("e") long expires,
+    public ResponseEntity<byte[]> serve(@PathVariable Long id, @PathVariable @Size(max = 30) String variant, @RequestParam("e") long expires,
                                         @RequestParam("s") @Size(max = 128) String signature) {
         NetworkFileService.Served served = files.serve(id, variant, expires, signature);
         ContentDisposition disposition = (served.inline() ? ContentDisposition.inline() : ContentDisposition.attachment())

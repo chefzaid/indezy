@@ -74,6 +74,11 @@ public class ApplicationProfileController {
         public ApplicationProfile {
             skills = skills == null ? List.of() : List.copyOf(skills);
         }
+
+        @Override
+        public String toString() {
+            return "ApplicationProfile[skills=" + skills.size() + ", language=" + language + "]";
+        }
     }
 
     /** A CV profile the extension's options offer to attach every time. */

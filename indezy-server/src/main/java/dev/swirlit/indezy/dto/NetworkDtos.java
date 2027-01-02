@@ -36,7 +36,7 @@ public final class NetworkDtos {
      * the card as members see it (null before joining), and its suggestion settings.
      */
     public record Membership(boolean joined, String handle, Fields fields, Availability availability, MemberCard card,
-                             boolean privateCard, boolean esnSuggestions, boolean contactSuggestions) {
+                             boolean privateCard, boolean esnSuggestions, boolean contactSuggestions, Long version) {
     }
 
     /** How the card tells the availability: from the won missions, or set by hand with the day it names, if any. */
@@ -49,7 +49,12 @@ public final class NetworkDtos {
     }
 
     /** Joins, or changes the membership: the handle and the card's fields. */
-    public record Join(@NotNull @Pattern(regexp = HANDLE) String handle, @NotNull Fields fields, @Valid Availability availability) {
+    public record Join(@NotNull @Pattern(regexp = HANDLE) String handle, @NotNull Fields fields, @Valid Availability availability,
+                       Long version) {
+
+        public Join(String handle, Fields fields, Availability availability) {
+            this(handle, fields, availability, null);
+        }
     }
 
     public record HandleAvailability(String handle, boolean available) {
@@ -330,11 +335,16 @@ public final class NetworkDtos {
 
     /** The kinds of notification turned off, and those also emailed (none given keeps them as they are). */
     public record NotificationSettings(@NotNull @Size(max = 50) List<@NotNull NetworkNotificationType> off,
-                                       @Size(max = 50) List<@NotNull NetworkNotificationType> emailed) {
+                                       @Size(max = 50) List<@NotNull NetworkNotificationType> emailed,
+                                       Long version) {
 
         public NotificationSettings {
             off = off == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(off));
             emailed = emailed == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(emailed));
+        }
+
+        public NotificationSettings(List<NetworkNotificationType> off, List<NetworkNotificationType> emailed) {
+            this(off, emailed, null);
         }
     }
 
@@ -489,14 +499,14 @@ public final class NetworkDtos {
      * those named (the latest first, 50 per page), how many browsed privately, and pagination state.
      */
     public record PageViews(int viewers, int viewsThisWeek, List<PageViewer> named, int anonymous, boolean privateViewing,
-                            int page, boolean more) {
+                            int page, boolean more, Long version) {
 
         public PageViews {
             named = List.copyOf(named);
         }
 
         public PageViews(int viewers, int viewsThisWeek, List<PageViewer> named, int anonymous, boolean privateViewing) {
-            this(viewers, viewsThisWeek, named, anonymous, privateViewing, 0, false);
+            this(viewers, viewsThisWeek, named, anonymous, privateViewing, 0, false, null);
         }
     }
 

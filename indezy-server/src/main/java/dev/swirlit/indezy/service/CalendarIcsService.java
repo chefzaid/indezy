@@ -105,7 +105,7 @@ public class CalendarIcsService {
         freelance.setCalendarFeedToken(null);
         freelance.setCalendarFeedTokenHash(Tokens.sha256Hex(raw));
         freelance.setCalendarFeedTokenEnc(raw);
-        freelances.save(freelance);
+        freelances.saveAndFlush(freelance);
     }
 
     private record StepSnapshot(Long id, LocalDateTime date, String title, String role, String companyName,

@@ -115,11 +115,21 @@ public class InboxWatcherService {
         public Watcher {
             recent = List.copyOf(recent);
         }
+
+        @Override
+        public String toString() {
+            return "Watcher[available=" + available + ", recent=" + recent.size() + "]";
+        }
     }
 
     /** A forwarded email and what was done with it. */
     public record Handled(Long id, String sender, String subject, InboxEmailKind kind, InboxEmailAction action, Long contactId,
                           Long projectId, LocalDateTime receivedAt) {
+
+        @Override
+        public String toString() {
+            return "Handled[id=" + id + ", kind=" + kind + ", action=" + action + "]";
+        }
     }
 
     @Transactional(readOnly = true)

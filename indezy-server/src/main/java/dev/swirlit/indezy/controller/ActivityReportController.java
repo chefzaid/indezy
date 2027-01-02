@@ -25,6 +25,7 @@ import java.util.List;
 @RequestMapping("/projects/{projectId}/activity-reports")
 @RequiredArgsConstructor
 @Slf4j
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Activity Reports", description = "Monthly activity reports (CRA) of accepted missions")
 public class ActivityReportController {
 

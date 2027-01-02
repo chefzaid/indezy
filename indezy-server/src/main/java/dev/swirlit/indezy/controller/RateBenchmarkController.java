@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/network/benchmark")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Rate benchmark", description = "Daily rates members share, by skill, seniority and region")
 public class RateBenchmarkController {
 

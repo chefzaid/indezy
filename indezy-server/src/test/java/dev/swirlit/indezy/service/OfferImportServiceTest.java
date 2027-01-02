@@ -121,7 +121,7 @@ class OfferImportServiceTest {
         assertThat(source.getValue().getLink()).isEqualTo("https://www.free-work.com");
         assertThat(state.getImportedProject().getId()).isEqualTo(40L);
         assertThat(state.getSeenAt()).isNotNull();
-        verify(states).save(state);
+        verify(states).saveAndFlush(state);
     }
 
     @Test

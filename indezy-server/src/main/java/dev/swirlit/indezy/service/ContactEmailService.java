@@ -119,6 +119,11 @@ public class ContactEmailService {
     public record Recipient(Long id, String firstName, String name, String company, String email, int answers, LocalDate lastContactedOn,
                             int postings, String mission, int silentCampaigns, int campaignOpportunities, Integer ratePaid,
                             LocalDate missionEndsOn, boolean related, java.time.LocalDateTime emailBouncedAt, String emailBounceReason) {
+
+        @Override
+        public String toString() {
+            return "Recipient[id=" + id + ", answers=" + answers + ", related=" + related + "]";
+        }
     }
 
     /** What a company posted for the profile lately: how many offers, and the newest one's title. */

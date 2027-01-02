@@ -157,6 +157,12 @@ class PushServiceTest {
             subscription.setP256dh(url.encodeToString(browserKey));
             subscription.setAuth(url.encodeToString(secret));
 
+            // Defense-in-depth: disallowed endpoint is refused before making any outbound request
+            service.send(subscription, "Blocked", "Should not send", "/");
+            assertThat(seen).isEmpty();
+
+            // Enable local loopback for wire-level encryption/VAPID/410/404 test
+            service.allowUncheckedEndpointsForTest();
             service.send(subscription, "New message", "Léa wrote to you", "/network/messages/7");
 
             assertThat(seen.get("authorization")).startsWith("vapid t=").endsWith(", k=" + vapid[0]);

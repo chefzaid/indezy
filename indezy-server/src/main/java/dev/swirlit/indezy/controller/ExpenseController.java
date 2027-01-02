@@ -37,6 +37,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/expenses")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Expenses", description = "Business expenses, by month and category, and their effect by legal status")
 public class ExpenseController {
 

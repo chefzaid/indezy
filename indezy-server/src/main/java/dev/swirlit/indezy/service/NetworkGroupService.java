@@ -135,6 +135,9 @@ public class NetworkGroupService {
     @Transactional
     public void leave(Long userId, Long groupId) {
         network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkConversation group = conversations.findById(groupId).filter(NetworkConversation::isGroup)
             .orElseThrow(() -> new ResourceNotFoundException(NetworkConversations.NOT_FOUND));
         participants.delete(participants.findByConversationIdAndUserId(group.getId(), userId)
@@ -149,7 +152,7 @@ public class NetworkGroupService {
             purgeEmptyGroup(group);
         } else if (userId.equals(group.getCreatedBy())) {
             group.setCreatedBy(remaining.getFirst().getUserId());
-            conversations.save(group);
+            conversations.saveAndFlush(group);
         }
         log.info("Member {} left group {}", userId, groupId);
         changed(groupId, List.of(userId));

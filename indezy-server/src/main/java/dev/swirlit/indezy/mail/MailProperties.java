@@ -53,4 +53,9 @@ public record MailProperties(
         }
         return publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
     }
+
+    @Override
+    public String toString() {
+        return "MailProperties[publicUrl=" + publicUrl + ", configured=" + configured() + ", replies=" + replies() + "]";
+    }
 }

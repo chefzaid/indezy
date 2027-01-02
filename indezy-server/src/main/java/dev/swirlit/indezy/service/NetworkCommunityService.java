@@ -193,7 +193,7 @@ public class NetworkCommunityService {
                     notices.notifyMany(moderatorIds, userId, NetworkNotificationType.COMMUNITY_REQUEST, null, community.getId());
                 }
             }
-            memberships.save(joining);
+            memberships.saveAndFlush(joining);
         }
         return page(userId, slug);
     }
@@ -202,6 +202,7 @@ public class NetworkCommunityService {
     @Transactional
     public NetworkCommunityDtos.Page leave(Long userId, String slug) {
         network.requireMember(userId);
+        requireNotSuspended(userId);
         NetworkCommunity community = community(slug);
         memberships.findByCommunityIdAndUserId(community.getId(), userId).filter(membership -> !membership.isRemoved())
             .ifPresent(memberships::delete);
@@ -209,7 +210,7 @@ public class NetworkCommunityService {
         List<NetworkCommunityMember> left = in(community.getId());
         if (!left.isEmpty() && left.stream().noneMatch(NetworkCommunityMember::isModerator)) {
             left.getFirst().setModerator(true);
-            memberships.save(left.getFirst());
+            memberships.saveAndFlush(left.getFirst());
         }
         return page(userId, slug);
     }

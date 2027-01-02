@@ -112,7 +112,7 @@ final class ProjectLifecycleHelper {
             if (endReason != null && !endReason.isBlank()) {
                 project.setEndReason(endReason.strip());
             }
-            projectRepository.save(project);
+            projectRepository.saveAndFlush(project);
         });
     }
 

@@ -138,14 +138,21 @@ public class NetworkPageViewService {
         int to = Math.min(from + NAMED, allNamed.size());
         List<NetworkDtos.PageViewer> slice = allNamed.subList(from, to);
         boolean more = to < allNamed.size();
-        return new NetworkDtos.PageViews(counted, thisWeek, slice, anonymous, reader.viewsPrivately(), safePage, more);
+        return new NetworkDtos.PageViews(counted, thisWeek, slice, anonymous, reader.viewsPrivately(), safePage, more, reader.getVersion());
     }
 
     /** Browses privately, or no longer. */
     @Transactional
     public NetworkDtos.PageViews setPrivateViewing(Long userId, boolean on) {
+        return setPrivateViewing(userId, on, null);
+    }
+
+    /** Browses privately, or no longer, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public NetworkDtos.PageViews setPrivateViewing(Long userId, boolean on, Long version) {
         NetworkMember member = network.requireMember(userId);
         requireNotSuspended(userId);
+        OptimisticLocks.check(NetworkMember.class, member.getId(), version, member.getVersion());
         member.setPrivateViewing(on);
         members.saveAndFlush(member);
         return viewers(userId);

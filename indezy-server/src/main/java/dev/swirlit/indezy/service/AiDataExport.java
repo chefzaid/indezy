@@ -41,6 +41,11 @@ public class AiDataExport {
 
     public record InboxEmail(String sender, String subject, InboxEmailKind kind, InboxEmailAction action, Long contactId, Long projectId,
                              LocalDateTime receivedAt) {
+
+        @Override
+        public String toString() {
+            return "InboxEmail[kind=" + kind + ", action=" + action + ", contactId=" + contactId + "]";
+        }
     }
 
     public record Export(List<Verdict> offerVerdicts, List<Draft> autopilotDrafts, List<Pack> autopilotPacks, List<InboxEmail> inboxEmails) {

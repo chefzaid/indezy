@@ -26,6 +26,11 @@ public class ContactEmailComposer {
 
     /** Who sends an email: their name, and the address answers go to. */
     public record Sender(String name, String replyTo) {
+
+        @Override
+        public String toString() {
+            return "Sender[redacted]";
+        }
     }
 
     /** The email to {@code to}; {@code token} is null without open tracking. */
@@ -38,6 +43,11 @@ public class ContactEmailComposer {
      * email the secret of its objection link (null otherwise).
      */
     public record Delivery(String token, String key, String objectionToken) {
+
+        @Override
+        public String toString() {
+            return "Delivery[key=" + key + "]";
+        }
     }
 
     /** As above; a campaign's email also says, under it, how to object to being contacted again, with the link to do so. */

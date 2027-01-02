@@ -475,7 +475,7 @@ class ControllerAndRealtimeBranchTest {
             when(guard.requireWorkspace(null)).thenThrow(new IllegalArgumentException("no workspace"));
             var postCtrl = new NetworkPostController(postSvc, null, null, null, null, pollSvc, null, forYouSvc, guard, null, null);
             postCtrl.dismissPreview(1L, null);
-            postCtrl.refreshPreview(1L);
+            postCtrl.refreshPreview(1L, null);
             postCtrl.retractVote(1L);
             postCtrl.closePoll(1L, null);
             postCtrl.savedDocuments(0);

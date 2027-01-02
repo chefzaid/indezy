@@ -91,6 +91,7 @@ public class NetworkLiveService {
     public NetworkMessageDtos.Messaging saveMessaging(Long userId, NetworkMessageDtos.Messaging settings) {
         NetworkMember member = network.requireMember(userId);
         requireNotSuspended(userId);
+        OptimisticLocks.check(NetworkMember.class, member.getId(), settings.version(), member.getVersion());
         if (settings.readReceipts() != null) {
             member.setReadReceipts(settings.readReceipts());
         }
@@ -109,6 +110,6 @@ public class NetworkLiveService {
 
     private static NetworkMessageDtos.Messaging view(NetworkMember member) {
         return new NetworkMessageDtos.Messaging(member.showsReadReceipts(), member.showsTyping(), member.showsPresence(),
-            member.acceptsMessageRequests());
+            member.acceptsMessageRequests(), member.getVersion());
     }
 }

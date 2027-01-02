@@ -182,6 +182,27 @@ class ApiRateLimitFilterTest {
     }
 
     @Test
+    void classifiesPass19PromotedTiers() {
+        for (String heavyGet : List.of("/contacts/emails/cv-profiles", "/contacts/emails/availability-recipients",
+                "/users/cv-profiles/results", "/network/suggestions", "/network/reviews/nudges",
+                "/invoices/payment-delays", "/invoices/ceilings", "/invoices/contributions",
+                "/invoices/des/2026/4", "/invoices/tax-calendar", "/expenses/summary/2026")) {
+            assertThat(ApiRateLimitFilter.classify(request("GET", "/api" + heavyGet, "1.2.3.4"), heavyGet))
+                .as("GET %s", heavyGet)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/pipeline-templates/2/apply/9", "1.2.3.4"), "/pipeline-templates/2/apply/9"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/projects/9/contract-analysis/apply", "1.2.3.4"),
+            "/projects/9/contract-analysis/apply"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("PUT", "/api/network/ideas/3/status", "1.2.3.4"), "/network/ideas/3/status"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/network/drafts/5/publish", "1.2.3.4"), "/network/drafts/5/publish"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+    }
+
+    @Test
     void classifiesAllTiersAndKeysAuthenticatedUsersSeparately() throws Exception {
         MutableClock clock = new MutableClock(Instant.parse("2026-06-01T10:00:00Z"));
         ApiRateLimitFilter filter = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(5, 2, 5, 2, 2, 1));

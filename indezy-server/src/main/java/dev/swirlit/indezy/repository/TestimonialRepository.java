@@ -36,15 +36,15 @@ public interface TestimonialRepository extends JpaRepository<Testimonial, Long> 
     /** How many testimonials the workspace asked by email since the given time. */
     long countByFreelanceIdAndRecipientEmailIsNotNullAndCreatedAtAfter(Long freelanceId, LocalDateTime since);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM Testimonial t WHERE t.contactId IN :contactIds")
     int deleteByContactIdIn(@Param("contactIds") Collection<Long> contactIds);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM Testimonial t WHERE t.freelanceId = :freelanceId AND LOWER(t.recipientEmail) IN :emails")
     int deleteByFreelanceIdAndEmails(@Param("freelanceId") Long freelanceId, @Param("emails") Collection<String> emails);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM Testimonial t WHERE t.freelanceId = :freelanceId " +
         "AND (LOWER(t.recipientName) IN :names OR LOWER(t.authorName) IN :names)")
     int deleteByFreelanceIdAndNames(@Param("freelanceId") Long freelanceId, @Param("names") Collection<String> names);

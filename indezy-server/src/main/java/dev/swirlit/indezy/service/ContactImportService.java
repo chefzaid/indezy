@@ -72,6 +72,11 @@ public class ContactImportService {
         public ParsedContact(String firstName, String lastName, String email, String phone, String jobTitle, String company) {
             this(firstName, lastName, email, phone, jobTitle, company, null);
         }
+
+        @Override
+        public String toString() {
+            return "ParsedContact[hasEmail=" + (email != null) + ", hasPhone=" + (phone != null) + "]";
+        }
     }
 
     public ContactImportResultDto importForClient(Long clientId, String content) {

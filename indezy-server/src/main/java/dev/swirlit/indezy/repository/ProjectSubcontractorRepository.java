@@ -22,11 +22,11 @@ public interface ProjectSubcontractorRepository extends JpaRepository<ProjectSub
 
     void deleteByProjectId(Long projectId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE ProjectSubcontractor s SET s.contactId = NULL WHERE s.contactId IN :contactIds")
     int clearContact(@Param("contactIds") Collection<Long> contactIds);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE ProjectSubcontractor s SET s.partnerName = :placeholder, s.notes = NULL, s.contactId = NULL WHERE s.contactId IN :contactIds")
     int anonymizeContacts(@Param("contactIds") Collection<Long> contactIds, @Param("placeholder") String placeholder);
 

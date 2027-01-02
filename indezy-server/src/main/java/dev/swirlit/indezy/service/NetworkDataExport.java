@@ -132,7 +132,10 @@ public class NetworkDataExport {
                          LocalDateTime createdAt) {
     }
 
-    public record Community(Long communityId, boolean moderator, boolean pending) {
+    public record Community(Long communityId, boolean moderator, boolean pending, boolean removed) {
+        public Community(Long communityId, boolean moderator, boolean pending) {
+            this(communityId, moderator, pending, false);
+        }
     }
 
     public record PollVote(Long postId, int choice) {
@@ -248,8 +251,8 @@ public class NetworkDataExport {
             reports.findByReporterIdOrderByCreatedAtAsc(userId).stream().map(report -> new Report(report.getTargetType(), report.getTargetId(),
                 report.getReason(), report.getDetails(), report.getOutcome(), report.getCreatedAt())).toList(),
             requested.stream().map(request -> handles.get(request.getMemberId())).filter(java.util.Objects::nonNull).toList(),
-            communities.findByUserIdAndRemovedFalse(userId).stream().map(member -> new Community(member.getCommunityId(), member.isModerator(),
-                Boolean.TRUE.equals(member.getPending()))).toList(),
+            communities.findByUserId(userId).stream().map(member -> new Community(member.getCommunityId(), member.isModerator(),
+                Boolean.TRUE.equals(member.getPending()), member.isRemoved())).toList(),
             ideaVotes.findByUserId(userId).stream().map(vote -> vote.getIdeaId()).toList(),
             pollVotes.findByUserId(userId).stream().map(vote -> new PollVote(vote.getPostId(), vote.getChoice())).toList(),
             missionTakes.findByUserId(userId).stream().map(take -> new MissionTaken(take.getPostId(), take.getProjectId(), take.isNamed())).toList(),
